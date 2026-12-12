@@ -3,8 +3,8 @@ import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 
 export const metadata: Metadata = {
-  title: "App",
-  description: "App",
+  title: "BOFFO_",
+  description: "BOFFO_",
 };
 
 export default function RootLayout({

@@ -15,7 +15,7 @@ export default function Sidebar() {
 
   return (
     <nav className="sidebar" aria-label="Main">
-      <div className="sidebar-brand">App</div>
+      <div className="sidebar-brand">BOFFO_</div>
       <ul>
         {items.map((item) => {
           const active = pathname === item.href;
