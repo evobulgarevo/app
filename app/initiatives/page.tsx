@@ -1,370 +1,33 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-
-type Status = "To do" | "In progress" | "Done";
-const STATUSES: Status[] = ["To do", "In progress", "Done"];
-
-type Priority = "Critical" | "High" | "Medium" | "Low";
-const PRIORITIES: Priority[] = ["Critical", "High", "Medium", "Low"];
-
-type Comment = { id: string; text: string; at: string };
-
-type Fields = {
-  priority: Priority;
-  assignee: string;
-  sprint: string;
-  comments: Comment[];
-};
-
-type Sub = Fields & {
-  id: string;
-  key: string;
-  name: string;
-  status: Status;
-  description: string;
-};
-
-type Initiative = Fields & {
-  id: string;
-  key: string;
-  name: string;
-  status: Status;
-  description: string;
-  subSeq: number;
-  subs: Sub[];
-};
-
-type Store = { initSeq: number; initiatives: Initiative[] };
-
-const STORAGE_KEY = "boffo-initiatives-v2";
-const OLD_KEY = "boffo-initiatives-v1";
-
-const newId = () =>
-  Math.random().toString(36).slice(2) + Date.now().toString(36);
-
-const keyNumber = (key: string) => {
-  const m = /^INIT-(\d+)/.exec(key);
-  return m ? parseInt(m[1], 10) : 0;
-};
-
-const statusClass = (s: Status) => s.toLowerCase().replace(/ /g, "-");
-
-// Shared defaults for the Jira-style fields, so older data still loads.
-function fieldsFrom(x: any): Fields {
-  return {
-    priority: PRIORITIES.includes(x.priority) ? x.priority : "Medium",
-    assignee: x.assignee ?? "",
-    sprint: x.sprint ?? "",
-    comments: Array.isArray(x.comments) ? x.comments : [],
-  };
-}
-
-// Normalise stored data. Older versions kept plain "tasks"; those become
-// sub-initiatives so nothing is lost.
-function normalize(raw: any): Store {
-  const list: any[] = Array.isArray(raw)
-    ? raw
-    : Array.isArray(raw?.initiatives)
-    ? raw.initiatives
-    : [];
-  let seq = Array.isArray(raw) ? 0 : raw?.initSeq ?? 0;
-
-  const initiatives: Initiative[] = list.map((item) => {
-    const key: string = item.key ?? `INIT-${++seq}`;
-    seq = Math.max(seq, keyNumber(key));
-
-    const rawSubs: any[] = Array.isArray(item.subs)
-      ? item.subs
-      : Array.isArray(item.tasks)
-      ? item.tasks.map((t: any) => ({
-          id: t.id,
-          name: t.title,
-          status: t.done ? "Done" : "To do",
-          description: "",
-        }))
-      : [];
-
-    const subs: Sub[] = rawSubs.map((s, idx) => ({
-      id: s.id ?? newId(),
-      key: s.key ?? `${key}.${idx + 1}`,
-      name: s.name ?? "",
-      status: STATUSES.includes(s.status) ? s.status : "To do",
-      description: s.description ?? "",
-      ...fieldsFrom(s),
-    }));
-
-    return {
-      id: item.id ?? newId(),
-      key,
-      name: item.name ?? "",
-      status: STATUSES.includes(item.status) ? item.status : "To do",
-      description: item.description ?? "",
-      subSeq: Math.max(item.subSeq ?? 0, subs.length),
-      subs,
-      ...fieldsFrom(item),
-    };
-  });
-
-  return { initSeq: seq, initiatives };
-}
-
-function loadStore(): Store {
-  try {
-    const v2 = localStorage.getItem(STORAGE_KEY);
-    if (v2) return normalize(JSON.parse(v2));
-    const v1 = localStorage.getItem(OLD_KEY);
-    if (v1) return normalize(JSON.parse(v1));
-  } catch {
-    // Corrupt data: start empty.
-  }
-  return { initSeq: 0, initiatives: [] };
-}
-
-/* ---------- small pieces ---------- */
-
-// Textarea that grows with its content, so it never needs scrolling.
-function AutoGrow({
-  value,
-  onChange,
-  placeholder,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  label: string;
-}) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-
-  return (
-    <textarea
-      ref={ref}
-      rows={1}
-      className="autogrow"
-      value={value}
-      placeholder={placeholder}
-      aria-label={label}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
-
-function StatusSelect({
-  value,
-  onChange,
-  label,
-}: {
-  value: Status;
-  onChange: (s: Status) => void;
-  label: string;
-}) {
-  return (
-    <select
-      className={`status status-${statusClass(value)}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value as Status)}
-      aria-label={label}
-    >
-      {STATUSES.map((s) => (
-        <option key={s} value={s}>
-          {s}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function Meta({
-  priority,
-  assignee,
-  sprint,
-  onChange,
-}: {
-  priority: Priority;
-  assignee: string;
-  sprint: string;
-  onChange: (p: Partial<Fields>) => void;
-}) {
-  return (
-    <div className="meta">
-      <label className="field">
-        <span className="field-label">Priority</span>
-        <select
-          value={priority}
-          onChange={(e) => onChange({ priority: e.target.value as Priority })}
-        >
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span className="field-label">Assignee</span>
-        <input
-          value={assignee}
-          placeholder="Unassigned"
-          onChange={(e) => onChange({ assignee: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span className="field-label">Sprint</span>
-        <input
-          value={sprint}
-          placeholder="None"
-          onChange={(e) => onChange({ sprint: e.target.value })}
-        />
-      </label>
-    </div>
-  );
-}
-
-// Dialog for editing a title. Opens on demand; the title is never edited in place.
-function TitleDialog({
-  title,
-  onSave,
-  onClose,
-}: {
-  title: string;
-  onSave: (t: string) => void;
-  onClose: () => void;
-}) {
-  const [draft, setDraft] = useState(title);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const t = draft.trim();
-    if (t) onSave(t);
-    onClose();
-  }
-
-  return (
-    <div className="overlay" onMouseDown={onClose}>
-      <form
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Edit title"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={submit}
-      >
-        <label className="field-label" htmlFor="title-draft">
-          Title
-        </label>
-        <input
-          id="title-draft"
-          className="dialog-input"
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="primary">
-            Save
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function Comments({
-  comments,
-  onChange,
-}: {
-  comments: Comment[];
-  onChange: (c: Comment[]) => void;
-}) {
-  const [draft, setDraft] = useState("");
-
-  function add(e: React.FormEvent) {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    onChange([...comments, { id: newId(), text, at: new Date().toISOString() }]);
-    setDraft("");
-  }
-
-  return (
-    <div>
-      <h3 className="block-title">
-        Comments <span className="count">{comments.length}</span>
-      </h3>
-      {comments.length > 0 && (
-        <ul className="comment-list">
-          {comments.map((c) => (
-            <li key={c.id} className="comment">
-              <div className="comment-head">
-                <span className="comment-time">
-                  {new Date(c.at).toLocaleString()}
-                </span>
-                <button
-                  type="button"
-                  className="ghost"
-                  aria-label="Delete comment"
-                  onClick={() => onChange(comments.filter((x) => x.id !== c.id))}
-                >
-                  ×
-                </button>
-              </div>
-              <div className="comment-text">{c.text}</div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form onSubmit={add} className="add-row">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Write a comment"
-          aria-label="New comment"
-        />
-        <button type="submit">Comment</button>
-      </form>
-    </div>
-  );
-}
-
-/* ---------- page ---------- */
+import { useMemo, useState } from "react";
+import {
+  Initiative,
+  Sub,
+  newId,
+  nowIso,
+  statusClass,
+  updateInit,
+  updateSub,
+  useInitiativeStore,
+  fieldsFrom,
+} from "@/lib/initiatives";
+import {
+  AutoGrow,
+  Comments,
+  Meta,
+  StatusSelect,
+  TitleDialog,
+} from "@/components/initiatives-ui";
 
 export default function InitiativesPage() {
-  const [store, setStore] = useState<Store>({ initSeq: 0, initiatives: [] });
-  const [loaded, setLoaded] = useState(false);
+  const { store, setStore } = useInitiativeStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSubId, setSelectedSubId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ kind: "init" | "sub"; title: string } | null>(null);
   const [query, setQuery] = useState("");
   const [newName, setNewName] = useState("");
   const [newSub, setNewSub] = useState("");
-
-  useEffect(() => {
-    setStore(loadStore());
-    setLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  }, [store, loaded]);
 
   const initiatives = store.initiatives;
 
@@ -389,33 +52,19 @@ export default function InitiativesPage() {
         i.assignee,
         i.sprint,
         i.priority,
-        ...i.subs.flatMap((s) => [
-          s.key,
-          s.name,
-          s.description,
-          s.assignee,
-          s.sprint,
-        ]),
+        ...i.subs.flatMap((s) => [s.key, s.name, s.description, s.assignee, s.sprint]),
       ].some((v) => v.toLowerCase().includes(q))
     );
   }, [initiatives, query]);
 
   function patchInit(id: string, patch: Partial<Initiative>) {
-    setStore((s) => ({
-      ...s,
-      initiatives: s.initiatives.map((i) =>
-        i.id === id ? { ...i, ...patch } : i
-      ),
-    }));
+    setStore((s) => updateInit(s, id, patch));
   }
 
   function patchSub(subId: string, patch: Partial<Sub>) {
     if (!selected) return;
-    patchInit(selected.id, {
-      subs: selected.subs.map((s) =>
-        s.id === subId ? { ...s, ...patch } : s
-      ),
-    });
+    const parentId = selected.id;
+    setStore((s) => updateSub(s, parentId, subId, patch));
   }
 
   function selectInitiative(id: string) {
@@ -428,28 +77,27 @@ export default function InitiativesPage() {
     const name = newName.trim();
     if (!name) return;
     const seq = store.initSeq + 1;
+    const now = nowIso();
     const item: Initiative = {
       id: newId(),
       key: `INIT-${seq}`,
       name,
-      status: "To do",
+      status: store.columns[0],
       description: "",
       subSeq: 0,
       subs: [],
+      createdAt: now,
+      updatedAt: now,
       ...fieldsFrom({}),
     };
-    setStore((s) => ({ initSeq: seq, initiatives: [...s.initiatives, item] }));
+    setStore((s) => ({ ...s, initSeq: seq, initiatives: [...s.initiatives, item] }));
     selectInitiative(item.id);
     setNewName("");
   }
 
   function deleteInitiative(id: string) {
-    if (!window.confirm("Delete this initiative and all its sub-initiatives?"))
-      return;
-    setStore((s) => ({
-      ...s,
-      initiatives: s.initiatives.filter((i) => i.id !== id),
-    }));
+    if (!window.confirm("Delete this initiative and all its sub-initiatives?")) return;
+    setStore((s) => ({ ...s, initiatives: s.initiatives.filter((i) => i.id !== id) }));
     setSelectedId(null);
     setSelectedSubId(null);
   }
@@ -459,24 +107,39 @@ export default function InitiativesPage() {
     const name = newSub.trim();
     if (!name || !selected) return;
     const n = selected.subSeq + 1;
+    const now = nowIso();
     const sub: Sub = {
       id: newId(),
       key: `${selected.key}.${n}`,
       name,
-      status: "To do",
+      status: store.columns[0],
       description: "",
+      createdAt: now,
+      updatedAt: now,
       ...fieldsFrom({}),
     };
-    patchInit(selected.id, { subSeq: n, subs: [...selected.subs, sub] });
+    const parentId = selected.id;
+    setStore((s) => ({
+      ...s,
+      initiatives: s.initiatives.map((i) =>
+        i.id === parentId
+          ? { ...i, subSeq: n, subs: [...i.subs, sub] }
+          : i
+      ),
+    }));
     setNewSub("");
   }
 
   function deleteSub(subId: string) {
     if (!selected) return;
     if (!window.confirm("Delete this sub-initiative?")) return;
-    patchInit(selected.id, {
-      subs: selected.subs.filter((s) => s.id !== subId),
-    });
+    const parentId = selected.id;
+    setStore((s) => ({
+      ...s,
+      initiatives: s.initiatives.map((i) =>
+        i.id === parentId ? { ...i, subs: i.subs.filter((x) => x.id !== subId) } : i
+      ),
+    }));
     setSelectedSubId(null);
   }
 
@@ -517,9 +180,7 @@ export default function InitiativesPage() {
                 <li key={i.id}>
                   <button
                     type="button"
-                    className={
-                      i.id === selectedId ? "initiative-item active" : "initiative-item"
-                    }
+                    className={i.id === selectedId ? "initiative-item active" : "initiative-item"}
                     onClick={() => selectInitiative(i.id)}
                   >
                     <span className="line">
@@ -567,6 +228,7 @@ export default function InitiativesPage() {
                 </button>
                 <StatusSelect
                   value={selected.status}
+                  options={store.columns}
                   label="Initiative status"
                   onChange={(st) => patchInit(selected.id, { status: st })}
                 />
@@ -606,9 +268,7 @@ export default function InitiativesPage() {
                           <span className="row-title">{s.name}</span>
                           <span className="row-meta">{s.priority}</span>
                           <span className="row-meta">{s.assignee || "—"}</span>
-                          <span className={`pill pill-${statusClass(s.status)}`}>
-                            {s.status}
-                          </span>
+                          <span className={`pill pill-${statusClass(s.status)}`}>{s.status}</span>
                         </button>
                       </li>
                     ))}
@@ -633,11 +293,7 @@ export default function InitiativesPage() {
               </div>
 
               <div className="footer-actions">
-                <button
-                  type="button"
-                  className="danger-link"
-                  onClick={() => deleteInitiative(selected.id)}
-                >
+                <button type="button" className="danger-link" onClick={() => deleteInitiative(selected.id)}>
                   Delete initiative
                 </button>
               </div>
@@ -647,11 +303,7 @@ export default function InitiativesPage() {
           {selected && selectedSub && (
             <>
               <nav className="crumb">
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setSelectedSubId(null)}
-                >
+                <button type="button" className="link" onClick={() => setSelectedSubId(null)}>
                   ← {selected.key} {selected.name}
                 </button>
               </nav>
@@ -664,14 +316,13 @@ export default function InitiativesPage() {
                   className="edit-btn"
                   aria-label="Edit title"
                   title="Edit title"
-                  onClick={() =>
-                    setEditing({ kind: "sub", title: selectedSub.name })
-                  }
+                  onClick={() => setEditing({ kind: "sub", title: selectedSub.name })}
                 >
                   ✎
                 </button>
                 <StatusSelect
                   value={selectedSub.status}
+                  options={store.columns}
                   label="Sub-initiative status"
                   onChange={(st) => patchSub(selectedSub.id, { status: st })}
                 />
@@ -702,11 +353,7 @@ export default function InitiativesPage() {
               </div>
 
               <div className="footer-actions">
-                <button
-                  type="button"
-                  className="danger-link"
-                  onClick={() => deleteSub(selectedSub.id)}
-                >
+                <button type="button" className="danger-link" onClick={() => deleteSub(selectedSub.id)}>
                   Delete sub-initiative
                 </button>
               </div>
