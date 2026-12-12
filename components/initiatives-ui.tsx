@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Comment,
-  Fields,
-  PRIORITIES,
-  Priority,
-  newId,
-  statusClass,
-} from "@/lib/initiatives";
+import { PRIORITIES, Priority, statusClass } from "@/lib/board";
+import { supabase } from "@/lib/supabase";
 
 // Textarea that grows with its content, so it never needs scrolling.
 export function AutoGrow({
@@ -16,11 +10,13 @@ export function AutoGrow({
   onChange,
   placeholder,
   label,
+  onBlur,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   label: string;
+  onBlur?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -40,6 +36,7 @@ export function AutoGrow({
       placeholder={placeholder}
       aria-label={label}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
     />
   );
 }
@@ -55,6 +52,8 @@ export function StatusSelect({
   onChange: (s: string) => void;
   label: string;
 }) {
+  // Keep the current value selectable even if the column was removed.
+  const list = options.includes(value) ? options : [value, ...options];
   return (
     <select
       className={`status status-${statusClass(value)}`}
@@ -62,7 +61,7 @@ export function StatusSelect({
       onChange={(e) => onChange(e.target.value)}
       aria-label={label}
     >
-      {options.map((s) => (
+      {list.map((s) => (
         <option key={s} value={s}>
           {s}
         </option>
@@ -80,7 +79,7 @@ export function Meta({
   priority: Priority;
   assignee: string;
   sprint: string;
-  onChange: (p: Partial<Fields>) => void;
+  onChange: (p: { priority?: Priority; assignee?: string; sprint?: string }) => void;
 }) {
   return (
     <div className="meta">
@@ -177,21 +176,57 @@ export function TitleDialog({
   );
 }
 
+type Comment = { id: string; body: string; created_at: string };
+
+// Internal-only comments on an initiative or sub-initiative.
 export function Comments({
-  comments,
-  onChange,
+  targetType,
+  targetId,
 }: {
-  comments: Comment[];
-  onChange: (c: Comment[]) => void;
+  targetType: "initiative" | "sub";
+  targetId: string;
 }) {
+  const [comments, setComments] = useState<Comment[]>([]);
   const [draft, setDraft] = useState("");
 
-  function add(e: React.FormEvent) {
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from("comments")
+      .select("id, body, created_at")
+      .eq("target_type", targetType)
+      .eq("target_id", targetId)
+      .order("created_at", { ascending: true })
+      .then(({ data }) => {
+        if (active) setComments((data ?? []) as Comment[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [targetType, targetId]);
+
+  async function reload() {
+    const { data } = await supabase
+      .from("comments")
+      .select("id, body, created_at")
+      .eq("target_type", targetType)
+      .eq("target_id", targetId)
+      .order("created_at", { ascending: true });
+    setComments((data ?? []) as Comment[]);
+  }
+
+  async function add(e: React.FormEvent) {
     e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    onChange([...comments, { id: newId(), text, at: new Date().toISOString() }]);
+    const body = draft.trim();
+    if (!body) return;
+    await supabase.from("comments").insert({ target_type: targetType, target_id: targetId, body });
     setDraft("");
+    reload();
+  }
+
+  async function remove(id: string) {
+    await supabase.from("comments").delete().eq("id", id);
+    reload();
   }
 
   return (
@@ -204,19 +239,12 @@ export function Comments({
           {comments.map((c) => (
             <li key={c.id} className="comment">
               <div className="comment-head">
-                <span className="comment-time">
-                  {new Date(c.at).toLocaleString()}
-                </span>
-                <button
-                  type="button"
-                  className="ghost"
-                  aria-label="Delete comment"
-                  onClick={() => onChange(comments.filter((x) => x.id !== c.id))}
-                >
+                <span className="comment-time">{new Date(c.created_at).toLocaleString()}</span>
+                <button type="button" className="ghost" aria-label="Delete comment" onClick={() => remove(c.id)}>
                   ×
                 </button>
               </div>
-              <div className="comment-text">{c.text}</div>
+              <div className="comment-text">{c.body}</div>
             </li>
           ))}
         </ul>

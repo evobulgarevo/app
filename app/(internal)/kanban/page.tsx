@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  DEFAULT_COLUMNS,
-  MAX_COLUMNS,
-  Priority,
-  Store,
-  addColumn,
-  removeColumn,
-  updateInit,
-  updateSub,
-  useInitiativeStore,
-} from "@/lib/initiatives";
+import { DEFAULT_COLUMNS, Initiative, MAX_COLUMNS, Priority, useBoard } from "@/lib/board";
 import { StatusSelect } from "@/components/initiatives-ui";
 
 type Card = {
@@ -19,33 +9,33 @@ type Card = {
   id: string;
   parentId: string | null;
   key: string;
-  name: string;
+  title: string;
   status: string;
   priority: Priority;
   assignee: string;
 };
 
 // Initiatives and sub-initiatives both appear as cards.
-function cardsOf(store: Store): Card[] {
+function cardsOf(initiatives: Initiative[]): Card[] {
   const out: Card[] = [];
-  for (const i of store.initiatives) {
+  for (const i of initiatives) {
     out.push({
       kind: "init",
       id: i.id,
       parentId: null,
       key: i.key,
-      name: i.name,
+      title: i.title,
       status: i.status,
       priority: i.priority,
       assignee: i.assignee,
     });
-    for (const s of i.subs) {
+    for (const s of i.sub_initiatives) {
       out.push({
         kind: "sub",
         id: s.id,
         parentId: i.id,
         key: s.key,
-        name: s.name,
+        title: s.title,
         status: s.status,
         priority: s.priority,
         assignee: s.assignee,
@@ -56,20 +46,18 @@ function cardsOf(store: Store): Card[] {
 }
 
 export default function KanbanPage() {
-  const { store, setStore } = useInitiativeStore();
+  const board = useBoard();
+  const { columns } = board;
   const [overCol, setOverCol] = useState<string | null>(null);
   const [newCol, setNewCol] = useState("");
   const [colMsg, setColMsg] = useState("");
 
-  const cards = cardsOf(store);
+  const cards = cardsOf(board.initiatives);
 
   function moveCard(card: Card, status: string) {
     if (card.status === status) return;
-    setStore((s) =>
-      card.kind === "init"
-        ? updateInit(s, card.id, { status })
-        : updateSub(s, card.parentId ?? "", card.id, { status })
-    );
+    if (card.kind === "init") board.updateInitiative(card.id, { status });
+    else board.updateSub(card.id, { status });
   }
 
   function onDrop(e: React.DragEvent, status: string) {
@@ -84,15 +72,20 @@ export default function KanbanPage() {
     e.preventDefault();
     const name = newCol.trim();
     if (!name) return;
-    if (store.columns.some((c) => c.toLowerCase() === name.toLowerCase())) {
+    if (columns.some((c) => c.toLowerCase() === name.toLowerCase())) {
       setColMsg("That column already exists.");
       return;
     }
-    if (store.columns.length >= MAX_COLUMNS) {
+    if (columns.length >= MAX_COLUMNS) {
       setColMsg(`Up to ${MAX_COLUMNS} columns.`);
       return;
     }
-    setStore((s) => addColumn(s, name));
+    // New columns go just before "Done".
+    const idx = columns.indexOf("Done");
+    const next = [...columns];
+    if (idx === -1) next.push(name);
+    else next.splice(idx, 0, name);
+    board.saveColumns(next);
     setNewCol("");
     setColMsg("");
   }
@@ -101,21 +94,28 @@ export default function KanbanPage() {
     const count = cards.filter((c) => c.status === name).length;
     const msg =
       count > 0
-        ? `Remove "${name}"? Its ${count} item(s) will move to "${store.columns[0]}".`
+        ? `Remove "${name}"? Its ${count} item(s) will move to "${columns[0]}".`
         : `Remove "${name}"?`;
     if (!window.confirm(msg)) return;
-    setStore((s) => removeColumn(s, name));
+    const first = columns[0];
+    // Move items out of the removed column before removing it.
+    for (const c of cards) {
+      if (c.status === name) moveCard(c, first);
+    }
+    board.saveColumns(columns.filter((c) => c !== name));
   }
 
   return (
     <>
       <h1 className="page-title">Kanban</h1>
       <p className="board-meta">
-        {store.columns.length} of {MAX_COLUMNS} columns · drag cards between columns
+        {columns.length} of {MAX_COLUMNS} columns · drag cards between columns
       </p>
 
+      {board.error && <p className="error">{board.error}</p>}
+
       <div className="board">
-        {store.columns.map((col) => {
+        {columns.map((col) => {
           const colCards = cards.filter((c) => c.status === col);
           const removable = !DEFAULT_COLUMNS.includes(col);
           return (
@@ -159,17 +159,15 @@ export default function KanbanPage() {
                   >
                     <div className="card-line">
                       <span className="key">{c.key}</span>
-                      <span className="card-kind">
-                        {c.kind === "init" ? "Initiative" : "Sub-initiative"}
-                      </span>
+                      <span className="card-kind">{c.kind === "init" ? "Initiative" : "Sub-initiative"}</span>
                     </div>
-                    <div className="card-title">{c.name}</div>
+                    <div className="card-title">{c.title}</div>
                     <div className="card-foot">
                       <span className="row-meta">{c.priority}</span>
                       <span className="row-meta">{c.assignee || "Unassigned"}</span>
                       <StatusSelect
                         value={c.status}
-                        options={store.columns}
+                        options={columns}
                         label={`Status for ${c.key}`}
                         onChange={(st) => moveCard(c, st)}
                       />
@@ -182,7 +180,7 @@ export default function KanbanPage() {
           );
         })}
 
-        {store.columns.length < MAX_COLUMNS && (
+        {columns.length < MAX_COLUMNS && (
           <form className="column add-column" onSubmit={onAddColumn}>
             <input
               value={newCol}

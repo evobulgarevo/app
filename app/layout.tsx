@@ -1,25 +1,18 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Sidebar from "@/components/Sidebar";
+
+// Pages read the signed-in user at runtime, so nothing is prerendered.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "BOFFO_",
   description: "BOFFO_",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <div className="layout">
-          <Sidebar />
-          <main className="content">{children}</main>
-        </div>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }
