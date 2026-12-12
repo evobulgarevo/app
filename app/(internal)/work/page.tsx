@@ -376,9 +376,12 @@ function ItemView({
         </div>
       )}
 
-      <div className="block">
-        <Comments itemId={item.id} />
-      </div>
+      <details className="fold">
+        <summary>Discussion</summary>
+        <div className="fold-body">
+          <Comments itemId={item.id} />
+        </div>
+      </details>
 
       <div className="footer-actions">
         <button type="button" className="danger-link" onClick={onDelete}>

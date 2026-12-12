@@ -185,10 +185,12 @@ function RequestItem({
             <SavedText value={row.public_update} placeholder="A progress update for the requester" label="Public update" onSave={(v) => onPatch({ public_update: v })} />
           </div>
 
-          <div className="block">
-            <h3 className="block-title">Internal notes · never shown to the requester</h3>
-            <SavedText value={row.internal_notes} placeholder="Internal notes" label="Internal notes" onSave={(v) => onPatch({ internal_notes: v })} />
-          </div>
+          <details className="fold">
+            <summary>Internal notes · never shown to the requester</summary>
+            <div className="fold-body">
+              <SavedText value={row.internal_notes} placeholder="Internal notes" label="Internal notes" onSave={(v) => onPatch({ internal_notes: v })} />
+            </div>
+          </details>
         </div>
       )}
     </li>

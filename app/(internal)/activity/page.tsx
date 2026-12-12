@@ -130,14 +130,8 @@ export default function ActivityPage() {
         <div>
           <h1 className="page-title">Activity</h1>
           <p className="board-meta">
-            {waiting > 0 ? (
-              <>
-                <strong className="attention">{waiting} new</strong> waiting for review.
-              </>
-            ) : (
-              "No requests waiting for review."
-            )}{" "}
-            {now ? `Current sprint: ${sprintLabel(now)}.` : "No sprint is running today."}
+            {waiting > 0 ? <strong className="attention">{waiting} waiting for review</strong> : "Nothing waiting for review"}
+            {now ? ` · ${sprintLabel(now)}` : ""}
           </p>
         </div>
         <button type="button" className="primary" onClick={newSprint} disabled={busy}>
@@ -189,7 +183,7 @@ export default function ActivityPage() {
                 <span className={`tag ${r.kind === "request" ? (r.external ? "tag-external" : "tag-internal") : "tag-work"}`}>
                   {r.tag}
                 </span>
-                {r.visibility && <span className="tag tag-public">{r.visibility}</span>}
+                {r.visibility && <span className="tag tag-public" title={r.visibility}>Shared</span>}
                 {r.who && <span className="row-meta">{r.who}</span>}
               </div>
               <Link href={r.href} className="act-title">
