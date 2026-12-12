@@ -23,6 +23,7 @@ export function AutoGrow({
   onBlur,
   rows = 1,
   className = "",
+  autoFocus = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -31,6 +32,7 @@ export function AutoGrow({
   onBlur?: () => void;
   rows?: number;
   className?: string;
+  autoFocus?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -49,6 +51,7 @@ export function AutoGrow({
       value={value}
       placeholder={placeholder}
       aria-label={label}
+      autoFocus={autoFocus}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
     />

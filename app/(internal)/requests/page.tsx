@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, laneName, quarterLabel, sprintRange, statusClass, upcomingSprints, useRequests, useSprints, useWork } from "@/lib/board";
 import { QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
+import { Brief } from "@/components/Brief";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
 
 const LIST_LIMIT = 8;
@@ -316,13 +317,7 @@ function RequestView({
         <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
         {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
       </p>
-      <SavedArea
-        className="doc-text"
-        value={row.description}
-        placeholder="What is being asked, and why."
-        label="Description"
-        onSave={(v) => onPatch({ description: v })}
-      />
+      <Brief kind="request" className="doc-brief" value={row.description} onSave={(v) => onPatch({ description: v })} />
 
       <section className="section">
         <div className="section-head">

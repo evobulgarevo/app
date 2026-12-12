@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import Drawer from "@/components/Drawer";
+import { Brief } from "@/components/Brief";
 import { Sprint, WorkItem, byKey, useWork } from "@/lib/board";
-import { Comments, PrioritySelect, QuickAdd, SavedArea, SavedInput, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
+import { Comments, PrioritySelect, QuickAdd, SavedInput, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
 
 type Patch = (id: string, p: Partial<WorkItem>) => void;
 
@@ -83,6 +84,7 @@ export function TaskPanel({
   onRename: (item: WorkItem) => void;
 }) {
   const subDone = subtasks.filter((s) => s.status === "Done").length;
+  const [openSub, setOpenSub] = useState<string | null>(null);
 
   return (
     <>
@@ -137,11 +139,10 @@ export function TaskPanel({
         </dd>
       </dl>
 
-      <SavedArea
-        className="drawer-text"
+      <Brief
+        key={task.id}
+        kind="task"
         value={task.description}
-        placeholder="Add details, acceptance criteria, links…"
-        label="Task details"
         onSave={(v) => onPatch(task.id, { description: v })}
       />
 
@@ -155,15 +156,31 @@ export function TaskPanel({
       </div>
       <ul className="subtasks">
         {subtasks.map((s) => (
-          <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
-            <StatusToggle status={s.status} columns={columns} label={s.title} onChange={(st) => onPatch(s.id, { status: st })} />
-            <span className="key" title={`Subtask of ${task.key}${initiative ? ` in ${initiative.key}` : ""}`}>
-              {s.key}
-            </span>
-            <span className="subtask-title">{s.title}</span>
-            <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
-              ×
-            </button>
+          <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""} ${openSub === s.id ? "open" : ""}`}>
+            <div className="subtask-row">
+              <StatusToggle status={s.status} columns={columns} label={s.title} onChange={(st) => onPatch(s.id, { status: st })} />
+              <span className="key" title={`Subtask of ${task.key}${initiative ? ` in ${initiative.key}` : ""}`}>
+                {s.key}
+              </span>
+              <button
+                type="button"
+                className="subtask-title subtask-open"
+                aria-expanded={openSub === s.id}
+                title={openSub === s.id ? "Hide details" : "Show details"}
+                onClick={() => setOpenSub(openSub === s.id ? null : s.id)}
+              >
+                {s.title}
+                {!s.description.trim() && <span className="subtask-nodesc"> · no description</span>}
+              </button>
+              <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
+                ×
+              </button>
+            </div>
+            {openSub === s.id && (
+              <div className="subtask-body">
+                <Brief kind="subtask" value={s.description} onSave={(v) => onPatch(s.id, { description: v })} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

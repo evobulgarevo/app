@@ -16,6 +16,7 @@ import {
 } from "@/lib/board";
 import { Comments, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
+import { Brief } from "@/components/Brief";
 import { useRouter } from "next/navigation";
 import { TEMPLATES, useDocs, useDocsFor } from "@/lib/docs";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
@@ -251,13 +252,7 @@ function InitiativeView({
         <span className="key key-title">{item.key}</span>
         {item.title}
       </h2>
-      <SavedArea
-        className="doc-text"
-        value={item.description}
-        placeholder="Describe it: the problem, who it is for, and what done looks like."
-        label="Description"
-        onSave={(v) => onPatch(item.id, { description: v })}
-      />
+      <Brief kind="initiative" className="doc-brief" value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
 
       <InitiativeDocs initiative={item} />
 

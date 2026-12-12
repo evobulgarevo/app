@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { quarterLabel, usePortalRequests } from "@/lib/board";
+import { BriefView } from "@/components/Brief";
 
 // The path a request takes, from submission to delivery.
 const STAGES = ["Submitted", "Under review", "Planned", "In progress", "Done"];
@@ -145,7 +146,7 @@ export default function RequestDetailPage() {
       <details className="fold">
         <summary>What you asked for</summary>
         <div className="fold-body">
-          <p className="doc-text">{req.description || "No details."}</p>
+          {req.description ? <BriefView text={req.description} /> : <p className="doc-text">No details.</p>}
         </div>
       </details>
     </div>

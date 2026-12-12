@@ -8,7 +8,18 @@ import { submitRequest } from "@/lib/board";
 export default function NewRequestPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [problem, setProblem] = useState("");
+  const [ask, setAsk] = useState("");
+  const [impact, setImpact] = useState("");
+  // Saved as sections, so the team reads every request the same way.
+  const description = [
+    ["Problem", problem],
+    ["Request", ask],
+    ["Impact", impact],
+  ]
+    .filter(([, v]) => v.trim())
+    .map(([h, v]) => `## ${h}\n${v.trim()}`)
+    .join("\n\n");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,13 +53,16 @@ export default function NewRequestPage() {
           <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="A short summary" required />
         </label>
         <label className="field">
-          <span className="label">Details</span>
-          <textarea
-            rows={6}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="What problem does this solve? Who is affected? Any deadline?"
-          />
+          <span className="label">What is the problem today?</span>
+          <textarea rows={3} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="What gets in the way, and when does it happen?" />
+        </label>
+        <label className="field">
+          <span className="label">What would you like to change?</span>
+          <textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Describe how it should work." />
+        </label>
+        <label className="field">
+          <span className="label">How much does it matter?</span>
+          <textarea rows={2} value={impact} onChange={(e) => setImpact(e.target.value)} placeholder="Who it affects, how often, and any deadline." />
         </label>
 
         {error && <p className="error">{error}</p>}
