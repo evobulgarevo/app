@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 
@@ -13,10 +14,28 @@ function Footer() {
   return (
     <>
       <div className="sidebar-user">{me.name || me.email}</div>
+      {me.role === "internal" && (
+        <Link href="/initiatives" className="link">
+          ← Internal view
+        </Link>
+      )}
       <button type="button" className="link" onClick={signOut}>
         Sign out
       </button>
     </>
+  );
+}
+
+function PreviewBanner() {
+  const me = useMe();
+  if (me.role !== "internal") return null;
+  return (
+    <div className="preview-banner">
+      Previewing the requester view. Your access is still internal, so this shows your own requests only.{" "}
+      <Link href="/initiatives" className="link">
+        Back to internal view
+      </Link>
+    </div>
   );
 }
 
@@ -27,7 +46,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     <RequireRole allow={ALL}>
       <div className="layout">
         <Sidebar items={items} footer={<Footer />} />
-        <main className="content">{children}</main>
+        <main className="content">
+          <PreviewBanner />
+          {children}
+        </main>
       </div>
     </RequireRole>
   );

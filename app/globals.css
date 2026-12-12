@@ -967,6 +967,21 @@ select option {
   border-radius: 999px;
 }
 
+.preview-banner {
+  border: 1px solid #4a3f1f;
+  background: #1f1a0e;
+  color: #e6c36a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.8125rem;
+  margin-bottom: 20px;
+}
+
+.preview-banner .link {
+  color: #e6c36a;
+  text-decoration: underline;
+}
+
 /* Login */
 
 .login {

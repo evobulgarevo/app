@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 
@@ -19,6 +20,9 @@ function Footer() {
   return (
     <>
       <div className="sidebar-user">{me.name || me.email}</div>
+      <Link href="/portal" className="link">
+        Requester view →
+      </Link>
       <button type="button" className="link" onClick={signOut}>
         Sign out
       </button>
