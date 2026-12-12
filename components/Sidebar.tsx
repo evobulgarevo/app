@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ThemeSwitch from "@/components/ThemeSwitch";
 
-export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus";
+export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc";
 export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
 
 // Small line icons, drawn inline so there is nothing to load.
@@ -15,6 +15,7 @@ const PATHS: Record<NavIcon, string> = {
   sprint: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2",
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   plus: "M12 5v14M5 12h14",
+  doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
 };
 
 function Icon({ name }: { name: NavIcon }) {

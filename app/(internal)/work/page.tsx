@@ -15,6 +15,8 @@ import {
 } from "@/lib/board";
 import { Comments, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
+import { useRouter } from "next/navigation";
+import { TEMPLATES, useDocs, useDocsFor } from "@/lib/docs";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
 
 const LOOSE = "__loose";
@@ -253,6 +255,8 @@ function InitiativeView({
         onSave={(v) => onPatch(item.id, { description: v })}
       />
 
+      <InitiativeDocs initiative={item} />
+
       <section className="section">
         <div className="section-head">
           <h3>Tasks</h3>
@@ -313,5 +317,37 @@ function InitiativeView({
         </button>
       </div>
     </article>
+  );
+}
+
+// The docs linked to an initiative, with a one-click PRD.
+function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
+  const linked = useDocsFor(initiative.id);
+  const docsApi = useDocs();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function newPrd() {
+    const prd = TEMPLATES.find((t) => t.key === "prd");
+    if (!prd || busy) return;
+    setBusy(true);
+    const id = await docsApi.create({ title: `PRD: ${initiative.title}`, icon: prd.icon, content: prd.blocks(), initiative_id: initiative.id });
+    setBusy(false);
+    if (id) router.push(`/docs?page=${id}`);
+  }
+
+  return (
+    <div className="ini-docs">
+      <span className="label">Docs</span>
+      {linked.map((d) => (
+        <Link key={d.id} href={`/docs?page=${d.id}`} className="doc-chip">
+          <span>{d.icon || "📄"}</span>
+          {d.title || "Untitled"}
+        </Link>
+      ))}
+      <button type="button" className="doc-chip doc-chip-add" onClick={newPrd} disabled={busy}>
+        + New PRD
+      </button>
+    </div>
   );
 }

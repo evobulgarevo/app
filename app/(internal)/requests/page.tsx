@@ -2,35 +2,30 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { REQUEST_STATUSES, RequestRow, Sprint, WorkItem, byKey, quarterLabel, statusClass, useRequests, useSprints, useWork } from "@/lib/board";
+import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, quarterLabel, statusClass, useRequests, useSprints, useWork } from "@/lib/board";
 import { QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
 
-type Tab = "review" | "open" | "closed";
-const TAB_LABEL: Record<Tab, string> = { review: "To review", open: "In flight", closed: "Closed" };
-const LIST_LIMIT = 10;
+const LIST_LIMIT = 8;
+const CLOSED = ["Done", "Declined"];
 
-function tabOf(r: RequestRow): Tab {
-  if (r.status === "Submitted" || r.status === "Under review") return "review";
-  if (r.status === "Done" || r.status === "Declined") return "closed";
-  return "open";
-}
+type Renaming = { kind: "request"; id: string; title: string } | { kind: "item"; item: WorkItem };
 
-// Requests: a slim list on the left, the chosen request in the middle, and the
-// same task drawer as Initiatives for the work behind it.
+// Requests look and work exactly like initiatives. The difference is where
+// they come from: a client (green) or the team (blue).
 export default function RequestsPage() {
   const reqs = useRequests();
   const work = useWork();
   const sprintsApi = useSprints();
-  const [tab, setTab] = useState<Tab>("review");
-  const [openId, setOpenId] = useState<string | null>(null);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [renaming, setRenaming] = useState<WorkItem | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
+  const [renaming, setRenaming] = useState<Renaming | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
 
-  // Open a request from a link such as /requests?id=<id>.
   useEffect(() => {
     setLinkId(new URLSearchParams(window.location.search).get("id"));
   }, []);
@@ -39,28 +34,37 @@ export default function RequestsPage() {
     const r = reqs.rows.find((x) => x.id === linkId);
     setLinkId(null);
     if (r) {
-      setTab(tabOf(r));
-      setOpenId(r.id);
+      setSelectedId(r.id);
+      if (CLOSED.includes(r.status)) setShowClosed(true);
     }
   }, [linkId, reqs.loaded, reqs.rows]);
 
   const items = work.items;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const initiatives = useMemo(() => items.filter((i) => i.type === "initiative").sort(byKey), [items]);
-  const counts = { review: 0, open: 0, closed: 0 };
-  for (const r of reqs.rows) counts[tabOf(r)]++;
-  const rows = reqs.rows.filter((r) => tabOf(r) === tab);
-  const selected = reqs.rows.find((r) => r.id === openId) ?? (!openId ? rows[0] : undefined);
+
+  // Waiting first, then the rest of the open ones; closed ones are tucked away.
+  const rank = (r: RequestRow) => (r.status === "Submitted" ? 0 : r.status === "Under review" ? 1 : 2);
+  const open = reqs.rows.filter((r) => !CLOSED.includes(r.status)).sort((a, b) => rank(a) - rank(b) || b.created_at.localeCompare(a.created_at));
+  const closed = reqs.rows.filter((r) => CLOSED.includes(r.status));
+
+  const sel = selectedId ?? open[0]?.id ?? closed[0]?.id ?? null;
+  const selected = reqs.rows.find((r) => r.id === sel) ?? null;
   const task = taskId ? byId.get(taskId) ?? null : null;
 
-  const selIndex = rows.findIndex((r) => r.id === selected?.id);
-  const shown = showAll || rows.length <= LIST_LIMIT ? rows : rows.slice(0, LIST_LIMIT);
-  if (!showAll && selIndex >= LIST_LIMIT) shown.push(rows[selIndex]);
-  const hidden = rows.length - shown.length;
+  const selIndex = open.findIndex((r) => r.id === sel);
+  const shown = showAll || open.length <= LIST_LIMIT ? open : open.slice(0, LIST_LIMIT);
+  if (!showAll && selIndex >= LIST_LIMIT) shown.push(open[selIndex]);
+  const hidden = open.length - shown.length;
 
   function pick(id: string) {
-    setOpenId(id);
+    setSelectedId(id);
     setTaskId(null);
+  }
+
+  async function addRequest(title: string) {
+    const id = await reqs.create(title);
+    if (id) pick(id);
   }
 
   async function removeItem(item: WorkItem) {
@@ -71,7 +75,39 @@ export default function RequestsPage() {
     await work.remove(item.id);
   }
 
+  async function removeRequest(r: RequestRow) {
+    if (!window.confirm(`Delete ${r.key}? Its client will no longer see it. Linked work is kept.`)) return;
+    setSelectedId(null);
+    setTaskId(null);
+    await reqs.remove(r.id);
+  }
+
+  // Adding the first task to a request creates its initiative, named after it.
+  async function addTask(r: RequestRow, title: string) {
+    let initiativeId = r.initiative_id;
+    if (!initiativeId) {
+      initiativeId = await work.create("initiative", r.title);
+      if (!initiativeId) return;
+      reqs.update(r.id, { initiative_id: initiativeId });
+    }
+    await work.create("issue", title, initiativeId);
+  }
+
   const patchItem = (id: string, p: Partial<WorkItem>) => work.update(id, p);
+
+  function ListItem({ r }: { r: RequestRow }) {
+    const client = r.origin === "client";
+    return (
+      <li>
+        <button type="button" className={`slim-item ${sel === r.id ? "active" : ""}`} onClick={() => pick(r.id)}>
+          <span className={`origin-dot ${client ? "is-client" : "is-internal"}`} title={client ? "Client request" : "Internal request"} />
+          <span className="key">{r.key}</span>
+          <span className="slim-title">{r.title}</span>
+          {r.status === "Submitted" && <span className="new-dot" title="Waiting for review" />}
+        </button>
+      </li>
+    );
+  }
 
   return (
     <div className="ini">
@@ -79,50 +115,51 @@ export default function RequestsPage() {
         <div className="ini-side-head">
           <h1>Requests</h1>
         </div>
-        <div className="tabs tabs-full tabs-small" role="tablist" aria-label="Show">
-          {(["review", "open", "closed"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? "tab active" : "tab"}
-              onClick={() => {
-                setTab(t);
-                setOpenId(null);
-                setTaskId(null);
-                setShowAll(false);
-              }}
-            >
-              {TAB_LABEL[t]}
-              {counts[t] > 0 && <span className="tab-count">{counts[t]}</span>}
-            </button>
-          ))}
-        </div>
-
-        {reqs.loaded && rows.length === 0 && <p className="empty slim-empty">{tab === "review" ? "Nothing to review." : "Nothing here."}</p>}
+        <QuickAdd placeholder="New request" label="New request title" onAdd={addRequest} />
 
         <ul className="slim-list">
           {shown.map((r) => (
-            <li key={r.id}>
-              <button type="button" className={`slim-item ${selected?.id === r.id ? "active" : ""}`} onClick={() => pick(r.id)}>
-                <span className={`origin-dot ${r.origin === "client" ? "is-client" : "is-internal"}`} title={r.origin === "client" ? "Client request" : "Internal request"} />
-                <span className="slim-title">{r.title}</span>
-                <span className={`dot status-${statusClass(r.status)}`} title={r.status} />
-              </button>
-            </li>
+            <ListItem key={r.id} r={r} />
           ))}
         </ul>
-        {rows.length > LIST_LIMIT && (
+        {open.length > LIST_LIMIT && (
           <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
             {showAll ? "Show fewer" : `Show ${hidden} more`}
           </button>
         )}
+        {closed.length > 0 && (
+          <>
+            <button type="button" className="slim-more" onClick={() => setShowClosed(!showClosed)}>
+              {showClosed ? "Hide closed" : `Show ${closed.length} closed`}
+            </button>
+            {showClosed && (
+              <ul className="slim-list slim-closed">
+                {closed.map((r) => (
+                  <ListItem key={r.id} r={r} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <div className="legend">
+          <span>
+            <span className="origin-dot is-client" /> Client
+          </span>
+          <span>
+            <span className="origin-dot is-internal" /> Internal
+          </span>
+        </div>
       </aside>
 
       <section className="ini-main">
-        {reqs.error && <p className="error">{reqs.error}</p>}
-        {selected ? (
+        {(reqs.error || work.error) && <p className="error">{reqs.error || work.error}</p>}
+        {reqs.loaded && !selected && (
+          <div className="empty-state">
+            <h2>No requests yet</h2>
+            <p>Clients send requests from their view. You can also log one on the left.</p>
+          </div>
+        )}
+        {selected && (
           <RequestView
             key={selected.id}
             row={selected}
@@ -134,15 +171,10 @@ export default function RequestsPage() {
             onOpenTask={(id) => setTaskId(taskId === id ? null : id)}
             onPatch={(p) => reqs.update(selected.id, p)}
             onItemPatch={patchItem}
-            onAddTask={(title, parentId) => work.create("issue", title, parentId)}
+            onAddTask={(title) => addTask(selected, title)}
+            onRename={() => setRenaming({ kind: "request", id: selected.id, title: selected.title })}
+            onRemove={() => removeRequest(selected)}
           />
-        ) : (
-          reqs.loaded && (
-            <div className="empty-state">
-              <h2>No request selected</h2>
-              <p>Clients send requests from their view. Pick one on the left to review, plan, and update it.</p>
-            </div>
-          )
         )}
       </section>
 
@@ -158,12 +190,18 @@ export default function RequestsPage() {
             onPatch={patchItem}
             onAddSubtask={(title) => work.create("subtask", title, task.id)}
             onRemove={removeItem}
-            onRename={setRenaming}
+            onRename={(item) => setRenaming({ kind: "item", item })}
           />
         )}
       </Drawer>
 
-      {renaming && <TitleDialog title={renaming.title} onSave={(t) => work.update(renaming.id, { title: t })} onClose={() => setRenaming(null)} />}
+      {renaming && (
+        <TitleDialog
+          title={renaming.kind === "request" ? renaming.title : renaming.item.title}
+          onSave={(t) => (renaming.kind === "request" ? reqs.update(renaming.id, { title: t }) : work.update(renaming.item.id, { title: t }))}
+          onClose={() => setRenaming(null)}
+        />
+      )}
     </div>
   );
 }
@@ -179,17 +217,21 @@ function RequestView({
   onPatch,
   onItemPatch,
   onAddTask,
+  onRename,
+  onRemove,
 }: {
   row: RequestRow;
   initiatives: WorkItem[];
   items: WorkItem[];
   columns: string[];
-  sprints: Sprint[];
+  sprints: ReturnType<typeof useSprints>["sprints"];
   openTaskId: string | null;
   onOpenTask: (id: string) => void;
   onPatch: (p: Partial<RequestRow>) => void;
   onItemPatch: (id: string, p: Partial<WorkItem>) => void;
-  onAddTask: (title: string, parentId: string) => Promise<unknown>;
+  onAddTask: (title: string) => Promise<unknown>;
+  onRename: () => void;
+  onRemove: () => void;
 }) {
   const client = row.origin === "client";
   const who = row.profiles?.name || row.profiles?.email || "Unknown";
@@ -202,6 +244,15 @@ function RequestView({
   return (
     <article className="doc">
       <div className="doc-bar">
+        <select
+          className={`chip-select origin-chip ${client ? "is-client" : "is-internal"}`}
+          value={row.origin}
+          onChange={(e) => onPatch({ origin: e.target.value as RequestRow["origin"] })}
+          aria-label="Source"
+        >
+          <option value="client">Client request</option>
+          <option value="internal">Internal request</option>
+        </select>
         <select
           className={`pill-select status-${statusClass(row.status)}`}
           value={row.status}
@@ -221,79 +272,87 @@ function RequestView({
           onChange={(id) => onPatch({ sprint_id: id, status: id && row.status === "Submitted" ? "Planned" : row.status })}
         />
         <span className="spacer" />
-        <select className="plain-select" value={row.origin} onChange={(e) => onPatch({ origin: e.target.value as RequestRow["origin"] })} aria-label="Source">
-          <option value="client">From a client</option>
-          <option value="internal">Internal</option>
-        </select>
+        <button type="button" className="btn btn-ghost btn-small" onClick={onRename}>
+          Rename
+        </button>
       </div>
 
       <h2 className="doc-title">
         <span className="key key-title">{row.key}</span>
         {row.title}
       </h2>
-      <p className="subtle">
-        <span className={client ? "text-client" : "text-internal"}>{client ? "Client request" : "Internal request"}</span> from {who} ·{" "}
+      <p className="subtle doc-byline">
+        <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
         {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
       </p>
-      <p className="doc-text doc-quote">{row.description || "No description."}</p>
+      <SavedArea
+        className="doc-text"
+        value={row.description}
+        placeholder="What is being asked, and why."
+        label="Description"
+        onSave={(v) => onPatch({ description: v })}
+      />
 
       <section className="section">
         <div className="section-head">
-          <h3>Work</h3>
-          {linked && tasks.length > 0 && (
-            <span className="count">
-              {done} of {tasks.length} done
-            </span>
-          )}
-        </div>
-        <div className="field-row">
-          <span className="label">Initiative</span>
-          <select className="plain-select" value={row.initiative_id ?? ""} onChange={(e) => onPatch({ initiative_id: e.target.value || null })} aria-label="Initiative">
-            <option value="">Not linked yet</option>
+          <h3>Tasks</h3>
+          <span className="count">
+            {done} of {tasks.length} done
+          </span>
+          <span className="spacer" />
+          <select
+            className={`chip-select ${linked ? "has-value" : ""}`}
+            value={row.initiative_id ?? ""}
+            onChange={(e) => onPatch({ initiative_id: e.target.value || null })}
+            aria-label="Initiative"
+            title="The initiative that holds this request's tasks"
+          >
+            <option value="">No initiative</option>
             {initiatives.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.key} · {i.title}
               </option>
             ))}
           </select>
-          {linked && (
-            <>
-              <span className="subtle field-note">{linked.quarter ? quarterLabel(linked.quarter) : "No quarter"}</span>
-              <Link href={`/work?item=${linked.id}`} className="link field-note">
-                Open
-              </Link>
-            </>
-          )}
         </div>
-        {linked && (
-          <>
-            {tasks.length > 0 && (
-              <span className="bar bar-thin">
-                <span style={{ width: `${pct}%` }} />
-              </span>
-            )}
-            <TaskRows tasks={tasks} items={items} columns={columns} openTaskId={openTaskId} onOpenTask={onOpenTask} onPatch={onItemPatch} />
-            <QuickAdd placeholder={`Add a task to ${linked.title}`} label="New task title" onAdd={(title) => onAddTask(title, linked.id)} />
-          </>
+        {tasks.length > 0 && (
+          <span className="bar bar-thin">
+            <span style={{ width: `${pct}%` }} />
+          </span>
         )}
-        {!linked && <p className="empty">Link an initiative to plan the work and show progress to the client.</p>}
+        <TaskRows tasks={tasks} items={items} columns={columns} openTaskId={openTaskId} onOpenTask={onOpenTask} onPatch={onItemPatch} />
+        <QuickAdd placeholder="Add a task" label="New task title" onAdd={onAddTask} />
+        {linked && (
+          <p className="subtle task-home">
+            Tasks live in{" "}
+            <Link href={`/work?item=${linked.id}`} className="link">
+              {linked.key} {linked.title}
+            </Link>
+            {linked.quarter ? ` · ${quarterLabel(linked.quarter)}` : ""}
+          </p>
+        )}
       </section>
 
-      <section className="section client-box">
-        <div className="section-head">
-          <h3>What the client sees</h3>
+      <details className="fold" open={client}>
+        <summary>
+          Client view
+          <span className={`fold-note ${linked?.is_public ? "on" : ""}`}>
+            {linked?.is_public ? `Plan shared · ${shown} task${shown === 1 ? "" : "s"} visible` : row.public_update ? "Update posted" : "Nothing shared yet"}
+          </span>
+        </summary>
+        <div className="fold-body">
+          {linked ? (
+            <label className="switch-row">
+              <input type="checkbox" checked={linked.is_public} onChange={(e) => onItemPatch(linked.id, { is_public: e.target.checked })} />
+              <span>Share the plan: quarter, progress, and the tasks you mark visible in each task&rsquo;s drawer.</span>
+            </label>
+          ) : (
+            <p className="subtle">Add a task to start a plan the client can follow.</p>
+          )}
+          <SavedArea value={row.public_update} placeholder="Write an update for the client…" label="Update for the client" onSave={(v) => onPatch({ public_update: v })} />
+          <p className="subtle">Status, sprint, and plan changes appear on their timeline automatically.</p>
         </div>
-        {linked && (
-          <label className="switch-row">
-            <input type="checkbox" checked={linked.is_public} onChange={(e) => onItemPatch(linked.id, { is_public: e.target.checked })} />
-            <span>
-              Share the plan: quarter, progress, and {shown} visible task{shown === 1 ? "" : "s"}. Choose which tasks in each task&rsquo;s drawer.
-            </span>
-          </label>
-        )}
-        <SavedArea value={row.public_update} placeholder="Write an update for the client…" label="Update for the client" onSave={(v) => onPatch({ public_update: v })} />
-        <p className="subtle">Status, sprint, and plan changes appear on their timeline automatically.</p>
-      </section>
+      </details>
 
       <details className="fold">
         <summary>
@@ -303,6 +362,12 @@ function RequestView({
           <SavedArea value={row.internal_notes} placeholder="Notes for the team" label="Internal notes" onSave={(v) => onPatch({ internal_notes: v })} />
         </div>
       </details>
+
+      <div className="doc-foot">
+        <button type="button" className="link-danger" onClick={onRemove}>
+          Delete request
+        </button>
+      </div>
     </article>
   );
 }

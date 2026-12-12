@@ -11,6 +11,7 @@ const items: NavItem[] = [
   { href: "/work", label: "Initiatives", icon: "layers" },
   { href: "/sprints", label: "Sprints", icon: "sprint" },
   { href: "/roadmap", label: "Roadmap", icon: "map" },
+  { href: "/docs", label: "Docs", icon: "doc" },
 ];
 
 function Footer() {

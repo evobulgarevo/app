@@ -333,7 +333,22 @@ export function useRequests() {
     }
   }
 
-  return { rows, loaded, error, update };
+  // A request logged by the team itself.
+  async function create(title: string) {
+    const { data, error: err } = await supabase.from("requests").insert({ title, origin: "internal" }).select("id").single();
+    if (err) setError(err.message);
+    await load();
+    return (data?.id as string | undefined) ?? null;
+  }
+
+  async function remove(id: string) {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+    const { error: err } = await supabase.from("requests").delete().eq("id", id);
+    if (err) setError(err.message);
+    await load();
+  }
+
+  return { rows, loaded, error, update, create, remove };
 }
 
 /* ---------- requester view ---------- */
