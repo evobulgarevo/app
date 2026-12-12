@@ -227,7 +227,10 @@ function RequestView({
         </select>
       </div>
 
-      <h2 className="doc-title">{row.title}</h2>
+      <h2 className="doc-title">
+        <span className="key key-title">{row.key}</span>
+        {row.title}
+      </h2>
       <p className="subtle">
         <span className={client ? "text-client" : "text-internal"}>{client ? "Client request" : "Internal request"}</span> from {who} ·{" "}
         {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
@@ -249,7 +252,7 @@ function RequestView({
             <option value="">Not linked yet</option>
             {initiatives.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.title}
+                {i.key} · {i.title}
               </option>
             ))}
           </select>

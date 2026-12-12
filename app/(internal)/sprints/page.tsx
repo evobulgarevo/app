@@ -57,9 +57,9 @@ export default function SprintsPage() {
 
   function initiativeOf(i: WorkItem): string {
     const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
-    if (i.type === "issue") return parent?.title ?? "";
+    if (i.type === "issue") return parent ? `${parent.key} ${parent.title}` : "";
     const grand = parent?.parent_id ? byId.get(parent.parent_id) : undefined;
-    return [grand?.title, parent?.title].filter(Boolean).join(" › ");
+    return [grand ? `${grand.key} ${grand.title}` : "", parent?.key].filter(Boolean).join(" › ");
   }
 
   const cards: Card[] = [
@@ -276,7 +276,7 @@ function Lane({
                 <span className={`kind kind-${c.kind}`}>{KIND_LABEL[c.kind]}</span>
                 <span className={`dot status-${statusClass(c.status)}`} title={c.status} />
               </div>
-              <div className="pcard-title">{c.title}</div>
+              <div className="pcard-title"><span className="key">{c.key}</span> {c.title}</div>
               {(c.context || (isBacklog && c.sprintId)) && (
                 <div className="pcard-context">
                   {c.context}
@@ -427,7 +427,7 @@ function SprintBoard({
                         <span className={`kind kind-${c.type === "issue" ? "task" : "subtask"}`}>{c.type === "issue" ? "Task" : "Subtask"}</span>
                         <StatusToggle status={c.status} columns={columns} label={c.title} onChange={(s) => work.update(c.id, { status: s })} />
                       </div>
-                      <div className="pcard-title">{c.title}</div>
+                      <div className="pcard-title"><span className="key">{c.key}</span> {c.title}</div>
                       {parent && <div className="pcard-context">{parent.title}</div>}
                       {c.assignee && <div className="pcard-context">{c.assignee}</div>}
                     </li>

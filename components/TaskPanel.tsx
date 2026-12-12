@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Sprint, WorkItem } from "@/lib/board";
 import { Comments, PrioritySelect, QuickAdd, SavedArea, SavedInput, SprintPicker, StatusSelect, StatusToggle } from "@/components/ui";
 
@@ -31,6 +32,7 @@ export function TaskRows({
             <div className="task-row">
               <StatusToggle status={t.status} columns={columns} label={t.title} onChange={(s) => onPatch(t.id, { status: s })} />
               <button type="button" className="task-title" onClick={() => onOpenTask(t.id)} aria-expanded={openTaskId === t.id}>
+                <span className="key">{t.key}</span>
                 {t.title}
               </button>
               <span className="task-meta">
@@ -83,9 +85,20 @@ export function TaskPanel({
   return (
     <>
       <div className="drawer-head">
-        <span className="subtle drawer-crumb">
-          <span className="key">{task.key}</span> · {initiative ? initiative.title : "No initiative"}
-        </span>
+        <nav className="drawer-crumb" aria-label="Where this task belongs">
+          {initiative ? (
+            <Link href={`/work?item=${initiative.id}`} className="crumb-link" title={`Open ${initiative.title}`} onClick={onClose}>
+              <span className="key">{initiative.key}</span>
+              <span className="crumb-title">{initiative.title}</span>
+            </Link>
+          ) : (
+            <span className="crumb-title">No initiative</span>
+          )}
+          <span className="crumb-sep" aria-hidden="true">
+            ›
+          </span>
+          <span className="key">{task.key}</span>
+        </nav>
         <button type="button" className="icon-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
           ×
         </button>
@@ -142,6 +155,9 @@ export function TaskPanel({
         {subtasks.map((s) => (
           <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
             <StatusToggle status={s.status} columns={columns} label={s.title} onChange={(st) => onPatch(s.id, { status: st })} />
+            <span className="key" title={`Subtask of ${task.key}${initiative ? ` in ${initiative.key}` : ""}`}>
+              {s.key}
+            </span>
             <span className="subtask-title">{s.title}</span>
             <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
               ×

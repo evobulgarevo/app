@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 export type Role = "internal" | "external";
 
 export type Me = {
+  id: string;
   loading: boolean;
   signedIn: boolean;
   role: Role | null;
@@ -14,7 +15,7 @@ export type Me = {
   name: string;
 };
 
-const EMPTY: Me = { loading: true, signedIn: false, role: null, email: "", name: "" };
+const EMPTY: Me = { id: "", loading: true, signedIn: false, role: null, email: "", name: "" };
 
 // Who is signed in, and their role from the profiles table.
 export function useMe(): Me {
@@ -27,7 +28,7 @@ export function useMe(): Me {
       const { data } = await supabase.auth.getSession();
       const session = data.session;
       if (!session) {
-        if (active) setMe({ loading: false, signedIn: false, role: null, email: "", name: "" });
+        if (active) setMe({ id: "", loading: false, signedIn: false, role: null, email: "", name: "" });
         return;
       }
       const { data: profile } = await supabase
@@ -37,6 +38,7 @@ export function useMe(): Me {
         .maybeSingle();
       if (!active) return;
       setMe({
+        id: session.user.id,
         loading: false,
         signedIn: true,
         role: (profile?.role as Role) ?? "external",

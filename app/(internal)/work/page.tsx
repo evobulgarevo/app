@@ -105,6 +105,7 @@ export default function InitiativesPage() {
             return (
               <li key={i.id}>
                 <button type="button" className={`slim-item ${sel === i.id ? "active" : ""}`} onClick={() => pick(i.id)}>
+                  <span className="key">{i.key}</span>
                   <span className="slim-title">{i.title}</span>
                   <span className="slim-count">
                     {done}/{tasks.length}
@@ -240,7 +241,10 @@ function InitiativeView({
         </button>
       </div>
 
-      <h2 className="doc-title">{item.title}</h2>
+      <h2 className="doc-title">
+        <span className="key key-title">{item.key}</span>
+        {item.title}
+      </h2>
       <SavedArea
         className="doc-text"
         value={item.description}

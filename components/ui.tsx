@@ -12,6 +12,7 @@ import {
   upcomingSprints,
 } from "@/lib/board";
 import { supabase } from "@/lib/supabase";
+import { useMe } from "@/lib/auth";
 
 // Textarea that grows with its content, so it never needs scrolling.
 export function AutoGrow({
@@ -317,21 +318,98 @@ export function TitleDialog({
   );
 }
 
-type Comment = { id: string; body: string; created_at: string };
+type Comment = {
+  id: string;
+  body: string;
+  created_at: string;
+  parent_id: string | null;
+  author_id: string | null;
+  author: { name: string; email: string } | null;
+};
 
-// Internal-only discussion on any work item.
-export function Comments({ itemId }: { itemId: string }) {
-  const [comments, setComments] = useState<Comment[]>([]);
+function when(iso: string) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function CommentForm({
+  placeholder,
+  label,
+  autoFocus,
+  onSend,
+  onCancel,
+}: {
+  placeholder: string;
+  label: string;
+  autoFocus?: boolean;
+  onSend: (body: string) => Promise<void>;
+  onCancel?: () => void;
+}) {
   const [draft, setDraft] = useState("");
+  return (
+    <form
+      className="comment-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const body = draft.trim();
+        if (!body) return;
+        setDraft("");
+        await onSend(body);
+      }}
+    >
+      <input
+        autoFocus={autoFocus}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && onCancel) {
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+        placeholder={placeholder}
+        aria-label={label}
+      />
+      {draft.trim() && (
+        <button type="submit" className="btn btn-small">
+          Send
+        </button>
+      )}
+      {onCancel && !draft.trim() && (
+        <button type="button" className="btn btn-ghost btn-small" onClick={onCancel}>
+          Cancel
+        </button>
+      )}
+    </form>
+  );
+}
+
+// Internal discussion on any work item: each comment shows who wrote it,
+// and anyone on the team can reply in a thread under it.
+export function Comments({ itemId }: { itemId: string }) {
+  const me = useMe();
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
 
   async function load() {
-    const { data } = await supabase
+    const base = () => supabase.from("comments").select("id, body, created_at, parent_id, author_id").eq("target_type", "work_item").eq("target_id", itemId);
+    const withNames = await supabase
       .from("comments")
-      .select("id, body, created_at")
+      .select("id, body, created_at, parent_id, author_id, author:profiles!comments_author_profile_fkey(name, email)")
       .eq("target_type", "work_item")
       .eq("target_id", itemId)
       .order("created_at", { ascending: true });
-    setComments((data ?? []) as Comment[]);
+    if (!withNames.error) {
+      setComments((withNames.data ?? []) as unknown as Comment[]);
+      return;
+    }
+    // If names can't be looked up, still show the comments.
+    const { data } = await base().order("created_at", { ascending: true });
+    setComments(((data ?? []) as Omit<Comment, "author">[]).map((c) => ({ ...c, author: null })));
   }
 
   useEffect(() => {
@@ -339,46 +417,96 @@ export function Comments({ itemId }: { itemId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    setDraft("");
-    await supabase.from("comments").insert({ target_type: "work_item", target_id: itemId, body });
+  async function send(body: string, parentId: string | null) {
+    // Show it at once, then replace it with the saved row.
+    const temp: Comment = {
+      id: `temp-${Date.now()}`,
+      body,
+      created_at: new Date().toISOString(),
+      parent_id: parentId,
+      author_id: me.id,
+      author: { name: me.name, email: me.email },
+    };
+    setComments((prev) => [...prev, temp]);
+    setReplyTo(null);
+    await supabase.from("comments").insert({ target_type: "work_item", target_id: itemId, body, parent_id: parentId });
     load();
   }
 
   async function remove(id: string) {
-    setComments((prev) => prev.filter((c) => c.id !== id));
+    if (!window.confirm("Delete this comment and its replies?")) return;
+    setComments((prev) => prev.filter((c) => c.id !== id && c.parent_id !== id));
     await supabase.from("comments").delete().eq("id", id);
     load();
   }
 
+  const roots = comments.filter((c) => !c.parent_id);
+  const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id);
+
+  function Item({ c, reply }: { c: Comment; reply?: boolean }) {
+    const name = c.author?.name || c.author?.email || "Someone";
+    const mine = !!me.id && c.author_id === me.id;
+    return (
+      <div className={`comment ${reply ? "comment-reply" : ""}`}>
+        <span className="avatar avatar-small" aria-hidden="true">
+          {name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="comment-main">
+          <div className="comment-head">
+            <span className="comment-author">{mine ? `${name} (you)` : name}</span>
+            <span className="comment-time" title={new Date(c.created_at).toLocaleString()}>
+              {when(c.created_at)}
+            </span>
+          </div>
+          <div className="comment-text">{c.body}</div>
+          <div className="comment-actions">
+            {!reply && (
+              <button type="button" className="comment-action" onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}>
+                Reply
+              </button>
+            )}
+            {mine && !c.id.startsWith("temp-") && (
+              <button type="button" className="comment-action comment-delete" onClick={() => remove(c.id)}>
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="comments">
-      {comments.length > 0 && (
+      {roots.length > 0 && (
         <ul className="comment-list">
-          {comments.map((c) => (
-            <li key={c.id} className="comment">
-              <div className="comment-head">
-                <span className="comment-time">{new Date(c.created_at).toLocaleString()}</span>
-                <button type="button" className="icon-btn" aria-label="Delete comment" onClick={() => remove(c.id)}>
-                  ×
-                </button>
-              </div>
-              <div className="comment-text">{c.body}</div>
-            </li>
-          ))}
+          {roots.map((c) => {
+            const replies = repliesOf(c.id);
+            return (
+              <li key={c.id} className="thread">
+                <Item c={c} />
+                {(replies.length > 0 || replyTo === c.id) && (
+                  <div className="replies">
+                    {replies.map((r) => (
+                      <Item key={r.id} c={r} reply />
+                    ))}
+                    {replyTo === c.id && (
+                      <CommentForm
+                        autoFocus
+                        placeholder={`Reply to ${c.author?.name || "this comment"}…`}
+                        label="Reply"
+                        onSend={(body) => send(body, c.id)}
+                        onCancel={() => setReplyTo(null)}
+                      />
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
-      <form onSubmit={add} className="comment-form">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a comment…" aria-label="New comment" />
-        {draft.trim() && (
-          <button type="submit" className="btn btn-small">
-            Send
-          </button>
-        )}
-      </form>
+      <CommentForm placeholder="Write a comment…" label="New comment" onSend={(body) => send(body, null)} />
     </div>
   );
 }
