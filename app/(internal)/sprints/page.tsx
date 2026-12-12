@@ -10,6 +10,8 @@ import {
   isCurrent,
   isoDay,
   laneName,
+  leafPoints,
+  taskPoints,
   nextSprint,
   sprintRange,
   statusClass,
@@ -39,6 +41,7 @@ type Row = {
   item?: WorkItem;
   subCount?: number;
   subDone?: number;
+  leaf: number; // what it adds to a sprint total
 };
 
 const KIND_LABEL: Record<Kind, string> = {
@@ -88,6 +91,7 @@ export default function SprintsPage() {
         status: r.status,
         sprintId: r.sprint_id,
         points: r.points,
+        leaf: r.points ?? 0,
         assignee: "",
         context: "",
         contextTitle: r.origin === "client" ? `From a client${r.profiles?.name ? `: ${r.profiles.name}` : ""}` : "From the team",
@@ -105,7 +109,8 @@ export default function SprintsPage() {
           kind: (i.type === "issue" ? "task" : "subtask") as Kind,
           status: i.status,
           sprintId: i.sprint_id,
-          points: i.points,
+          points: i.type === "issue" ? taskPoints(i, work.items) : i.points,
+          leaf: leafPoints(i, work.items),
           assignee: i.assignee,
           context: parent?.key ?? "",
           contextTitle: parent ? `${i.type === "issue" ? "Initiative" : "Subtask of"} ${parent.key} ${parent.title}` : "",
@@ -161,9 +166,9 @@ export default function SprintsPage() {
   const sections: { lane: string; sprint: Sprint | undefined; title: string; missing: boolean }[] = [
     { lane: first?.id ?? "a", sprint: first, title: first ? laneName(first, 0, first) : "This sprint", missing: !first },
     { lane: second?.id ?? "b", sprint: second, title: second ? laneName(second, 1, first) : "Next sprint", missing: !second },
-    { lane: BACKLOG, sprint: undefined, title: "Backlog", missing: false },
   ];
-  const targets = sections.filter((s) => !s.missing).map((s) => ({ id: s.lane === BACKLOG ? null : s.lane, name: s.title }));
+  const targets = [...sections.filter((s) => !s.missing).map((s) => ({ id: s.lane as string | null, name: s.title })), { id: null, name: "Backlog" }];
+  const backlogCount = all.filter((r) => !r.done && laneOf(r.sprintId) === BACKLOG && !(r.kind === "subtask" && r.item?.parent_id && laneOf(byId.get(r.item.parent_id)?.sprint_id ?? null) === BACKLOG)).length;
 
   const note = (r: Row) => {
     if (!r.sprintId || upcomingIds.has(r.sprintId)) return "";
@@ -177,7 +182,7 @@ export default function SprintsPage() {
       <header className="page-header page-header-row">
         <div>
           <h1>Sprints</h1>
-          <p className="subtle">Two-week sprints. Plan this one and the next; everything else waits in the backlog.</p>
+          <p className="subtle">Two-week sprints: what the team is doing now and next. Plan more from the backlog.</p>
         </div>
         <div className="tabs" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "plan"} className={view === "plan" ? "tab active" : "tab"} onClick={() => setView("plan")}>
@@ -195,7 +200,8 @@ export default function SprintsPage() {
         <div className="backlog" data-drawer-keep>
           {sections.map((sec, si) => {
             const rows = sec.missing ? [] : rowsFor(sec.lane);
-            const sum = (pred: (r: Row) => boolean) => rows.filter(pred).reduce((n, r) => n + (r.points ?? 0), 0);
+            const laneRows = sec.missing ? [] : all.filter((r) => laneOf(r.sprintId) === sec.lane);
+            const sum = (pred: (r: Row) => boolean) => laneRows.filter(pred).reduce((n, r) => n + r.leaf, 0);
             const isDone = (r: Row) => r.done;
             const isDoing = (r: Row) => !r.done && r.status !== "To do" && r.status !== "Submitted" && r.status !== "Under review" && r.status !== "Planned";
             const isTodo = (r: Row) => !isDone(r) && !isDoing(r);
@@ -355,6 +361,14 @@ export default function SprintsPage() {
             );
           })}
         </div>
+      )}
+
+      {view === "plan" && (
+        <Link href="/backlog" className="bl-backlog-link">
+          <span className="bl-title">Backlog</span>
+          <span className="bl-dates">{backlogCount} items not planned yet</span>
+          <span className="bl-open">Open backlog →</span>
+        </Link>
       )}
 
       {view === "board" && <SprintBoard work={work} sprints={upcoming} first={first} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)} />}

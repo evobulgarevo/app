@@ -3868,3 +3868,123 @@ body,
 .seg button { white-space: nowrap; }
 .fields + .drawer-h { margin-top: 16px; }
 .drawer .brief-click { margin-top: 0; }
+
+
+/* ---------- one look for every dropdown ---------- */
+/* Same height, corners, border and chevron everywhere. Status keeps its colour. */
+select,
+.chip-select,
+.mini-select,
+.pill-select,
+.plain-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8a94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px 6px;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 28px;
+  max-width: 240px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+select:hover,
+.chip-select:hover,
+.mini-select:hover,
+.plain-select:hover {
+  border-color: var(--line-strong, var(--muted));
+  background-color: var(--bg);
+}
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* Empty choice ("No sprint", "No initiative") reads quieter. */
+.chip-select:not(.has-value) { color: var(--muted); }
+.chip-select.has-value { color: var(--fg); background-color: var(--bg); border-style: solid; }
+.mini-select { height: 26px; line-height: 24px; font-size: 12px; padding-left: 8px; }
+/* Status: tinted with its colour, same shape as the rest. */
+.pill-select {
+  border-color: transparent;
+  color: var(--c);
+  background-color: color-mix(in srgb, var(--c) 13%, var(--bg));
+  font-weight: 600;
+}
+.pill-select:hover { border-color: color-mix(in srgb, var(--c) 45%, transparent); background-color: color-mix(in srgb, var(--c) 13%, var(--bg)); }
+/* Full width inside the drawer's field grid. */
+.fields select,
+.fields .pill-select,
+.fields .plain-select { width: 100%; max-width: none; height: 32px; line-height: 30px; }
+/* The Move menu in sprint rows stays quiet until hovered. */
+.bl-move { height: 26px; line-height: 24px; font-size: 12px; border-color: transparent; background-color: transparent; color: var(--muted); }
+.bl-row:hover .bl-move, .bl-move:focus { border-color: var(--line); background-color: var(--bg); }
+option { color: var(--fg); background: var(--bg); }
+
+
+/* ---------- backlog page ---------- */
+.bk-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
+.bk-search { flex: 1; min-width: 200px; max-width: 320px; margin-left: auto; height: 32px; }
+.tab-count { margin-left: 4px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tab.active .tab-count { color: inherit; opacity: .7; }
+.bk-groups { display: flex; flex-direction: column; gap: 18px; }
+.bk-group { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.bk-group-head { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.bk-group-head h2 { font-size: 15px; font-weight: 650; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.bk-group-meta { margin-left: auto; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.bk-rows { list-style: none; margin: 0; padding: 0; }
+.bk-row { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 16px; border-bottom: 1px solid var(--line-soft); transition: background var(--fast) var(--ease); }
+.bk-row:last-child { border-bottom: 0; }
+.bk-row:hover { background: var(--hover); }
+.bk-row.selected { background: var(--accent-soft); }
+.bk-row .req-tag { width: 18px; overflow: hidden; color: transparent; position: relative; }
+.bk-row .req-tag::before { content: ""; position: absolute; left: 5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--client); }
+.bk-row .req-internal::before { background: var(--internal); }
+.bk-key { width: 52px; flex-shrink: 0; font-size: 11px; }
+.bk-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.bk-status { font-size: 11.5px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.bk-plan { display: inline-flex; gap: 6px; flex-shrink: 0; opacity: .55; transition: opacity var(--fast) var(--ease); }
+.bk-row:hover .bk-plan, .bk-plan:focus-within { opacity: 1; }
+.bk-plan .btn { white-space: nowrap; }
+@media (hover: none) { .bk-plan { opacity: 1; } }
+@media (max-width: 760px) { .bk-key, .bl-note { display: none; } .bk-plan .btn { padding: 4px 8px; } }
+
+/* Sprints: link to the backlog under the two sprints. */
+.bl-backlog-link {
+  display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 16px;
+  border: 1px dashed var(--line); border-radius: var(--radius); color: inherit; text-decoration: none;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.bl-backlog-link:hover { border-color: var(--accent); background: var(--accent-soft); }
+.bl-open { margin-left: auto; font-size: 13px; color: var(--accent); font-weight: 600; }
+
+/* ---------- drawer: task and subtask views ---------- */
+.panel-view { animation: fade var(--med) var(--ease); }
+.eyebrow { display: block; margin: 2px 0 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
+  padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 7px;
+  background: none; border: 0; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer;
+}
+.back-link:hover { background: var(--hover); color: var(--fg); }
+.back-link .crumb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer .subtask { padding: 0; }
+.subtask-row { min-height: 38px; }
+.subtask-open { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subtask-go { color: var(--faint); font-size: 16px; width: 12px; text-align: center; }
+.subtask-row:hover .subtask-go { color: var(--accent); }
+.subtask-row:hover .subtask-open { color: var(--accent); }
+.pts-rollup { display: inline-flex; align-items: center; gap: 6px; height: 32px; font-size: 13px; color: var(--muted); }
+.pts-rollup strong { font-size: 15px; color: var(--fg); }
+.pts-total { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pts-total strong { color: var(--fg); font-weight: 650; }

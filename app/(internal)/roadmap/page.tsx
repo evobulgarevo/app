@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { WorkItem, byKey, quarterLabel, quarterOptions, statusClass, useWork } from "@/lib/board";
+import { initiativePoints, WorkItem, byKey, quarterLabel, quarterOptions, statusClass, useWork } from "@/lib/board";
 import { QuickAdd } from "@/components/ui";
 
 function currentQuarter() {
@@ -110,6 +110,7 @@ export default function RoadmapPage() {
                       <div className="pcard-foot">
                         <span className="pcard-context">
                           {p.done}/{p.total} tasks
+                          {initiativePoints(item.id, work.items).total ? ` · ${initiativePoints(item.id, work.items).total} pts` : ""}
                         </span>
                         <select
                           className="mini-select"

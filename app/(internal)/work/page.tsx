@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  initiativePoints,
   RequestRow,
   WorkItem,
   byKey,
@@ -14,7 +15,7 @@ import {
   useSprints,
   useWork,
 } from "@/lib/board";
-import { Comments, PointsPicker, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
+import { Comments, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
 import { Brief, BriefView } from "@/components/Brief";
 import { useRouter } from "next/navigation";
@@ -221,6 +222,7 @@ function InitiativeView({
   onRename: (item: WorkItem) => void;
 }) {
   const done = tasks.filter((t) => t.status === "Done").length;
+  const pts = initiativePoints(item.id, items);
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const shared = tasks.filter((t) => t.is_public).length;
 
@@ -242,10 +244,11 @@ function InitiativeView({
         </select>
         <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch(item.id, { status: s })} />
         {item.is_public && <span className="pill pill-client">Shared</span>}
-        <span className="bar-points">
-          <span className="bar-label">Points</span>
-          <PointsPicker compact value={item.points} onChange={(v) => onPatch(item.id, { points: v })} />
-        </span>
+        {pts.total > 0 && (
+          <span className="pts-total" title="Story points from its tasks and subtasks">
+            <strong>{pts.total}</strong> points · {pts.done} done
+          </span>
+        )}
         <span className="spacer" />
         <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(item)}>
           Rename
@@ -264,8 +267,7 @@ function InitiativeView({
         <div className="section-head">
           <h3>Tasks</h3>
           <span className="count">
-            {done} of {tasks.length} done
-            {tasks.some((t) => t.points) ? ` · ${tasks.reduce((n, t) => n + (t.points ?? 0), 0)} points` : ""}
+            {done} of {tasks.length} done{pts.total ? ` · ${pts.total} points` : ""}
           </span>
         </div>
         {tasks.length > 0 && (

@@ -388,3 +388,42 @@ export function usePortalRequests() {
 export async function submitRequest(title: string, description: string) {
   return supabase.from("requests").insert({ title, description });
 }
+
+/* ---------- story points roll up: subtasks → task → initiative ---------- */
+
+// The sum of a task's estimated subtasks, or null if none are estimated.
+export function subtaskPoints(taskId: string, items: WorkItem[]): number | null {
+  const subs = items.filter((i) => i.parent_id === taskId && i.points);
+  return subs.length ? subs.reduce((n, s) => n + (s.points ?? 0), 0) : null;
+}
+
+// A task's size: its subtasks when they are estimated, otherwise its own estimate.
+export function taskPoints(task: WorkItem, items: WorkItem[]): number | null {
+  return subtaskPoints(task.id, items) ?? task.points;
+}
+
+// What one item adds to a sprint total, without counting anything twice.
+export function leafPoints(item: WorkItem, items: WorkItem[]): number {
+  if (item.type === "issue" && subtaskPoints(item.id, items) !== null) return 0;
+  return item.points ?? 0;
+}
+
+// An initiative's size and how much of it is done.
+export function initiativePoints(initiativeId: string, items: WorkItem[]) {
+  let total = 0;
+  let done = 0;
+  for (const t of items) {
+    if (t.type !== "issue" || t.parent_id !== initiativeId) continue;
+    const subs = items.filter((s) => s.parent_id === t.id && s.points);
+    if (subs.length) {
+      for (const s of subs) {
+        total += s.points ?? 0;
+        if (s.status === "Done" || t.status === "Done") done += s.points ?? 0;
+      }
+    } else if (t.points) {
+      total += t.points;
+      if (t.status === "Done") done += t.points;
+    }
+  }
+  return { total, done };
+}

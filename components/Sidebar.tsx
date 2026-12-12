@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import ThemeSwitch from "@/components/ThemeSwitch";
 
-export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc" | "search";
+export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc" | "search" | "list";
 export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
 
 // Small line icons, drawn inline so there is nothing to load.
@@ -18,6 +18,7 @@ const PATHS: Record<NavIcon, string> = {
   plus: "M12 5v14M5 12h14",
   doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5",
+  list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
 };
 
 function Icon({ name }: { name: NavIcon }) {

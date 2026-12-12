@@ -10,6 +10,7 @@ const items: NavItem[] = [
   { href: "/activity", label: "Home", icon: "home" },
   { href: "/requests", label: "Requests", icon: "inbox" },
   { href: "/work", label: "Initiatives", icon: "layers" },
+  { href: "/backlog", label: "Backlog", icon: "list" },
   { href: "/sprints", label: "Sprints", icon: "sprint" },
   { href: "/roadmap", label: "Roadmap", icon: "map" },
   { href: "/docs", label: "Docs", icon: "doc" },
