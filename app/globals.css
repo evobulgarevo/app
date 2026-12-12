@@ -98,11 +98,13 @@ body {
   align-items: start;
 }
 
-.panel {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-  background: #111113;
+.list-panel {
+  border-right: 1px solid var(--border);
+  padding-right: 20px;
+}
+
+.detail-panel {
+  padding-left: 4px;
 }
 
 .inline-form {
@@ -120,10 +122,11 @@ button {
 
 input,
 textarea {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 0;
   min-width: 0;
   flex: 1;
 }
@@ -140,15 +143,15 @@ textarea:focus {
 }
 
 button {
-  background: var(--active-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 12px;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  color: var(--muted);
   cursor: pointer;
 }
 
 button:hover {
-  border-color: #3a3a42;
+  color: var(--fg);
 }
 
 button.danger {
@@ -182,9 +185,9 @@ button.ghost {
   border-color: transparent;
 }
 
-.item-button.active {
-  background: var(--active-bg);
-  border-color: var(--border);
+.item-button.active .item-name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .item-name {
@@ -238,9 +241,8 @@ button.ghost {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .task label {

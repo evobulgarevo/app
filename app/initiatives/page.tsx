@@ -95,17 +95,7 @@ export default function InitiativesPage() {
       <p className="lead">Log initiatives and the tasks under each one.</p>
 
       <div className="initiatives-grid">
-        <aside className="panel list-panel">
-          <form onSubmit={addInitiative} className="inline-form">
-            <input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="New initiative"
-              aria-label="New initiative name"
-            />
-            <button type="submit">Add</button>
-          </form>
-
+        <aside className="list-panel">
           <ul className="item-list">
             {initiatives.length === 0 && (
               <li className="empty">No initiatives yet.</li>
@@ -130,9 +120,19 @@ export default function InitiativesPage() {
               );
             })}
           </ul>
+
+          <form onSubmit={addInitiative} className="inline-form">
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="New initiative"
+              aria-label="New initiative name"
+            />
+            <button type="submit">Add</button>
+          </form>
         </aside>
 
-        <section className="panel detail-panel">
+        <section className="detail-panel">
           {!selected && (
             <p className="empty">Select an initiative to see its details.</p>
           )}
