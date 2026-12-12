@@ -166,7 +166,6 @@ export function TaskPanel({
                 type="button"
                 className="subtask-title subtask-open"
                 aria-expanded={openSub === s.id}
-                title={openSub === s.id ? "Hide details" : "Show details"}
                 onClick={() => setOpenSub(openSub === s.id ? null : s.id)}
               >
                 {s.title}

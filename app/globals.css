@@ -3538,7 +3538,7 @@ body,
 }
 .brief h4:first-child { margin-top: 2px; }
 .brief p { margin: 0 0 6px; white-space: pre-wrap; }
-.brief ul { margin: 0 0 6px; padding-left: 18px; }
+.brief ul { margin: 0 0 6px; padding-left: 18px; list-style: disc; }
 .brief li { margin: 2px 0; }
 .brief li::marker { color: var(--faint); }
 
