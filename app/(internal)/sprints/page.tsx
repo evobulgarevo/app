@@ -37,6 +37,8 @@ type Row = {
   done: boolean;
   nested: boolean; // a subtask shown under its task
   item?: WorkItem;
+  subCount?: number;
+  subDone?: number;
 };
 
 const KIND_LABEL: Record<Kind, string> = {
@@ -59,6 +61,7 @@ export default function SprintsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [over, setOver] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("view") === "board") setView("board");
@@ -127,7 +130,11 @@ export default function SprintsPage() {
         const rb = b.kind === "client" || b.kind === "internal" ? 0 : 1;
         return Number(a.done) - Number(b.done) || ra - rb || a.context.localeCompare(b.context, undefined, { numeric: true }) || byKeyNum(a, b);
       });
-    return top.flatMap((r) => (r.kind === "task" ? [r, ...nestedUnder(r.id)] : [r]));
+    return top.flatMap((r) => {
+      if (r.kind !== "task") return [r];
+      const subs = nestedUnder(r.id);
+      return [{ ...r, subCount: subs.length, subDone: subs.filter((s) => s.done).length }, ...(expanded[r.id] ? subs : [])];
+    });
   }
 
   function move(id: string, sprintId: string | null) {
@@ -232,16 +239,15 @@ export default function SprintsPage() {
                     {sec.sprint && isCurrent(sec.sprint) && <span className="now">Now</span>}
                     {!sec.missing && <span className="bl-count">{rows.length} items</span>}
                   </button>
-                  {!sec.missing && (
-                    <span className="bl-points" aria-label="Story points by status">
-                      <span className="bp bp-todo" title="To do points">
-                        {sum(isTodo)}
-                      </span>
-                      <span className="bp bp-doing" title="In progress points">
-                        {sum(isDoing)}
-                      </span>
-                      <span className="bp bp-done" title="Done points">
-                        {sum(isDone)}
+                  {!sec.missing && sum(() => true) > 0 && (
+                    <span className="bl-progress" title={`${sum(isTodo)} to do · ${sum(isDoing)} in progress · ${sum(isDone)} done`}>
+                      {sec.lane !== BACKLOG && (
+                        <span className="bar bar-thin bl-bar">
+                          <span style={{ width: `${Math.round((sum(isDone) / sum(() => true)) * 100)}%` }} />
+                        </span>
+                      )}
+                      <span>
+                        {sec.lane === BACKLOG ? `${sum(() => true)} points` : `${sum(isDone)} of ${sum(() => true)} points done`}
                       </span>
                     </span>
                   )}
@@ -274,37 +280,57 @@ export default function SprintsPage() {
                           {r.item ? (
                             <StatusToggle status={r.status} columns={work.columns} label={r.title} onChange={(s) => work.update(r.id, { status: s })} />
                           ) : (
-                            <span className={`dot status-${statusClass(r.status)}`} title={r.status} />
+                            <span className={`dot status-${statusClass(r.status)}`} title={`Request: ${r.status}`} />
                           )}
                         </span>
-                        <span className={`kind kind-${r.kind}`}>{KIND_LABEL[r.kind]}</span>
                         <span className="key bl-key">{r.key}</span>
-                        {r.item ? (
-                          <button type="button" className="bl-title-btn" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
-                            {r.title}
-                          </button>
-                        ) : (
-                          <Link href={`/requests?id=${r.id}`} className="bl-title-btn">
-                            {r.title}
-                          </Link>
-                        )}
+                        <span className="bl-main">
+                          {(r.kind === "client" || r.kind === "internal") && <span className={`req-tag req-${r.kind}`}>{KIND_LABEL[r.kind]}</span>}
+                          {r.kind === "subtask" && !r.nested && <span className="bl-sub-of">↳ {r.context}</span>}
+                          {r.item ? (
+                            <button type="button" className="bl-title-btn" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
+                              {r.title}
+                            </button>
+                          ) : (
+                            <Link href={`/requests?id=${r.id}`} className="bl-title-btn">
+                              {r.title}
+                            </Link>
+                          )}
+                          {!!r.subCount && (
+                            <button
+                              type="button"
+                              className="bl-subs"
+                              aria-expanded={!!expanded[r.id]}
+                              title={expanded[r.id] ? "Hide subtasks" : "Show subtasks"}
+                              onClick={() => setExpanded({ ...expanded, [r.id]: !expanded[r.id] })}
+                            >
+                              <span className={`chev ${expanded[r.id] ? "open" : ""}`} aria-hidden="true">
+                                ›
+                              </span>
+                              {r.subDone}/{r.subCount}
+                            </button>
+                          )}
+                        </span>
                         <span className="bl-meta">
                           {note(r) && <span className="bl-note">{note(r)}</span>}
-                          {r.context && !r.nested && (
+                          {r.kind === "task" && r.context && (
                             <span className="epic-chip" title={r.contextTitle}>
                               {r.context}
                             </span>
                           )}
-                          <span className={`pill pill-small status-${statusClass(r.status)}`}>{r.status}</span>
                           <Points value={r.points} />
-                          <span className={`avatar avatar-small ${r.assignee ? "" : "avatar-empty"}`} title={r.assignee || "Unassigned"}>
-                            {r.assignee ? r.assignee.slice(0, 1).toUpperCase() : ""}
-                          </span>
+                          {r.assignee ? (
+                            <span className="avatar avatar-small" title={r.assignee}>
+                              {r.assignee.slice(0, 1).toUpperCase()}
+                            </span>
+                          ) : (
+                            <span className="avatar-gap" aria-hidden="true" />
+                          )}
                           <select
                             className="bl-move"
                             value=""
                             aria-label={`Move ${r.key}`}
-                            title="Move to…"
+                            title="Move to another sprint"
                             onChange={(e) => {
                               const v = e.target.value;
                               if (v) move(r.id, v === BACKLOG ? null : v);
@@ -358,6 +384,7 @@ function SprintBoard({
 }) {
   const [sprintId, setSprintId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [newCol, setNewCol] = useState("");
   const { columns } = work;
   const active = sprintId ?? first?.id ?? null;

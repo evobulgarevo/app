@@ -185,17 +185,18 @@ export function isCurrent(s: Sprint | undefined) {
 
 // Only the next two sprints are planned: the one running now (or starting
 // next) and the one after it.
-export function upcomingSprints(sprints: Sprint[]): Sprint[] {
+export function upcomingSprints(sprints: Sprint[], count = 2): Sprint[] {
   const today = isoDay(new Date());
   return sprints
     .filter((s) => s.ends_on >= today)
     .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
-    .slice(0, 2);
+    .slice(0, count);
 }
 
 // Friendly names for the two planned sprints.
 export function laneName(s: Sprint, index: number, first: Sprint | undefined) {
   if (isCurrent(s)) return "This sprint";
+  if (index === 2) return isCurrent(first) ? "Following sprint" : "Third sprint";
   if (index === 0) return "Next sprint";
   return isCurrent(first) ? "Next sprint" : "Sprint after";
 }

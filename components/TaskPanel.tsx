@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Drawer from "@/components/Drawer";
 import { Brief } from "@/components/Brief";
-import { Sprint, WorkItem, byKey, laneName, upcomingSprints, useWork } from "@/lib/board";
-import { Comments, Points, PointsPicker, PrioritySelect, QuickAdd, SavedInput, SprintButtons, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
+import { Sprint, WorkItem, byKey, useWork } from "@/lib/board";
+import { Comments, Points, PointsPicker, PrioritySelect, QuickAdd, SavedInput, SprintButtons, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
 
 type Patch = (id: string, p: Partial<WorkItem>) => void;
 
@@ -91,15 +91,6 @@ export function TaskPanel({
   useEffect(() => {
     if (focusSub) setOpenSub(focusSub);
   }, [focusSub]);
-  // Where a subtask is planned, in a word or two.
-  const sprintShort = (id: string | null) => {
-    if (!id) return "Backlog";
-    const up = upcomingSprints(sprints);
-    const i = up.findIndex((x) => x.id === id);
-    if (i >= 0) return laneName(up[i], i, up[0]);
-    return sprints.find((x) => x.id === id)?.name ?? "";
-  };
-
   return (
     <>
       <div className="drawer-head">
@@ -127,51 +118,45 @@ export function TaskPanel({
         <h2 className="drawer-title">{task.title}</h2>
       </div>
 
-      <dl className="props">
-        <dt>Status</dt>
-        <dd>
+      <div className="fields">
+        <div className="field-cell">
+          <span className="field-label">Status</span>
           <StatusSelect value={task.status} options={columns} label="Status" onChange={(s) => onPatch(task.id, { status: s })} />
-        </dd>
-        <dt>Sprint</dt>
-        <dd>
-          <SprintPicker value={task.sprint_id} sprints={sprints} label="Sprint" onChange={(id) => onPatch(task.id, { sprint_id: id })} />
-        </dd>
-        <dt>Assignee</dt>
-        <dd>
-          <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => onPatch(task.id, { assignee: v })} />
-        </dd>
-        <dt>Points</dt>
-        <dd>
-          <PointsPicker value={task.points} onChange={(v) => onPatch(task.id, { points: v })} />
-          {subtasks.some((s) => s.points) && (
-            <span className="pts-note">Subtasks: {subtasks.reduce((n, s) => n + (s.points ?? 0), 0)}</span>
-          )}
-        </dd>
-        <dt>Priority</dt>
-        <dd>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Priority</span>
           <PrioritySelect value={task.priority} label="Priority" onChange={(p) => onPatch(task.id, { priority: p })} />
-        </dd>
-        <dt>Clients</dt>
-        <dd>
-          <label className="switch-row compact">
-            <input type="checkbox" checked={task.is_public} onChange={(e) => onPatch(task.id, { is_public: e.target.checked })} />
-            <span>{task.is_public ? "Shown in the plan" : "Hidden"}</span>
-          </label>
-        </dd>
-      </dl>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Assignee</span>
+          <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => onPatch(task.id, { assignee: v })} />
+        </div>
+        <div className="field-cell">
+          <span className="field-label">
+            Story points
+            {subtasks.some((s) => s.points) && <span className="field-hint"> · subtasks {subtasks.reduce((n, s) => n + (s.points ?? 0), 0)}</span>}
+          </span>
+          <PointsPicker value={task.points} onChange={(v) => onPatch(task.id, { points: v })} />
+        </div>
+        <div className="field-cell field-wide">
+          <span className="field-label">Sprint</span>
+          <SprintButtons label="Sprint" value={task.sprint_id} sprints={sprints} onChange={(id) => onPatch(task.id, { sprint_id: id })} />
+        </div>
+        <label className="field-cell field-wide field-switch">
+          <input type="checkbox" checked={task.is_public} onChange={(e) => onPatch(task.id, { is_public: e.target.checked })} />
+          <span>Show this task to clients in their plan</span>
+        </label>
+      </div>
 
-      <Brief
-        key={task.id}
-        kind="task"
-        value={task.description}
-        onSave={(v) => onPatch(task.id, { description: v })}
-      />
+      <h3 className="drawer-h">Description</h3>
+      <Brief key={task.id} kind="task" value={task.description} onSave={(v) => onPatch(task.id, { description: v })} />
 
       <div className="section-head drawer-section">
-        <h3>Subtasks</h3>
+        <h3 className="drawer-h">Subtasks</h3>
         {subtasks.length > 0 && (
           <span className="count">
-            {subDone} of {subtasks.length}
+            {subDone} of {subtasks.length} done
+            {subtasks.some((s) => s.points) ? ` · ${subtasks.reduce((n, s) => n + (s.points ?? 0), 0)} points` : ""}
           </span>
         )}
       </div>
@@ -190,18 +175,21 @@ export function TaskPanel({
                 onClick={() => setOpenSub(openSub === s.id ? null : s.id)}
               >
                 {s.title}
-                {!s.description.trim() && <span className="subtask-nodesc"> · no description</span>}
               </button>
-              <span className="subtask-when">{sprintShort(s.sprint_id)}</span>
               <Points value={s.points} />
               <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
                 ×
               </button>
             </div>
+            {s.status !== "Done" && (
+              <div className="subtask-sprint">
+                <SprintButtons compact label={`Sprint for ${s.title}`} value={s.sprint_id} sprints={sprints} onChange={(id) => onPatch(s.id, { sprint_id: id })} />
+              </div>
+            )}
             {openSub === s.id && (
               <div className="subtask-body">
                 <div className="subtask-plan">
-                  <SprintButtons label={`Sprint for ${s.title}`} value={s.sprint_id} sprints={sprints} onChange={(id) => onPatch(s.id, { sprint_id: id })} />
+                  <span className="field-label">Story points</span>
                   <PointsPicker compact label={`Story points for ${s.title}`} value={s.points} onChange={(v) => onPatch(s.id, { points: v })} />
                 </div>
                 <Brief kind="subtask" value={s.description} onSave={(v) => onPatch(s.id, { description: v })} />
@@ -209,8 +197,7 @@ export function TaskPanel({
             )}
           </li>
         ))}
-      </ul>
-      <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={onAddSubtask} className="quick-add-small" />
+      </ul>      <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={onAddSubtask} className="quick-add-small" />
 
       <details className="fold">
         <summary>Discussion</summary>

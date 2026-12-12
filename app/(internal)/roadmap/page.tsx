@@ -10,7 +10,7 @@ function currentQuarter() {
   return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
 }
 
-// This quarter and the three after it.
+// This quarter and the next.
 function nextQuarters(n: number) {
   const d = new Date();
   let y = d.getFullYear();
@@ -27,12 +27,12 @@ function nextQuarters(n: number) {
   return out;
 }
 
-// Roadmap: the next four quarters. Drag a card to another quarter, or use its menu.
+// Roadmap: this quarter and the next. Drag a card to another quarter, or use its menu.
 // Anything unscheduled or further out waits in Later.
 export default function RoadmapPage() {
   const work = useWork();
   const [over, setOver] = useState<string | null>(null);
-  const window4 = useMemo(() => nextQuarters(4), []);
+  const window4 = useMemo(() => nextQuarters(2), []);
   const now = currentQuarter();
   const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
   const columns = [...window4, ""];
@@ -50,7 +50,7 @@ export default function RoadmapPage() {
       <header className="page-header page-header-row">
         <div>
           <h1>Roadmap</h1>
-          <p className="subtle">The next four quarters. Drag an initiative to plan it. Clients see the quarter of initiatives you share.</p>
+          <p className="subtle">This quarter and the next. Drag an initiative to plan it; anything further out waits in Later. Clients see the quarter of initiatives you share.</p>
         </div>
       </header>
 

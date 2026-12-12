@@ -16,7 +16,7 @@ import {
 } from "@/lib/board";
 import { Comments, PointsPicker, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
-import { Brief } from "@/components/Brief";
+import { Brief, BriefView } from "@/components/Brief";
 import { useRouter } from "next/navigation";
 import { TEMPLATES, useDocs, useDocsFor } from "@/lib/docs";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
@@ -256,7 +256,7 @@ function InitiativeView({
         <span className="key key-title">{item.key}</span>
         {item.title}
       </h2>
-      <Brief kind="initiative" className="doc-brief" value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
+      <PrdSection key={item.id} value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
 
       <InitiativeDocs initiative={item} />
 
@@ -324,7 +324,33 @@ function InitiativeView({
   );
 }
 
-// The docs linked to an initiative, with a one-click PRD.
+// The initiative's PRD: a short preview that opens to the full document.
+function PrdSection({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const sections = (value.match(/^## /gm) ?? []).length;
+  return (
+    <section className="section prd">
+      <div className="section-head">
+        <h3>PRD</h3>
+        {sections > 0 && <span className="count">{sections} sections</span>}
+        {value.trim() && (
+          <button type="button" className="btn btn-ghost btn-small prd-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Collapse" : "Read the full PRD"}
+          </button>
+        )}
+      </div>
+      {open || !value.trim() ? (
+        <Brief kind="initiative" className="doc-brief" value={value} onSave={onSave} />
+      ) : (
+        <button type="button" className="prd-preview" onClick={() => setOpen(true)} aria-label="Open the full PRD">
+          <BriefView text={value} className="doc-brief" />
+        </button>
+      )}
+    </section>
+  );
+}
+
+// Other docs linked to an initiative.
 function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
   const linked = useDocsFor(initiative.id);
   const docsApi = useDocs();
@@ -342,14 +368,14 @@ function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
 
   return (
     <div className="ini-docs">
-      <span className="label">Docs</span>
+      <span className="label">Related docs</span>
       {linked.map((d) => (
         <Link key={d.id} href={`/docs?page=${d.id}`} className="doc-chip">
           {d.title || "Untitled"}
         </Link>
       ))}
       <button type="button" className="doc-chip doc-chip-add" onClick={newPrd} disabled={busy}>
-        + New PRD
+        + New doc
       </button>
     </div>
   );

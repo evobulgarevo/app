@@ -560,17 +560,21 @@ export function SprintButtons({
   sprints,
   onChange,
   label = "Sprint",
+  count = 3,
+  compact = false,
 }: {
   value: string | null;
   sprints: Sprint[];
   onChange: (id: string | null) => void;
   label?: string;
+  count?: number;
+  compact?: boolean;
 }) {
-  const upcoming = upcomingSprints(sprints);
+  const upcoming = upcomingSprints(sprints, count);
   const inUpcoming = !!value && upcoming.some((s) => s.id === value);
   const other = value && !inUpcoming ? sprints.find((s) => s.id === value) : undefined;
   return (
-    <span className="seg" role="group" aria-label={label}>
+    <span className={`seg ${compact ? "seg-compact" : ""}`} role="group" aria-label={label}>
       {upcoming.map((s, i) => (
         <button
           key={s.id}
@@ -580,7 +584,7 @@ export function SprintButtons({
           title={`${s.name} · ${sprintRange(s)}`}
           onClick={() => onChange(s.id)}
         >
-          {laneName(s, i, upcoming[0])}
+          {compact && i === 2 ? "Following" : laneName(s, i, upcoming[0])}
         </button>
       ))}
       <button type="button" className={!value || other ? "on" : ""} aria-pressed={!value} title={other ? `Was in ${other.name}` : "Not planned"} onClick={() => onChange(null)}>
