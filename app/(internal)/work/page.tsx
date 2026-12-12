@@ -27,18 +27,18 @@ import {
 } from "@/components/ui";
 
 const LOOSE = "__loose";
+const LIST_LIMIT = 8;
 
-// Initiatives: the list on the left, the chosen initiative on the right.
-// An initiative is a description plus a checklist of tasks; each task can
-// open to show its details and subtasks.
+// Initiatives: a slim list on the left, the chosen initiative in the middle,
+// and a drawer on the right for the task you open.
 export default function InitiativesPage() {
   const work = useWork();
   const sprintsApi = useSprints();
   const reqs = useRequests();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [openTask, setOpenTask] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [renaming, setRenaming] = useState<WorkItem | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
 
@@ -64,21 +64,37 @@ export default function InitiativesPage() {
     const task = it.type === "issue" ? it : it.parent_id ? byId.get(it.parent_id) : undefined;
     if (!task) return;
     setSelectedId(task.parent_id ?? LOOSE);
-    setOpenTask(task.id);
+    setTaskId(task.id);
   }, [linkId, work.loaded, byId]);
+
+  // Esc closes the drawer.
+  useEffect(() => {
+    if (!taskId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !renaming) setTaskId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [taskId, renaming]);
 
   const sel = selectedId ?? initiatives[0]?.id ?? null;
   const selected = sel && sel !== LOOSE ? byId.get(sel) ?? null : null;
+  const task = taskId ? byId.get(taskId) ?? null : null;
 
-  const q = query.trim().toLowerCase();
-  const shown = initiatives.filter((i) => !q || i.title.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
+  // Keep the chosen initiative visible even when the list is shortened.
+  const selIndex = initiatives.findIndex((i) => i.id === sel);
+  const shown = showAll || initiatives.length <= LIST_LIMIT ? initiatives : initiatives.slice(0, LIST_LIMIT);
+  if (!showAll && selIndex >= LIST_LIMIT) shown.push(initiatives[selIndex]);
+  const hidden = initiatives.length - shown.length;
+
+  function pick(id: string) {
+    setSelectedId(id);
+    setTaskId(null);
+  }
 
   async function addInitiative(title: string) {
     const id = await work.create("initiative", title);
-    if (id) {
-      setSelectedId(id);
-      setOpenTask(null);
-    }
+    if (id) pick(id);
   }
 
   async function removeItem(item: WorkItem) {
@@ -87,79 +103,52 @@ export default function InitiativesPage() {
     const msg = n > 0 ? `Delete this ${what} and the ${n} item(s) under it?` : `Delete this ${what}?`;
     if (!window.confirm(msg)) return;
     if (item.id === sel) setSelectedId(null);
+    if (item.id === taskId) setTaskId(null);
     await work.remove(item.id);
   }
 
+  const patch = (id: string, p: Partial<WorkItem>) => work.update(id, p);
+
   return (
-    <div className="split">
-      <aside className="split-list" aria-label="Initiatives">
-        <div className="split-list-head">
+    <div className={`ini ${task ? "has-drawer" : ""}`}>
+      <aside className="ini-side" aria-label="Initiatives">
+        <div className="ini-side-head">
           <h1>Initiatives</h1>
-          <span className="count">{initiatives.length}</span>
         </div>
+        <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={addInitiative} />
 
-        <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={addInitiative} className="quick-add-boxed" />
-
-        {initiatives.length > 7 && (
-          <input
-            type="search"
-            className="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search initiatives"
-            aria-label="Search initiatives"
-          />
-        )}
-
-        <ul className="ini-list">
+        <ul className="slim-list">
           {shown.map((i) => {
             const tasks = kidsOf(i.id).filter((t) => t.type === "issue");
             const done = tasks.filter((t) => t.status === "Done").length;
-            const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
             return (
               <li key={i.id}>
-                <button
-                  type="button"
-                  className={`ini-item ${sel === i.id ? "active" : ""}`}
-                  onClick={() => {
-                    setSelectedId(i.id);
-                    setOpenTask(null);
-                  }}
-                >
-                  <span className="ini-title">{i.title}</span>
-                  <span className="ini-meta">
-                    <span>{i.quarter ? quarterLabel(i.quarter) : "Unscheduled"}</span>
-                    <span>
-                      {done}/{tasks.length} tasks
-                    </span>
-                  </span>
-                  <span className="bar bar-thin">
-                    <span style={{ width: `${pct}%` }} />
+                <button type="button" className={`slim-item ${sel === i.id ? "active" : ""}`} onClick={() => pick(i.id)}>
+                  <span className="slim-title">{i.title}</span>
+                  <span className="slim-count">
+                    {done}/{tasks.length}
                   </span>
                 </button>
               </li>
             );
           })}
+          {loose.length > 0 && (
+            <li>
+              <button type="button" className={`slim-item slim-loose ${sel === LOOSE ? "active" : ""}`} onClick={() => pick(LOOSE)}>
+                <span className="slim-title">Tasks without an initiative</span>
+                <span className="slim-count">{loose.length}</span>
+              </button>
+            </li>
+          )}
         </ul>
-
-        {loose.length > 0 && (
-          <button
-            type="button"
-            className={`ini-item ini-loose ${sel === LOOSE ? "active" : ""}`}
-            onClick={() => {
-              setSelectedId(LOOSE);
-              setOpenTask(null);
-            }}
-          >
-            <span className="ini-title">Tasks without an initiative</span>
-            <span className="ini-meta">
-              <span>{loose.length} tasks</span>
-            </span>
+        {initiatives.length > LIST_LIMIT && (
+          <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
+            {showAll ? "Show fewer" : `Show ${hidden} more`}
           </button>
         )}
       </aside>
 
-      <section className="split-detail">
+      <section className="ini-main">
         {work.error && <p className="error">{work.error}</p>}
 
         {work.loaded && initiatives.length === 0 && sel !== LOOSE && (
@@ -174,69 +163,73 @@ export default function InitiativesPage() {
             key={selected.id}
             item={selected}
             tasks={kidsOf(selected.id).filter((t) => t.type === "issue")}
-            allItems={items}
+            items={items}
             columns={work.columns}
-            sprints={sprintsApi.sprints}
             requests={reqs.rows.filter((r) => r.initiative_id === selected.id)}
-            openTask={openTask}
-            setOpenTask={setOpenTask}
-            onPatch={(id, p) => work.update(id, p)}
-            onCreate={(type, title, parentId) => work.create(type, title, parentId)}
+            openTaskId={taskId}
+            onOpenTask={(id) => setTaskId(taskId === id ? null : id)}
+            onPatch={patch}
+            onAddTask={(title) => work.create("issue", title, selected.id)}
             onRemove={removeItem}
             onRename={setRenaming}
           />
         )}
 
         {sel === LOOSE && (
-          <div className="doc">
+          <article className="doc">
             <h2 className="doc-title">Tasks without an initiative</h2>
-            <p className="subtle">Open a task to move it into place, or delete it.</p>
-            <TaskList
-              tasks={loose}
-              allItems={items}
-              columns={work.columns}
-              sprints={sprintsApi.sprints}
-              openTask={openTask}
-              setOpenTask={setOpenTask}
-              onPatch={(id, p) => work.update(id, p)}
-              onCreate={(type, title, parentId) => work.create(type, title, parentId)}
-              onRemove={removeItem}
-              onRename={setRenaming}
-              parentId={null}
-            />
-          </div>
+            <p className="subtle">Open a task to finish or delete it.</p>
+            <TaskRows tasks={loose} items={items} columns={work.columns} openTaskId={taskId} onOpenTask={(id) => setTaskId(taskId === id ? null : id)} onPatch={patch} />
+          </article>
         )}
       </section>
 
-      {renaming && (
-        <TitleDialog
-          title={renaming.title}
-          onSave={(t) => work.update(renaming.id, { title: t })}
-          onClose={() => setRenaming(null)}
+      {task && (
+        <TaskDrawer
+          key={task.id}
+          task={task}
+          initiative={task.parent_id ? byId.get(task.parent_id) : undefined}
+          subtasks={kidsOf(task.id)}
+          columns={work.columns}
+          sprints={sprintsApi.sprints}
+          onClose={() => setTaskId(null)}
+          onPatch={patch}
+          onAddSubtask={(title) => work.create("subtask", title, task.id)}
+          onRemove={removeItem}
+          onRename={setRenaming}
         />
       )}
+
+      {renaming && <TitleDialog title={renaming.title} onSave={(t) => work.update(renaming.id, { title: t })} onClose={() => setRenaming(null)} />}
     </div>
   );
 }
 
-type Handlers = {
-  columns: string[];
-  sprints: Sprint[];
-  allItems: WorkItem[];
-  openTask: string | null;
-  setOpenTask: (id: string | null) => void;
-  onPatch: (id: string, p: Partial<WorkItem>) => void;
-  onCreate: (type: "issue" | "subtask", title: string, parentId: string | null) => Promise<string | null>;
-  onRemove: (item: WorkItem) => void;
-  onRename: (item: WorkItem) => void;
-};
-
 function InitiativeView({
   item,
   tasks,
+  items,
+  columns,
   requests,
-  ...h
-}: { item: WorkItem; tasks: WorkItem[]; requests: RequestRow[] } & Handlers) {
+  openTaskId,
+  onOpenTask,
+  onPatch,
+  onAddTask,
+  onRemove,
+  onRename,
+}: {
+  item: WorkItem;
+  tasks: WorkItem[];
+  items: WorkItem[];
+  columns: string[];
+  requests: RequestRow[];
+  openTaskId: string | null;
+  onOpenTask: (id: string) => void;
+  onPatch: (id: string, p: Partial<WorkItem>) => void;
+  onAddTask: (title: string) => Promise<unknown>;
+  onRemove: (item: WorkItem) => void;
+  onRename: (item: WorkItem) => void;
+}) {
   const done = tasks.filter((t) => t.status === "Done").length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const shared = tasks.filter((t) => t.is_public).length;
@@ -244,12 +237,10 @@ function InitiativeView({
   return (
     <article className="doc">
       <div className="doc-bar">
-        <span className="key">{item.key}</span>
-        <StatusSelect value={item.status} options={h.columns} label="Status" onChange={(s) => h.onPatch(item.id, { status: s })} />
         <select
           className={`chip-select ${item.quarter ? "has-value" : ""}`}
           value={item.quarter}
-          onChange={(e) => h.onPatch(item.id, { quarter: e.target.value })}
+          onChange={(e) => onPatch(item.id, { quarter: e.target.value })}
           aria-label="Planned quarter"
         >
           <option value="">No quarter</option>
@@ -259,20 +250,21 @@ function InitiativeView({
             </option>
           ))}
         </select>
+        <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch(item.id, { status: s })} />
+        {item.is_public && <span className="pill pill-client">Shared</span>}
         <span className="spacer" />
-        <button type="button" className="btn btn-ghost btn-small" onClick={() => h.onRename(item)}>
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(item)}>
           Rename
         </button>
       </div>
 
       <h2 className="doc-title">{item.title}</h2>
-
       <SavedArea
         className="doc-text"
         value={item.description}
         placeholder="Describe it: the problem, who it is for, and what done looks like."
         label="Description"
-        onSave={(v) => h.onPatch(item.id, { description: v })}
+        onSave={(v) => onPatch(item.id, { description: v })}
       />
 
       <section className="section">
@@ -283,11 +275,12 @@ function InitiativeView({
           </span>
         </div>
         {tasks.length > 0 && (
-          <span className="bar">
+          <span className="bar bar-thin">
             <span style={{ width: `${pct}%` }} />
           </span>
         )}
-        <TaskList tasks={tasks} parentId={item.id} {...h} />
+        <TaskRows tasks={tasks} items={items} columns={columns} openTaskId={openTaskId} onOpenTask={onOpenTask} onPatch={onPatch} />
+        <QuickAdd placeholder="Add a task" label="New task title" onAdd={onAddTask} />
       </section>
 
       <details className="fold">
@@ -299,27 +292,17 @@ function InitiativeView({
         </summary>
         <div className="fold-body">
           <label className="switch-row">
-            <input type="checkbox" checked={item.is_public} onChange={(e) => h.onPatch(item.id, { is_public: e.target.checked })} />
-            <span>
-              Clients with a linked request can follow this initiative: its quarter, progress, and the tasks you mark as
-              visible.
-            </span>
+            <input type="checkbox" checked={item.is_public} onChange={(e) => onPatch(item.id, { is_public: e.target.checked })} />
+            <span>Clients with a linked request can follow this initiative: its quarter, progress, and the tasks you mark as visible.</span>
           </label>
-          <SavedArea
-            value={item.public_summary}
-            placeholder="A short summary for clients"
-            label="Summary for clients"
-            onSave={(v) => h.onPatch(item.id, { public_summary: v })}
-          />
+          <SavedArea value={item.public_summary} placeholder="A short summary for clients" label="Summary for clients" onSave={(v) => onPatch(item.id, { public_summary: v })} />
           <h4 className="label">Linked requests</h4>
           {requests.length === 0 && <p className="subtle">None yet. Link requests from the Requests page.</p>}
           <ul className="list">
             {requests.map((r) => (
               <li key={r.id}>
                 <Link href={`/requests?id=${r.id}`} className="row row-link">
-                  <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>
-                    {r.origin === "client" ? "Client" : "Internal"}
-                  </span>
+                  <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>{r.origin === "client" ? "Client" : "Internal"}</span>
                   <span className="row-main">
                     <span className="row-title">{r.title}</span>
                   </span>
@@ -339,7 +322,7 @@ function InitiativeView({
       </details>
 
       <div className="doc-foot">
-        <button type="button" className="link-danger" onClick={() => h.onRemove(item)}>
+        <button type="button" className="link-danger" onClick={() => onRemove(item)}>
           Delete initiative
         </button>
       </div>
@@ -347,103 +330,165 @@ function InitiativeView({
   );
 }
 
-function TaskList({ tasks, parentId, ...h }: { tasks: WorkItem[]; parentId: string | null } & Handlers) {
+// One quiet line per task. Clicking the name opens the drawer.
+function TaskRows({
+  tasks,
+  items,
+  columns,
+  openTaskId,
+  onOpenTask,
+  onPatch,
+}: {
+  tasks: WorkItem[];
+  items: WorkItem[];
+  columns: string[];
+  openTaskId: string | null;
+  onOpenTask: (id: string) => void;
+  onPatch: (id: string, p: Partial<WorkItem>) => void;
+}) {
   return (
-    <>
-      <ul className="tasks">
-        {tasks.map((t) => (
-          <TaskRow key={t.id} task={t} subtasks={h.allItems.filter((s) => s.parent_id === t.id).sort(byKey)} {...h} />
-        ))}
-      </ul>
-      {parentId && (
-        <QuickAdd
-          placeholder="Add a task"
-          label="New task title"
-          onAdd={async (title) => {
-            const id = await h.onCreate("issue", title, parentId);
-            if (id) h.setOpenTask(null);
-          }}
-        />
-      )}
-    </>
+    <ul className="tasks">
+      {tasks.map((t) => {
+        const subs = items.filter((s) => s.parent_id === t.id);
+        const subDone = subs.filter((s) => s.status === "Done").length;
+        return (
+          <li key={t.id} className={`task ${openTaskId === t.id ? "selected" : ""} ${t.status === "Done" ? "is-done" : ""}`}>
+            <div className="task-row">
+              <StatusToggle status={t.status} columns={columns} label={t.title} onChange={(s) => onPatch(t.id, { status: s })} />
+              <button type="button" className="task-title" onClick={() => onOpenTask(t.id)} aria-expanded={openTaskId === t.id}>
+                {t.title}
+              </button>
+              <span className="task-meta">
+                {subs.length > 0 && (
+                  <span className="mini-chip" title="Subtasks done">
+                    {subDone}/{subs.length}
+                  </span>
+                )}
+                {t.is_public && <span className="dot-client" title="Visible to clients" />}
+                {t.assignee && (
+                  <span className="avatar avatar-small" title={t.assignee}>
+                    {t.assignee.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function TaskRow({ task, subtasks, ...h }: { task: WorkItem; subtasks: WorkItem[] } & Handlers) {
-  const open = h.openTask === task.id;
+function TaskDrawer({
+  task,
+  initiative,
+  subtasks,
+  columns,
+  sprints,
+  onClose,
+  onPatch,
+  onAddSubtask,
+  onRemove,
+  onRename,
+}: {
+  task: WorkItem;
+  initiative: WorkItem | undefined;
+  subtasks: WorkItem[];
+  columns: string[];
+  sprints: Sprint[];
+  onClose: () => void;
+  onPatch: (id: string, p: Partial<WorkItem>) => void;
+  onAddSubtask: (title: string) => Promise<unknown>;
+  onRemove: (item: WorkItem) => void;
+  onRename: (item: WorkItem) => void;
+}) {
   const subDone = subtasks.filter((s) => s.status === "Done").length;
-  const toggle = () => h.setOpenTask(open ? null : task.id);
 
   return (
-    <li className={`task ${open ? "open" : ""} ${task.status === "Done" ? "is-done" : ""}`}>
-      <div className="task-row">
-        <StatusToggle status={task.status} columns={h.columns} label={task.title} onChange={(s) => h.onPatch(task.id, { status: s })} />
-        <button type="button" className="task-title" onClick={toggle} aria-expanded={open}>
-          {task.title}
+    <aside className="drawer" aria-label={`Task: ${task.title}`}>
+      <div className="drawer-head">
+        <span className="subtle drawer-crumb">{initiative ? initiative.title : "Task"}</span>
+        <button type="button" className="icon-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
+          ×
         </button>
-        <span className="task-meta">
-          {subtasks.length > 0 && (
-            <span>
-              {subDone}/{subtasks.length}
-            </span>
-          )}
-          {task.is_public && (
-            <span className="text-client" title="Visible to clients">
-              Shared
-            </span>
-          )}
-          {task.assignee && <span>{task.assignee}</span>}
-        </span>
-        <SprintPicker value={task.sprint_id} sprints={h.sprints} label={`Sprint for ${task.title}`} onChange={(id) => h.onPatch(task.id, { sprint_id: id })} />
       </div>
 
-      {open && (
-        <div className="task-body">
-          <SavedArea
-            value={task.description}
-            placeholder="Details, acceptance criteria, links…"
-            label="Task details"
-            onSave={(v) => h.onPatch(task.id, { description: v })}
-          />
+      <div className="drawer-title-row">
+        <StatusToggle status={task.status} columns={columns} label={task.title} onChange={(s) => onPatch(task.id, { status: s })} />
+        <h2 className="drawer-title">{task.title}</h2>
+      </div>
 
-          <ul className="subtasks">
-            {subtasks.map((s) => (
-              <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
-                <StatusToggle status={s.status} columns={h.columns} label={s.title} onChange={(st) => h.onPatch(s.id, { status: st })} />
-                <span className="subtask-title">{s.title}</span>
-                <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => h.onRemove(s)}>
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-          <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={(title) => h.onCreate("subtask", title, task.id)} className="quick-add-small" />
+      <dl className="props">
+        <dt>Status</dt>
+        <dd>
+          <StatusSelect value={task.status} options={columns} label="Status" onChange={(s) => onPatch(task.id, { status: s })} />
+        </dd>
+        <dt>Sprint</dt>
+        <dd>
+          <SprintPicker value={task.sprint_id} sprints={sprints} label="Sprint" onChange={(id) => onPatch(task.id, { sprint_id: id })} />
+        </dd>
+        <dt>Assignee</dt>
+        <dd>
+          <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => onPatch(task.id, { assignee: v })} />
+        </dd>
+        <dt>Priority</dt>
+        <dd>
+          <PrioritySelect value={task.priority} label="Priority" onChange={(p) => onPatch(task.id, { priority: p })} />
+        </dd>
+        <dt>Clients</dt>
+        <dd>
+          <label className="switch-row compact">
+            <input type="checkbox" checked={task.is_public} onChange={(e) => onPatch(task.id, { is_public: e.target.checked })} />
+            <span>{task.is_public ? "Shown in the plan" : "Hidden"}</span>
+          </label>
+        </dd>
+      </dl>
 
-          <div className="task-fields">
-            <label className="mini-field">
-              <span className="label">Assignee</span>
-              <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => h.onPatch(task.id, { assignee: v })} />
-            </label>
-            <label className="mini-field">
-              <span className="label">Priority</span>
-              <PrioritySelect value={task.priority} label="Priority" onChange={(p) => h.onPatch(task.id, { priority: p })} />
-            </label>
-            <label className="switch-row compact">
-              <input type="checkbox" checked={task.is_public} onChange={(e) => h.onPatch(task.id, { is_public: e.target.checked })} />
-              <span>Visible to clients</span>
-            </label>
-          </div>
+      <SavedArea
+        className="drawer-text"
+        value={task.description}
+        placeholder="Add details, acceptance criteria, links…"
+        label="Task details"
+        onSave={(v) => onPatch(task.id, { description: v })}
+      />
 
-          <div className="task-actions">
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => h.onRename(task)}>
-              Rename
+      <div className="section-head drawer-section">
+        <h3>Subtasks</h3>
+        {subtasks.length > 0 && (
+          <span className="count">
+            {subDone} of {subtasks.length}
+          </span>
+        )}
+      </div>
+      <ul className="subtasks">
+        {subtasks.map((s) => (
+          <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
+            <StatusToggle status={s.status} columns={columns} label={s.title} onChange={(st) => onPatch(s.id, { status: st })} />
+            <span className="subtask-title">{s.title}</span>
+            <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
+              ×
             </button>
-            <button type="button" className="link-danger" onClick={() => h.onRemove(task)}>
-              Delete task
-            </button>
-          </div>
+          </li>
+        ))}
+      </ul>
+      <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={onAddSubtask} className="quick-add-small" />
+
+      <details className="fold">
+        <summary>Discussion</summary>
+        <div className="fold-body">
+          <Comments itemId={task.id} />
         </div>
-      )}
-    </li>
+      </details>
+
+      <div className="drawer-foot">
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(task)}>
+          Rename
+        </button>
+        <span className="spacer" />
+        <button type="button" className="link-danger" onClick={() => onRemove(task)}>
+          Delete task
+        </button>
+      </div>
+    </aside>
   );
 }
