@@ -6,7 +6,8 @@ const nextConfig = {
     return [
       { source: "/initiatives/:path*", destination: "/work", permanent: false },
       { source: "/feed", destination: "/activity", permanent: false },
-      { source: "/kanban", destination: "/board", permanent: false },
+      { source: "/kanban", destination: "/sprints?view=board", permanent: false },
+      { source: "/board", destination: "/sprints?view=board", permanent: false },
       { source: "/docs/:path*", destination: "/activity", permanent: false },
       { source: "/docs", destination: "/activity", permanent: false },
       { source: "/notes", destination: "/activity", permanent: false },

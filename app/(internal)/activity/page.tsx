@@ -3,218 +3,202 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  REQUEST_STATUSES,
+  RequestRow,
   WorkItem,
-  currentSprint,
-  sprintLabel,
+  isCurrent,
+  laneName,
+  sprintRange,
   statusClass,
+  upcomingSprints,
   useRequests,
   useSprints,
   useWork,
 } from "@/lib/board";
-import { SprintPicker } from "@/components/ui";
 
-type View = "all" | "external" | "internal" | "work";
+function ago(iso: string) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  const m = s / 60;
+  if (m < 60) return `${Math.floor(m)}m ago`;
+  const h = m / 60;
+  if (h < 24) return `${Math.floor(h)}h ago`;
+  const d = h / 24;
+  if (d < 7) return `${Math.floor(d)}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
-type Row = {
-  id: string;
-  key: string;
-  title: string;
-  kind: "request" | "work";
-  level: number;
-  external: boolean;
-  tag: string;
-  visibility: string;
-  who: string;
-  status: string;
-  statusOptions: string[];
-  sprintId: string | null;
-  at: string;
-  href: string;
-  setStatus: (s: string) => void;
-  setSprint: (id: string | null) => void;
-};
+type Filter = "all" | "requests" | "work";
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: "all", label: "Everything" },
-  { value: "external", label: "External requests" },
-  { value: "internal", label: "Internal requests" },
-  { value: "work", label: "Work" },
-];
-
-export default function ActivityPage() {
+// Home: what needs your attention, how the sprint is going, and what changed.
+export default function HomePage() {
   const work = useWork();
   const reqs = useRequests();
-  const sprints = useSprints();
-  const [view, setView] = useState<View>("all");
-  const [sprintFilter, setSprintFilter] = useState("all");
-  const [busy, setBusy] = useState(false);
+  const sprintsApi = useSprints();
+  const [filter, setFilter] = useState<Filter>("all");
 
-  const now = currentSprint(sprints.sprints);
-  const waiting = reqs.rows.filter((r) => r.status === "Submitted").length;
+  const upcoming = upcomingSprints(sprintsApi.sprints);
+  const [first, second] = upcoming;
+  const byId = new Map(work.items.map((i) => [i.id, i]));
+  const waiting = reqs.rows.filter((r) => r.status === "Submitted");
 
-  const byItem = new Map(work.items.map((x) => [x.id, x]));
-  // Label a work item by what it is, and which initiative or issue it belongs to.
-  function workTag(i: WorkItem) {
-    const parent = i.parent_id ? byItem.get(i.parent_id) : undefined;
-    if (i.type === "initiative") return "Initiative";
-    if (i.type === "issue") return parent ? `Issue · ${parent.key}` : "Issue";
-    return parent ? `Subtask · ${parent.key}` : "Subtask";
+  const tasksIn = (id: string | undefined) => (id ? work.items.filter((i) => i.type !== "initiative" && i.sprint_id === id) : []);
+  const firstTasks = tasksIn(first?.id);
+  const firstDone = firstTasks.filter((t) => t.status === "Done").length;
+  const firstPct = firstTasks.length ? Math.round((firstDone / firstTasks.length) * 100) : 0;
+  const secondCount = second ? tasksIn(second.id).length + reqs.rows.filter((r) => r.sprint_id === second.id).length : 0;
+
+  // Plan a request into a sprint. A new request also moves to "Planned".
+  function plan(r: RequestRow, sprintId: string) {
+    reqs.update(r.id, { sprint_id: sprintId, status: r.status === "Submitted" ? "Planned" : r.status });
   }
 
-  const rows: Row[] = [];
-  for (const r of reqs.rows) {
-    const external = r.origin === "client";
-    rows.push({
+  function workLabel(i: WorkItem) {
+    if (i.type === "initiative") return "Initiative";
+    const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
+    if (i.type === "issue") return parent ? `Task in ${parent.title}` : "Task";
+    const initiative = parent?.parent_id ? byId.get(parent.parent_id) : undefined;
+    return parent ? `Subtask of ${parent.title}${initiative ? ` · ${initiative.title}` : ""}` : "Subtask";
+  }
+
+  type Recent = { id: string; key: string; title: string; label: string; kind: "request" | "work"; client: boolean; status: string; at: string; href: string };
+  const recent: Recent[] = [
+    ...reqs.rows.map((r) => ({
       id: r.id,
       key: r.key,
       title: r.title,
-      kind: "request",
-      level: 0,
-      external,
-      tag: external ? "External request" : "Internal request",
-      visibility: "",
-      who: r.profiles?.name || r.profiles?.email || "",
+      label: r.origin === "client" ? "Client request" : "Internal request",
+      kind: "request" as const,
+      client: r.origin === "client",
       status: r.status,
-      statusOptions: REQUEST_STATUSES,
-      sprintId: r.sprint_id,
       at: r.updated_at,
       href: `/requests?id=${r.id}`,
-      setStatus: (s) => reqs.update(r.id, { status: s }),
-      setSprint: (id) => reqs.update(r.id, { sprint_id: id }),
-    });
-  }
-  for (const i of work.items) {
-    rows.push({
+    })),
+    ...work.items.map((i) => ({
       id: i.id,
       key: i.key,
       title: i.title,
-      kind: "work",
-      level: i.type === "initiative" ? 0 : i.type === "issue" ? 1 : 2,
-      external: false,
-      tag: workTag(i),
-      visibility: i.is_public ? "Visible to requesters" : "",
-      who: i.assignee,
+      label: workLabel(i),
+      kind: "work" as const,
+      client: false,
       status: i.status,
-      statusOptions: work.columns,
-      sprintId: i.sprint_id,
       at: i.updated_at,
       href: `/work?item=${i.id}`,
-      setStatus: (s) => work.update(i.id, { status: s }),
-      setSprint: (id) => work.update(i.id, { sprint_id: id }),
-    });
-  }
-  rows.sort((a, b) => b.at.localeCompare(a.at));
+    })),
+  ]
+    .filter((r) => filter === "all" || (filter === "requests" ? r.kind === "request" : r.kind === "work"))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 25);
 
-  const visible = rows.filter((r) => {
-    const viewOk =
-      view === "all" ||
-      (view === "work" && r.kind === "work") ||
-      (view === "external" && r.kind === "request" && r.external) ||
-      (view === "internal" && r.kind === "request" && !r.external);
-    const sprintOk =
-      sprintFilter === "all" || (sprintFilter === "backlog" ? !r.sprintId : r.sprintId === sprintFilter);
-    return viewOk && sprintOk;
-  });
-
-  async function newSprint() {
-    setBusy(true);
-    const id = await sprints.create();
-    if (id) setSprintFilter(id);
-    setBusy(false);
-  }
+  const loading = !reqs.loaded || !work.loaded;
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Activity</h1>
-          <p className="board-meta">
-            {waiting > 0 ? <strong className="attention">{waiting} waiting for review</strong> : "Nothing waiting for review"}
-            {now ? ` · ${sprintLabel(now)}` : ""}
-          </p>
-        </div>
-        <button type="button" className="primary" onClick={newSprint} disabled={busy}>
-          + New sprint
-        </button>
+    <div className="page">
+      <header className="page-header">
+        <h1>Home</h1>
+        <p className="subtle">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+      </header>
+
+      {(reqs.error || work.error) && <p className="error">{reqs.error || work.error}</p>}
+
+      <div className="stats">
+        <Link href="/requests" className={`stat ${waiting.length > 0 ? "stat-attention" : ""}`}>
+          <span className="stat-label">Waiting for review</span>
+          <span className="stat-value">{waiting.length}</span>
+          <span className="stat-note">{waiting.length === 1 ? "request" : "requests"}</span>
+        </Link>
+        <Link href="/sprints" className="stat">
+          <span className="stat-label">{first ? laneName(first, 0, first) : "No sprint yet"}</span>
+          <span className="stat-value">
+            {firstDone}
+            <span className="stat-of">/{firstTasks.length}</span>
+          </span>
+          <span className="bar">
+            <span style={{ width: `${firstPct}%` }} />
+          </span>
+          <span className="stat-note">{first ? sprintRange(first) : "Create one on Sprints"}</span>
+        </Link>
+        <Link href="/sprints" className="stat">
+          <span className="stat-label">{second ? laneName(second, 1, first) : "Next sprint"}</span>
+          <span className="stat-value">{secondCount}</span>
+          <span className="stat-note">{second ? `planned · ${sprintRange(second)}` : "Not created yet"}</span>
+        </Link>
       </div>
 
-      <div className="filters">
-        <div className="segmented" role="tablist" aria-label="Show">
-          {VIEWS.map((v) => (
-            <button
-              key={v.value}
-              type="button"
-              role="tab"
-              aria-selected={view === v.value}
-              className={view === v.value ? "seg active" : "seg"}
-              onClick={() => setView(v.value)}
-            >
-              {v.label}
-            </button>
-          ))}
+      <section className="section">
+        <div className="section-head">
+          <h2>Needs review</h2>
+          {waiting.length > 0 && <span className="count">{waiting.length}</span>}
         </div>
-        <select value={sprintFilter} onChange={(e) => setSprintFilter(e.target.value)} aria-label="Filter by sprint">
-          <option value="all">All sprints</option>
-          <option value="backlog">Backlog (no sprint)</option>
-          {sprints.sprints.map((s) => (
-            <option key={s.id} value={s.id}>
-              {sprintLabel(s)}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {(reqs.error || work.error || sprints.error) && (
-        <p className="error">{reqs.error || work.error || sprints.error}</p>
-      )}
-
-      <ul className="act-list">
-        <li className="act-head" aria-hidden="true">
-          <span>Item</span>
-          <span>Status</span>
-          <span>Sprint</span>
-        </li>
-        {visible.map((r) => (
-          <li key={`${r.kind}-${r.id}`} className={`act-row level-${r.level}`}>
-            <div className="act-main">
-              <div className="act-line">
-                <span className="key">{r.key}</span>
-                <span className={`tag ${r.kind === "request" ? (r.external ? "tag-external" : "tag-internal") : "tag-work"}`}>
-                  {r.tag}
+        {!loading && waiting.length === 0 && <p className="empty">You&rsquo;re all caught up. New requests will appear here.</p>}
+        <ul className="list">
+          {waiting.map((r) => (
+            <li key={r.id} className="row">
+              <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>
+                {r.origin === "client" ? "Client" : "Internal"}
+              </span>
+              <Link href={`/requests?id=${r.id}`} className="row-main">
+                <span className="row-title">{r.title}</span>
+                <span className="row-sub">
+                  {r.key} · {r.profiles?.name || r.profiles?.email || "Unknown"} · {ago(r.created_at)}
                 </span>
-                {r.visibility && <span className="tag tag-public" title={r.visibility}>Shared</span>}
-                {r.who && <span className="row-meta">{r.who}</span>}
-              </div>
-              <Link href={r.href} className="act-title">
-                {r.title}
               </Link>
-            </div>
+              <div className="row-actions">
+                {upcoming.length === 0 && (
+                  <Link href="/sprints" className="btn btn-small btn-ghost">
+                    Create a sprint
+                  </Link>
+                )}
+                {upcoming.map((s, i) => (
+                  <button key={s.id} type="button" className="btn btn-small" onClick={() => plan(r, s.id)}>
+                    {laneName(s, i, first)}
+                  </button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-            <select
-              className={`status status-${statusClass(r.status)}`}
-              value={r.status}
-              onChange={(e) => r.setStatus(e.target.value)}
-              aria-label={`Status for ${r.key}`}
-            >
-              {r.statusOptions.includes(r.status) ? null : <option value={r.status}>{r.status}</option>}
-              {r.statusOptions.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+      <section className="section">
+        <div className="section-head">
+          <h2>Recent changes</h2>
+          <div className="tabs" role="tablist" aria-label="Show">
+            {(["all", "requests", "work"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={filter === f}
+                className={filter === f ? "tab active" : "tab"}
+                onClick={() => setFilter(f)}
+              >
+                {f === "all" ? "All" : f === "requests" ? "Requests" : "Work"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {!loading && recent.length === 0 && <p className="empty">Nothing yet. Start by adding an initiative.</p>}
+        <ul className="list">
+          {recent.map((r) => (
+            <li key={`${r.kind}-${r.id}`}>
+              <Link href={r.href} className="row row-link">
+                <span className="row-main">
+                  <span className="row-title">{r.title}</span>
+                  <span className="row-sub">
+                    <span className={r.kind === "request" ? (r.client ? "text-client" : "text-internal") : ""}>{r.label}</span> · {r.key}
+                  </span>
+                </span>
+                <span className={`pill status-${statusClass(r.status)}`}>{r.status}</span>
+                <span className="row-time">{ago(r.at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-            <SprintPicker
-              value={r.sprintId}
-              sprints={sprints.sprints}
-              label={`Sprint for ${r.key}`}
-              onChange={r.setSprint}
-            />
-          </li>
-        ))}
-        {visible.length === 0 && (reqs.loaded || work.loaded) && <li className="muted-line">Nothing here yet.</li>}
-      </ul>
-    </>
+      {first && !isCurrent(first) && (
+        <p className="subtle">No sprint is running today. {first.name} starts {sprintRange(first).split(" – ")[0]}.</p>
+      )}
+    </div>
   );
 }

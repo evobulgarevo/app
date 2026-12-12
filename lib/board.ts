@@ -12,7 +12,7 @@ export const PRIORITIES: Priority[] = ["Critical", "High", "Medium", "Low"];
 export type ItemType = "initiative" | "issue" | "subtask";
 export const TYPE_LABEL: Record<ItemType, string> = {
   initiative: "Initiative",
-  issue: "Issue",
+  issue: "Task",
   subtask: "Subtask",
 };
 export const CHILD_TYPE: Record<ItemType, ItemType | null> = {
@@ -150,21 +150,55 @@ export function currentSprint(sprints: Sprint[]): Sprint | undefined {
   return sprints.find((s) => s.starts_on <= today && today <= s.ends_on);
 }
 
+function thisMonday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
 // The next two-week sprint: it starts the day after the last one ends,
-// or on the next Monday if there are none yet.
+// and never earlier than this week's Monday.
 export function nextSprint(sprints: Sprint[]) {
   const last = sprints.reduce((m, s) => (s.ends_on > m ? s.ends_on : m), "");
-  const start = last ? fromIso(last) : new Date();
+  let start = thisMonday();
   if (last) {
-    start.setDate(start.getDate() + 1);
-  } else {
-    start.setHours(0, 0, 0, 0);
-    const day = start.getDay();
-    start.setDate(start.getDate() + ((8 - day) % 7 || 7));
+    const after = fromIso(last);
+    after.setDate(after.getDate() + 1);
+    if (after > start) start = after;
   }
   const end = new Date(start);
   end.setDate(end.getDate() + 13);
   return { name: `Sprint ${sprints.length + 1}`, starts_on: isoDay(start), ends_on: isoDay(end) };
+}
+
+export function isCurrent(s: Sprint | undefined) {
+  if (!s) return false;
+  const today = isoDay(new Date());
+  return s.starts_on <= today && today <= s.ends_on;
+}
+
+// Only the next two sprints are planned: the one running now (or starting
+// next) and the one after it.
+export function upcomingSprints(sprints: Sprint[]): Sprint[] {
+  const today = isoDay(new Date());
+  return sprints
+    .filter((s) => s.ends_on >= today)
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+    .slice(0, 2);
+}
+
+// Friendly names for the two planned sprints.
+export function laneName(s: Sprint, index: number, first: Sprint | undefined) {
+  if (isCurrent(s)) return "This sprint";
+  if (index === 0) return "Next sprint";
+  return isCurrent(first) ? "Next sprint" : "Sprint after";
+}
+
+// Click-to-advance status: To do → In progress → … → Done → To do.
+export function nextStatus(status: string, columns: string[]) {
+  const i = columns.indexOf(status);
+  return columns[(i + 1) % columns.length] ?? columns[0];
 }
 
 /* ---------- work (initiatives, issues, subtasks) ---------- */

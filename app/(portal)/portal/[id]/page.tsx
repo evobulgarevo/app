@@ -2,26 +2,30 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { quarterLabel, statusClass, usePortalRequests } from "@/lib/board";
+import { quarterLabel, usePortalRequests } from "@/lib/board";
 
 // The path a request takes, from submission to delivery.
 const STAGES = ["Submitted", "Under review", "Planned", "In progress", "Done"];
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
 
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
   const { rows, loaded, error } = usePortalRequests();
   const req = rows.find((r) => r.id === params.id);
 
-  if (!loaded) return <p className="muted-line">Loading…</p>;
-  if (error) return <p className="error">{error}</p>;
+  if (!loaded) return <div className="page page-narrow"><p className="subtle">Loading…</p></div>;
+  if (error) return <div className="page page-narrow"><p className="error">{error}</p></div>;
   if (!req) {
     return (
-      <>
-        <p className="muted-line">This request was not found.</p>
-        <Link href="/portal" className="link">
-          ← Back to my requests
+      <div className="page page-narrow">
+        <Link href="/portal" className="back">
+          ← Your requests
         </Link>
-      </>
+        <p className="empty">This request was not found.</p>
+      </div>
     );
   }
 
@@ -29,104 +33,121 @@ export default function RequestDetailPage() {
   const pct = plan && plan.total > 0 ? Math.round((plan.done / plan.total) * 100) : 0;
   const stageIndex = STAGES.indexOf(req.status);
   const declined = req.status === "Declined";
+  const quarter = req.planned_quarter ? quarterLabel(req.planned_quarter) : "";
 
   return (
-    <>
-      <nav className="crumb">
-        <Link href="/portal" className="link">
-          ← My requests
-        </Link>
-      </nav>
+    <div className="page page-narrow">
+      <Link href="/portal" className="back">
+        ← Your requests
+      </Link>
 
-      <div className="title-row">
-        <span className="key">{req.key}</span>
-        <h2 className="title">{req.title}</h2>
-        <span className={`pill pill-${statusClass(req.status)} title-pill`}>{req.status}</span>
-      </div>
+      <header className="page-header">
+        <h1>{req.title}</h1>
+        <p className="subtle">
+          {req.key} · sent {new Date(req.created_at).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+        </p>
+      </header>
 
-      <div className="block">
+      {declined ? (
+        <p className="notice">This request was declined.{req.public_update ? "" : " Contact the team if you have questions."}</p>
+      ) : (
         <ol className="stages" aria-label="Progress">
           {STAGES.map((s, i) => {
-            const state = declined ? "" : i < stageIndex ? "done" : i === stageIndex ? "current" : "";
+            const state = i < stageIndex ? "done" : i === stageIndex ? "current" : "";
             return (
-              <li key={s} className={`stage ${state}`}>
-                {s}
+              <li key={s} className={`stage ${state}`} aria-current={state === "current" ? "step" : undefined}>
+                <span className="stage-dot">{state === "done" ? "✓" : ""}</span>
+                <span className="stage-name">{s}</span>
               </li>
             );
           })}
         </ol>
-        {declined && <p className="muted-line">This request was declined.</p>}
+      )}
+
+      <div className="facts">
+        <div className="fact">
+          <span className="label">Quarter</span>
+          <span className="fact-value">{quarter || "Not set yet"}</span>
+        </div>
+        <div className="fact">
+          <span className="label">Sprint</span>
+          <span className="fact-value">{req.planned_sprint || "Not set yet"}</span>
+        </div>
+        <div className="fact">
+          <span className="label">Progress</span>
+          <span className="fact-value">{plan && plan.total ? `${pct}%` : "—"}</span>
+        </div>
       </div>
 
-      <div className="block">
-        <h3 className="block-title">Planned for</h3>
-        <p className="request-text">
-          {req.planned_quarter ? quarterLabel(req.planned_quarter) : "Not scheduled yet."}
-          {req.planned_sprint ? ` · ${req.planned_sprint}` : ""}
-        </p>
-      </div>
+      {req.public_update && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Latest update</h2>
+          </div>
+          <p className="doc-text update-box">{req.public_update}</p>
+        </section>
+      )}
 
-      <div className="block">
-        <h3 className="block-title">Latest update</h3>
-        <p className="request-text">{req.public_update || "No update yet."}</p>
-      </div>
+      <section className="section">
+        <div className="section-head">
+          <h2>Plan</h2>
+          {plan && (
+            <span className="count">
+              {plan.done} of {plan.total} done
+            </span>
+          )}
+        </div>
+        {!plan && <p className="empty">The team will share the plan here once it&rsquo;s ready.</p>}
+        {plan && (
+          <>
+            <p className="plan-name">{plan.title}</p>
+            {plan.summary && <p className="doc-text">{plan.summary}</p>}
+            {plan.total > 0 && (
+              <span className="bar" aria-label={`${pct}% complete`}>
+                <span style={{ width: `${pct}%` }} />
+              </span>
+            )}
+            <ul className="tasks">
+              {plan.tasks.map((t) => {
+                const state = t.status === "Done" ? "done" : t.status === "To do" ? "todo" : "doing";
+                return (
+                  <li key={t.key} className={`task ${state === "done" ? "is-done" : ""}`}>
+                    <div className="task-row">
+                      <span className={`st st-${state} st-static`} aria-hidden="true">
+                        {state === "done" ? "✓" : ""}
+                      </span>
+                      <span className="task-title task-title-static">{t.title}</span>
+                      <span className="task-meta">{t.status}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
 
-      <div className="block">
-        <h3 className="block-title">Activity</h3>
-        {req.timeline.length === 0 && <p className="muted-line">Nothing yet.</p>}
+      <section className="section">
+        <div className="section-head">
+          <h2>Activity</h2>
+        </div>
+        {req.timeline.length === 0 && <p className="empty">Nothing yet.</p>}
         <ul className="timeline">
           {req.timeline.map((t, i) => (
             <li key={`${t.at}-${i}`} className="timeline-item">
-              <span className="timeline-time">
-                {new Date(t.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-              </span>
               <span className="timeline-text">{t.message}</span>
+              <span className="timeline-time">{when(t.at)}</span>
             </li>
           ))}
         </ul>
-      </div>
+      </section>
 
-      <div className="block">
-        <h3 className="block-title">Your request</h3>
-        <p className="request-text">{req.description || "No details."}</p>
-      </div>
-
-      <div className="block">
-        <h3 className="block-title">What needs to happen first</h3>
-        {!plan && <p className="muted-line">This request is not yet linked to planned work.</p>}
-
-        {plan && (
-          <div className="plan">
-            <div className="plan-head">
-              <span className="key">{plan.key}</span>
-              <span className="plan-title">{plan.title}</span>
-              <span className={`pill pill-${statusClass(plan.status)}`}>{plan.status}</span>
-            </div>
-            {plan.summary && <p className="request-text">{plan.summary}</p>}
-
-            <div className="progress" aria-label={`${pct}% complete`}>
-              <div className="progress-bar" style={{ width: `${pct}%` }} />
-            </div>
-            <p className="muted-line">
-              {plan.done} of {plan.total} tasks complete
-            </p>
-
-            {plan.tasks.length > 0 && (
-              <ul className="sub-list">
-                {plan.tasks.map((t) => (
-                  <li key={t.key}>
-                    <div className={t.status === "Done" ? "sub-row done" : "sub-row"}>
-                      <span className="key">{t.key}</span>
-                      <span className="row-title">{t.title}</span>
-                      <span className={`pill pill-${statusClass(t.status)}`}>{t.status}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    </>
+      <details className="fold">
+        <summary>What you asked for</summary>
+        <div className="fold-body">
+          <p className="doc-text">{req.description || "No details."}</p>
+        </div>
+      </details>
+    </div>
   );
 }

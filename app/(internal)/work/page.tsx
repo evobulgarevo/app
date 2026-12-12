@@ -1,12 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CHILD_TYPE,
-  ItemType,
   RequestRow,
   Sprint,
-  TYPE_LABEL,
   WorkItem,
   byKey,
   quarterLabel,
@@ -16,365 +14,322 @@ import {
   useSprints,
   useWork,
 } from "@/lib/board";
-import { Comments, PrioritySelect, SavedArea, SavedInput, SprintPicker, StatusSelect, TitleDialog } from "@/components/ui";
+import {
+  Comments,
+  PrioritySelect,
+  QuickAdd,
+  SavedArea,
+  SavedInput,
+  SprintPicker,
+  StatusSelect,
+  StatusToggle,
+  TitleDialog,
+} from "@/components/ui";
 
-export default function WorkPage() {
+const LOOSE = "__loose";
+
+// Initiatives: the list on the left, the chosen initiative on the right.
+// An initiative is a description plus a checklist of tasks; each task can
+// open to show its details and subtasks.
+export default function InitiativesPage() {
   const work = useWork();
-  const sprints = useSprints();
+  const sprintsApi = useSprints();
   const reqs = useRequests();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<"all" | "initiative" | "issue">("all");
+  const [openTask, setOpenTask] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [newType, setNewType] = useState<ItemType>("initiative");
-  const [newTitle, setNewTitle] = useState("");
-  const [editingTitle, setEditingTitle] = useState(false);
-
-  // Open an item directly from a link, e.g. /work?item=<id>.
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("item");
-    if (id) setSelectedId(id);
-  }, []);
+  const [renaming, setRenaming] = useState<WorkItem | null>(null);
+  const [linkId, setLinkId] = useState<string | null>(null);
 
   const items = work.items;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const childrenOf = useMemo(() => {
-    const m = new Map<string, WorkItem[]>();
-    for (const i of items) {
-      if (!i.parent_id) continue;
-      const list = m.get(i.parent_id) ?? [];
-      list.push(i);
-      m.set(i.parent_id, list);
-    }
-    for (const list of m.values()) list.sort(byKey);
-    return m;
-  }, [items]);
+  const kidsOf = (id: string) => items.filter((i) => i.parent_id === id).sort(byKey);
+  const initiatives = items.filter((i) => i.type === "initiative").sort(byKey);
+  const loose = items.filter((i) => i.type === "issue" && !i.parent_id).sort(byKey);
 
-  const selected = selectedId ? byId.get(selectedId) ?? null : null;
+  // Open an item from a link such as /work?item=<id>.
+  useEffect(() => {
+    setLinkId(new URLSearchParams(window.location.search).get("item"));
+  }, []);
+  useEffect(() => {
+    if (!linkId || !work.loaded) return;
+    const it = byId.get(linkId);
+    setLinkId(null);
+    if (!it) return;
+    if (it.type === "initiative") {
+      setSelectedId(it.id);
+      return;
+    }
+    const task = it.type === "issue" ? it : it.parent_id ? byId.get(it.parent_id) : undefined;
+    if (!task) return;
+    setSelectedId(task.parent_id ?? LOOSE);
+    setOpenTask(task.id);
+  }, [linkId, work.loaded, byId]);
+
+  const sel = selectedId ?? initiatives[0]?.id ?? null;
+  const selected = sel && sel !== LOOSE ? byId.get(sel) ?? null : null;
 
   const q = query.trim().toLowerCase();
-  const matches = (i: WorkItem) => !q || [i.key, i.title, i.assignee].some((v) => v.toLowerCase().includes(q));
-  const subtreeMatches = (i: WorkItem): boolean => matches(i) || (childrenOf.get(i.id) ?? []).some(subtreeMatches);
+  const shown = initiatives.filter((i) => !q || i.title.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
 
-  const roots = items
-    .filter((i) => i.type === "initiative" || (i.type === "issue" && !i.parent_id))
-    .filter((i) => filter === "all" || i.type === filter)
-    .filter(subtreeMatches)
-    .sort(byKey);
-
-  const isOpen = (id: string) => open[id] ?? true;
-  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !isOpen(id) }));
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
-    const id = await work.create(newType, title);
-    setNewTitle("");
-    if (id) setSelectedId(id);
+  async function addInitiative(title: string) {
+    const id = await work.create("initiative", title);
+    if (id) {
+      setSelectedId(id);
+      setOpenTask(null);
+    }
   }
 
-  function renderRow(i: WorkItem, depth: number): React.ReactNode {
-    const kids = (childrenOf.get(i.id) ?? []).filter(subtreeMatches);
-    const expanded = isOpen(i.id);
-    return (
-      <li key={i.id}>
-        <div
-          className={`tree-row ${i.id === selectedId ? "active" : ""} ${i.status === "Done" ? "done" : ""}`}
-          style={{ paddingLeft: 8 + depth * 16 }}
-        >
-          <button
-            type="button"
-            className="twisty"
-            aria-label={expanded ? "Collapse" : "Expand"}
-            onClick={() => kids.length > 0 && toggle(i.id)}
-            disabled={kids.length === 0}
-          >
-            {kids.length > 0 ? (expanded ? "▾" : "▸") : ""}
-          </button>
-          <button type="button" className="tree-main" onClick={() => setSelectedId(i.id)}>
-            <span className={`type-tag type-${i.type}`}>{TYPE_LABEL[i.type]}</span>
-            <span className="key">{i.key}</span>
-            <span className="tree-title">{i.title}</span>
-            <span className={`dot dot-${statusClass(i.status)}`} title={i.status} />
-          </button>
-        </div>
-        {kids.length > 0 && expanded && <ul className="tree">{kids.map((k) => renderRow(k, depth + 1))}</ul>}
-      </li>
-    );
+  async function removeItem(item: WorkItem) {
+    const n = kidsOf(item.id).length;
+    const what = item.type === "initiative" ? "initiative" : item.type === "issue" ? "task" : "subtask";
+    const msg = n > 0 ? `Delete this ${what} and the ${n} item(s) under it?` : `Delete this ${what}?`;
+    if (!window.confirm(msg)) return;
+    if (item.id === sel) setSelectedId(null);
+    await work.remove(item.id);
   }
 
   return (
-    <>
-      <h1 className="page-title">Work</h1>
+    <div className="split">
+      <aside className="split-list" aria-label="Initiatives">
+        <div className="split-list-head">
+          <h1>Initiatives</h1>
+          <span className="count">{initiatives.length}</span>
+        </div>
 
-      <div className="workspace">
-        <aside className="list">
-          <div className="list-tools">
-            <input
-              type="search"
-              className="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search work"
-            />
-            <div className="segmented" role="tablist">
-              {(["all", "initiative", "issue"] as const).map((f) => (
+        <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={addInitiative} className="quick-add-boxed" />
+
+        {initiatives.length > 7 && (
+          <input
+            type="search"
+            className="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search initiatives"
+            aria-label="Search initiatives"
+          />
+        )}
+
+        <ul className="ini-list">
+          {shown.map((i) => {
+            const tasks = kidsOf(i.id).filter((t) => t.type === "issue");
+            const done = tasks.filter((t) => t.status === "Done").length;
+            const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+            return (
+              <li key={i.id}>
                 <button
-                  key={f}
                   type="button"
-                  className={filter === f ? "seg active" : "seg"}
-                  onClick={() => setFilter(f)}
+                  className={`ini-item ${sel === i.id ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedId(i.id);
+                    setOpenTask(null);
+                  }}
                 >
-                  {f === "all" ? "All" : f === "initiative" ? "Initiatives" : "Issues"}
+                  <span className="ini-title">{i.title}</span>
+                  <span className="ini-meta">
+                    <span>{i.quarter ? quarterLabel(i.quarter) : "Unscheduled"}</span>
+                    <span>
+                      {done}/{tasks.length} tasks
+                    </span>
+                  </span>
+                  <span className="bar bar-thin">
+                    <span style={{ width: `${pct}%` }} />
+                  </span>
                 </button>
-              ))}
-            </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {loose.length > 0 && (
+          <button
+            type="button"
+            className={`ini-item ini-loose ${sel === LOOSE ? "active" : ""}`}
+            onClick={() => {
+              setSelectedId(LOOSE);
+              setOpenTask(null);
+            }}
+          >
+            <span className="ini-title">Tasks without an initiative</span>
+            <span className="ini-meta">
+              <span>{loose.length} tasks</span>
+            </span>
+          </button>
+        )}
+      </aside>
+
+      <section className="split-detail">
+        {work.error && <p className="error">{work.error}</p>}
+
+        {work.loaded && initiatives.length === 0 && sel !== LOOSE && (
+          <div className="empty-state">
+            <h2>Start with an initiative</h2>
+            <p>An initiative is a feature or outcome. Add one on the left, then break it into tasks.</p>
           </div>
+        )}
 
-          <ul className="tree">
-            {work.loaded && items.length === 0 && <li className="muted-line">Nothing yet. Add an initiative below.</li>}
-            {roots.map((r) => renderRow(r, 0))}
-          </ul>
+        {selected && (
+          <InitiativeView
+            key={selected.id}
+            item={selected}
+            tasks={kidsOf(selected.id).filter((t) => t.type === "issue")}
+            allItems={items}
+            columns={work.columns}
+            sprints={sprintsApi.sprints}
+            requests={reqs.rows.filter((r) => r.initiative_id === selected.id)}
+            openTask={openTask}
+            setOpenTask={setOpenTask}
+            onPatch={(id, p) => work.update(id, p)}
+            onCreate={(type, title, parentId) => work.create(type, title, parentId)}
+            onRemove={removeItem}
+            onRename={setRenaming}
+          />
+        )}
 
-          <form onSubmit={create} className="new-item">
-            <select value={newType} onChange={(e) => setNewType(e.target.value as ItemType)} aria-label="Type">
-              <option value="initiative">Initiative</option>
-              <option value="issue">Issue</option>
-            </select>
-            <input
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Title"
-              aria-label="New item title"
-            />
-            <button type="submit">Add</button>
-          </form>
-        </aside>
-
-        <section className="detail">
-          {work.error && <p className="error">{work.error}</p>}
-          {!selected && <p className="muted-line">Select an initiative, issue, or subtask to see its details.</p>}
-
-          {selected && (
-            <ItemView
-              key={selected.id}
-              item={selected}
-              parent={selected.parent_id ? byId.get(selected.parent_id) ?? null : null}
+        {sel === LOOSE && (
+          <div className="doc">
+            <h2 className="doc-title">Tasks without an initiative</h2>
+            <p className="subtle">Open a task to move it into place, or delete it.</p>
+            <TaskList
+              tasks={loose}
+              allItems={items}
               columns={work.columns}
-              sprints={sprints.sprints}
-              children={childrenOf.get(selected.id) ?? []}
-              requests={reqs.rows.filter((r) => r.initiative_id === selected.id)}
-              onSelect={setSelectedId}
-              onPatch={(p) => work.update(selected.id, p)}
-              onEditTitle={() => setEditingTitle(true)}
-              onAddChild={async (title) => {
-                const childType = CHILD_TYPE[selected.type];
-                if (!childType) return;
-                const id = await work.create(childType, title, selected.id, selected.quarter);
-                if (id) setSelectedId(id);
-              }}
-              onDelete={async () => {
-                const n = (childrenOf.get(selected.id) ?? []).length;
-                const msg = n > 0 ? `Delete ${selected.key} and its ${n} item(s)?` : `Delete ${selected.key}?`;
-                if (!window.confirm(msg)) return;
-                setSelectedId(selected.parent_id);
-                await work.remove(selected.id);
-              }}
+              sprints={sprintsApi.sprints}
+              openTask={openTask}
+              setOpenTask={setOpenTask}
+              onPatch={(id, p) => work.update(id, p)}
+              onCreate={(type, title, parentId) => work.create(type, title, parentId)}
+              onRemove={removeItem}
+              onRename={setRenaming}
+              parentId={null}
             />
-          )}
-        </section>
-      </div>
+          </div>
+        )}
+      </section>
 
-      {editingTitle && selected && (
+      {renaming && (
         <TitleDialog
-          title={selected.title}
-          onSave={(t) => work.update(selected.id, { title: t })}
-          onClose={() => setEditingTitle(false)}
+          title={renaming.title}
+          onSave={(t) => work.update(renaming.id, { title: t })}
+          onClose={() => setRenaming(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 
-function ItemView({
-  item,
-  parent,
-  columns,
-  sprints,
-  children,
-  requests,
-  onSelect,
-  onPatch,
-  onEditTitle,
-  onAddChild,
-  onDelete,
-}: {
-  item: WorkItem;
-  parent: WorkItem | null;
+type Handlers = {
   columns: string[];
   sprints: Sprint[];
-  children: WorkItem[];
-  requests: RequestRow[];
-  onSelect: (id: string) => void;
-  onPatch: (p: Partial<WorkItem>) => void;
-  onEditTitle: () => void;
-  onAddChild: (title: string) => void;
-  onDelete: () => void;
-}) {
-  const [childTitle, setChildTitle] = useState("");
-  const quarters = quarterOptions();
-  const childLabel = item.type === "initiative" ? "Issues" : item.type === "issue" ? "Subtasks" : null;
-  const done = children.filter((c) => c.status === "Done").length;
+  allItems: WorkItem[];
+  openTask: string | null;
+  setOpenTask: (id: string | null) => void;
+  onPatch: (id: string, p: Partial<WorkItem>) => void;
+  onCreate: (type: "issue" | "subtask", title: string, parentId: string | null) => Promise<string | null>;
+  onRemove: (item: WorkItem) => void;
+  onRename: (item: WorkItem) => void;
+};
+
+function InitiativeView({
+  item,
+  tasks,
+  requests,
+  ...h
+}: { item: WorkItem; tasks: WorkItem[]; requests: RequestRow[] } & Handlers) {
+  const done = tasks.filter((t) => t.status === "Done").length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const shared = tasks.filter((t) => t.is_public).length;
 
   return (
-    <>
-      {parent && (
-        <nav className="crumb">
-          <button type="button" className="link" onClick={() => onSelect(parent.id)}>
-            ← {parent.key} {parent.title}
-          </button>
-        </nav>
-      )}
-
-      <div className="title-row">
-        <span className={`type-tag type-${item.type}`}>{TYPE_LABEL[item.type]}</span>
+    <article className="doc">
+      <div className="doc-bar">
         <span className="key">{item.key}</span>
-        <h2 className="title">{item.title}</h2>
-        <button type="button" className="edit-btn" aria-label="Edit title" title="Edit title" onClick={onEditTitle}>
-          ✎
+        <StatusSelect value={item.status} options={h.columns} label="Status" onChange={(s) => h.onPatch(item.id, { status: s })} />
+        <select
+          className={`chip-select ${item.quarter ? "has-value" : ""}`}
+          value={item.quarter}
+          onChange={(e) => h.onPatch(item.id, { quarter: e.target.value })}
+          aria-label="Planned quarter"
+        >
+          <option value="">No quarter</option>
+          {quarterOptions().map((q) => (
+            <option key={q} value={q}>
+              {quarterLabel(q)}
+            </option>
+          ))}
+        </select>
+        <span className="spacer" />
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => h.onRename(item)}>
+          Rename
         </button>
-        <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch({ status: s })} />
       </div>
 
-      <div className="meta">
-        <PrioritySelect value={item.priority} label="Priority" onChange={(p) => onPatch({ priority: p })} />
-        <label className="field">
-          <span className="field-label">Assignee</span>
-          <SavedInput value={item.assignee} placeholder="Unassigned" label="Assignee" onSave={(v) => onPatch({ assignee: v })} />
-        </label>
-        <label className="field">
-          <span className="field-label">Sprint</span>
-          <SprintPicker
-            value={item.sprint_id}
-            sprints={sprints}
-            label="Sprint"
-            onChange={(id) => onPatch({ sprint_id: id })}
-          />
-        </label>
-        {item.type === "initiative" && (
-          <label className="field">
-            <span className="field-label">Planned for</span>
-            <select value={item.quarter} onChange={(e) => onPatch({ quarter: e.target.value })}>
-              <option value="">Unscheduled</option>
-              {quarters.map((q) => (
-                <option key={q} value={q}>
-                  {quarterLabel(q)}
-                </option>
-              ))}
-            </select>
-          </label>
+      <h2 className="doc-title">{item.title}</h2>
+
+      <SavedArea
+        className="doc-text"
+        value={item.description}
+        placeholder="Describe it: the problem, who it is for, and what done looks like."
+        label="Description"
+        onSave={(v) => h.onPatch(item.id, { description: v })}
+      />
+
+      <section className="section">
+        <div className="section-head">
+          <h3>Tasks</h3>
+          <span className="count">
+            {done} of {tasks.length} done
+          </span>
+        </div>
+        {tasks.length > 0 && (
+          <span className="bar">
+            <span style={{ width: `${pct}%` }} />
+          </span>
         )}
-      </div>
+        <TaskList tasks={tasks} parentId={item.id} {...h} />
+      </section>
 
-      <div className="block">
-        <h3 className="block-title">Description · internal</h3>
-        <SavedArea
-          value={item.description}
-          placeholder="What is this, and why does it matter?"
-          label="Description"
-          onSave={(v) => onPatch({ description: v })}
-        />
-      </div>
-
-      <div className="block">
-        <h3 className="block-title">Visibility to requesters</h3>
-        <label className="check">
-          <input type="checkbox" checked={item.is_public} onChange={(e) => onPatch({ is_public: e.target.checked })} />
-          {item.type === "initiative"
-            ? "Requesters linked to this initiative can see its quarter, progress, and public issues"
-            : "Requesters linked to the initiative can see this issue as a task"}
-        </label>
-        {item.type === "initiative" && (
+      <details className="fold">
+        <summary>
+          Client view
+          <span className={`fold-note ${item.is_public ? "on" : ""}`}>
+            {item.is_public ? `Shared · ${shared} task${shared === 1 ? "" : "s"} visible` : "Private"}
+          </span>
+        </summary>
+        <div className="fold-body">
+          <label className="switch-row">
+            <input type="checkbox" checked={item.is_public} onChange={(e) => h.onPatch(item.id, { is_public: e.target.checked })} />
+            <span>
+              Clients with a linked request can follow this initiative: its quarter, progress, and the tasks you mark as
+              visible.
+            </span>
+          </label>
           <SavedArea
             value={item.public_summary}
-            placeholder="A short summary requesters will read"
-            label="Public summary"
-            onSave={(v) => onPatch({ public_summary: v })}
+            placeholder="A short summary for clients"
+            label="Summary for clients"
+            onSave={(v) => h.onPatch(item.id, { public_summary: v })}
           />
-        )}
-      </div>
-
-      {item.type === "initiative" && (
-        <div className="block">
-          <h3 className="block-title">
-            Requests <span className="count">{requests.length}</span>
-          </h3>
-          {requests.length === 0 && <p className="muted-line">No requests are linked to this initiative yet.</p>}
-          {requests.length > 0 && (
-            <ul className="list-plain">
-              {requests.map((r) => (
-                <li key={r.id}>
-                  <a href={`/requests?id=${r.id}`} className="child-row">
-                    <span className="key">{r.key}</span>
+          <h4 className="label">Linked requests</h4>
+          {requests.length === 0 && <p className="subtle">None yet. Link requests from the Requests page.</p>}
+          <ul className="list">
+            {requests.map((r) => (
+              <li key={r.id}>
+                <Link href={`/requests?id=${r.id}`} className="row row-link">
+                  <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>
+                    {r.origin === "client" ? "Client" : "Internal"}
+                  </span>
+                  <span className="row-main">
                     <span className="row-title">{r.title}</span>
-                    <span className="row-meta">{r.origin === "client" ? "External" : "Internal"}</span>
-                    <span className={`pill pill-${statusClass(r.status)}`}>{r.status}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+                  </span>
+                  <span className={`pill status-${statusClass(r.status)}`}>{r.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
-
-      {childLabel && (
-        <div className="block">
-          <div className="block-head">
-            <h3 className="block-title">
-              {childLabel} <span className="count">{done}/{children.length} done</span>
-            </h3>
-          </div>
-          {children.length > 0 && (
-            <ul className="list-plain">
-              {children.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className={c.status === "Done" ? "child-row done" : "child-row"}
-                    onClick={() => onSelect(c.id)}
-                  >
-                    <span className="key">{c.key}</span>
-                    <span className="row-title">{c.title}</span>
-                    <span className="row-meta">{c.assignee || "—"}</span>
-                    <span className={`pill pill-${statusClass(c.status)}`}>{c.status}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <form
-            className="add-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const t = childTitle.trim();
-              if (!t) return;
-              onAddChild(t);
-              setChildTitle("");
-            }}
-          >
-            <input
-              value={childTitle}
-              onChange={(e) => setChildTitle(e.target.value)}
-              placeholder={`Add ${item.type === "initiative" ? "an issue" : "a subtask"}`}
-              aria-label={`New ${item.type === "initiative" ? "issue" : "subtask"} title`}
-            />
-            <button type="submit">Add</button>
-          </form>
-        </div>
-      )}
+      </details>
 
       <details className="fold">
         <summary>Discussion</summary>
@@ -383,11 +338,112 @@ function ItemView({
         </div>
       </details>
 
-      <div className="footer-actions">
-        <button type="button" className="danger-link" onClick={onDelete}>
-          Delete {TYPE_LABEL[item.type].toLowerCase()}
+      <div className="doc-foot">
+        <button type="button" className="link-danger" onClick={() => h.onRemove(item)}>
+          Delete initiative
         </button>
       </div>
+    </article>
+  );
+}
+
+function TaskList({ tasks, parentId, ...h }: { tasks: WorkItem[]; parentId: string | null } & Handlers) {
+  return (
+    <>
+      <ul className="tasks">
+        {tasks.map((t) => (
+          <TaskRow key={t.id} task={t} subtasks={h.allItems.filter((s) => s.parent_id === t.id).sort(byKey)} {...h} />
+        ))}
+      </ul>
+      {parentId && (
+        <QuickAdd
+          placeholder="Add a task"
+          label="New task title"
+          onAdd={async (title) => {
+            const id = await h.onCreate("issue", title, parentId);
+            if (id) h.setOpenTask(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function TaskRow({ task, subtasks, ...h }: { task: WorkItem; subtasks: WorkItem[] } & Handlers) {
+  const open = h.openTask === task.id;
+  const subDone = subtasks.filter((s) => s.status === "Done").length;
+  const toggle = () => h.setOpenTask(open ? null : task.id);
+
+  return (
+    <li className={`task ${open ? "open" : ""} ${task.status === "Done" ? "is-done" : ""}`}>
+      <div className="task-row">
+        <StatusToggle status={task.status} columns={h.columns} label={task.title} onChange={(s) => h.onPatch(task.id, { status: s })} />
+        <button type="button" className="task-title" onClick={toggle} aria-expanded={open}>
+          {task.title}
+        </button>
+        <span className="task-meta">
+          {subtasks.length > 0 && (
+            <span>
+              {subDone}/{subtasks.length}
+            </span>
+          )}
+          {task.is_public && (
+            <span className="text-client" title="Visible to clients">
+              Shared
+            </span>
+          )}
+          {task.assignee && <span>{task.assignee}</span>}
+        </span>
+        <SprintPicker value={task.sprint_id} sprints={h.sprints} label={`Sprint for ${task.title}`} onChange={(id) => h.onPatch(task.id, { sprint_id: id })} />
+      </div>
+
+      {open && (
+        <div className="task-body">
+          <SavedArea
+            value={task.description}
+            placeholder="Details, acceptance criteria, links…"
+            label="Task details"
+            onSave={(v) => h.onPatch(task.id, { description: v })}
+          />
+
+          <ul className="subtasks">
+            {subtasks.map((s) => (
+              <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
+                <StatusToggle status={s.status} columns={h.columns} label={s.title} onChange={(st) => h.onPatch(s.id, { status: st })} />
+                <span className="subtask-title">{s.title}</span>
+                <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => h.onRemove(s)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+          <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={(title) => h.onCreate("subtask", title, task.id)} className="quick-add-small" />
+
+          <div className="task-fields">
+            <label className="mini-field">
+              <span className="label">Assignee</span>
+              <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => h.onPatch(task.id, { assignee: v })} />
+            </label>
+            <label className="mini-field">
+              <span className="label">Priority</span>
+              <PrioritySelect value={task.priority} label="Priority" onChange={(p) => h.onPatch(task.id, { priority: p })} />
+            </label>
+            <label className="switch-row compact">
+              <input type="checkbox" checked={task.is_public} onChange={(e) => h.onPatch(task.id, { is_public: e.target.checked })} />
+              <span>Visible to clients</span>
+            </label>
+          </div>
+
+          <div className="task-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => h.onRename(task)}>
+              Rename
+            </button>
+            <button type="button" className="link-danger" onClick={() => h.onRemove(task)}>
+              Delete task
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

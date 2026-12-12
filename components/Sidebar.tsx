@@ -2,68 +2,55 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 
-export type NavItem = { href: string; label: string; badge?: number };
+export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus";
+export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
 
-export default function Sidebar({
-  items,
-  footer,
-}: {
-  items: NavItem[];
-  footer?: React.ReactNode;
-}) {
+// Small line icons, drawn inline so there is nothing to load.
+const PATHS: Record<NavIcon, string> = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  inbox: "M3 13l3-8h12l3 8M3 13v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6M3 13h5l1.5 3h5L16 13h5",
+  layers: "M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5",
+  sprint: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2",
+  map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
+  plus: "M12 5v14M5 12h14",
+};
+
+function Icon({ name }: { name: NavIcon }) {
+  return (
+    <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+export default function Sidebar({ items, footer }: { items: NavItem[]; footer?: React.ReactNode }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
-
-  if (!open) {
-    return (
-      <aside className="sidebar collapsed">
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-label="Show menu"
-          title="Show menu"
-          onClick={() => setOpen(true)}
-        >
-          ☰
-        </button>
-      </aside>
-    );
-  }
 
   return (
     <nav className="sidebar" aria-label="Main">
-      <div className="sidebar-head">
-        <span className="sidebar-brand">BOFFO_</span>
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-label="Hide menu"
-          title="Hide menu"
-          onClick={() => setOpen(false)}
-        >
-          ‹
-        </button>
-      </div>
-      <ul>
+      <Link href={items[0]?.href ?? "/"} className="brand">
+        BOFFO<span className="brand-cursor">_</span>
+      </Link>
+      <ul className="nav">
         {items.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <li key={item.href}>
-              <Link
-                href={item.href}
-                className={active ? "nav-link active" : "nav-link"}
-                aria-current={active ? "page" : undefined}
-              >
-                <span>{item.label}</span>
-                {item.badge ? <span className="nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span> : null}
+              <Link href={item.href} className={active ? "nav-link active" : "nav-link"} aria-current={active ? "page" : undefined} title={item.label}>
+                {item.icon && <Icon name={item.icon} />}
+                <span className="nav-label">{item.label}</span>
+                {item.badge ? (
+                  <span className="nav-badge" aria-label={`${item.badge} waiting`}>
+                    {item.badge}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );
         })}
       </ul>
-      {footer && <div className="sidebar-foot">{footer}</div>}
+      {footer && <div className="side-foot">{footer}</div>}
     </nav>
   );
 }

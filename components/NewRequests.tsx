@@ -71,7 +71,7 @@ export function NewRequestAlerts({ onNew }: { onNew: () => void }) {
           </Link>
           <button
             type="button"
-            className="ghost"
+            className="icon-btn"
             aria-label={`Dismiss ${a.key}`}
             onClick={() => setAlerts((p) => p.filter((x) => x.id !== a.id))}
           >

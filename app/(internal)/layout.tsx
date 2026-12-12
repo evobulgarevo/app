@@ -6,25 +6,29 @@ import Sidebar, { NavItem } from "@/components/Sidebar";
 import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
 
 const items: NavItem[] = [
-  { href: "/activity", label: "Home" },
-  { href: "/sprints", label: "Sprints" },
-  { href: "/requests", label: "Requests" },
-  { href: "/work", label: "Work" },
-  { href: "/board", label: "Board" },
-  { href: "/roadmap", label: "Roadmap" },
+  { href: "/activity", label: "Home", icon: "home" },
+  { href: "/requests", label: "Requests", icon: "inbox" },
+  { href: "/work", label: "Initiatives", icon: "layers" },
+  { href: "/sprints", label: "Sprints", icon: "sprint" },
+  { href: "/roadmap", label: "Roadmap", icon: "map" },
 ];
 
 function Footer() {
   const me = useMe();
   return (
     <>
-      <div className="sidebar-user">{me.name || me.email}</div>
-      <Link href="/portal" className="link">
-        Requester view →
+      <Link href="/portal" className="side-link">
+        See the client view
       </Link>
-      <button type="button" className="link" onClick={signOut}>
-        Sign out
-      </button>
+      <div className="side-user">
+        <span className="avatar" aria-hidden="true">
+          {(me.name || me.email || "?").slice(0, 1).toUpperCase()}
+        </span>
+        <span className="side-user-name">{me.name || me.email}</span>
+        <button type="button" className="side-link" onClick={signOut}>
+          Sign out
+        </button>
+      </div>
     </>
   );
 }

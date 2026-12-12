@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitRequest } from "@/lib/board";
@@ -26,38 +27,38 @@ export default function NewRequestPage() {
   }
 
   return (
-    <>
-      <h1 className="page-title">New request</h1>
-      <p className="muted-line">Tell us what you need. You will see its progress on your requests page.</p>
+    <div className="page page-narrow">
+      <Link href="/portal" className="back">
+        ← Your requests
+      </Link>
+      <header className="page-header">
+        <h1>New request</h1>
+        <p className="subtle">Tell us what you need. You&rsquo;ll see when it&rsquo;s planned and how it&rsquo;s going.</p>
+      </header>
 
-      <form onSubmit={submit} className="portal-form">
+      <form onSubmit={submit} className="form">
         <label className="field">
-          <span className="field-label">Title</span>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="A short summary"
-            required
-          />
+          <span className="label">What do you need?</span>
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="A short summary" required />
         </label>
         <label className="field">
-          <span className="field-label">Details</span>
+          <span className="label">Details</span>
           <textarea
-            rows={5}
+            rows={6}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="What problem does this solve? Who is affected?"
+            placeholder="What problem does this solve? Who is affected? Any deadline?"
           />
         </label>
 
         {error && <p className="error">{error}</p>}
 
-        <div className="dialog-actions">
-          <button type="submit" className="primary" disabled={busy || !title.trim()}>
-            {busy ? "Submitting…" : "Submit request"}
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy || !title.trim()}>
+            {busy ? "Sending…" : "Send request"}
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }
