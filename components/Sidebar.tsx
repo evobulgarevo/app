@@ -1,45 +1,37 @@
-'use client'
+"use client";
 
-import { useRouter, usePathname } from 'next/navigation'
-import Footer from '@/components/Footer'
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
-const NAV_ITEMS = [
-  { label: 'Ideas',       icon: '◈', href: '/ideas' },
-  { label: 'Validations', icon: '◎', href: null },
-  { label: 'Iterations',  icon: '⟳', href: null },
-  { label: 'Analytics',   icon: '▦', href: null },
-  { label: "MVP's",       icon: '◆', href: null },
-]
+const items = [
+  { href: "/initiatives", label: "Initiatives" },
+  { href: "/notes", label: "Notes" },
+  { href: "/prds", label: "PRDs" },
+  { href: "/docs", label: "Docs" },
+];
 
 export default function Sidebar() {
-  const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname();
 
   return (
-    <div className="sidebar-col">
-      <div className="sidebar-label">COMMAND CENTER</div>
-      <nav className="sidebar-nav">
-        {NAV_ITEMS.map(({ label, icon, href }) => {
-          const isActive = href && pathname.startsWith(href)
-          const isDisabled = !href
+    <nav className="sidebar" aria-label="Main">
+      <div className="sidebar-brand">App</div>
+      <ul>
+        {items.map((item) => {
+          const active = pathname === item.href;
           return (
-            <a
-              key={label}
-              className={[
-                'sidebar-link',
-                isDisabled ? 'sidebar-link--disabled' : '',
-                isActive ? 'sidebar-link--active' : '',
-              ].join(' ')}
-              onClick={href ? () => router.push(href) : undefined}
-              style={{ cursor: href ? 'pointer' : 'default' }}
-            >
-              <span className="sidebar-icon">{icon}</span>
-              <span className="sidebar-link-text">{label}</span>
-              {isDisabled && <span className="sidebar-soon">soon</span>}
-            </a>
-          )
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className={active ? "nav-link active" : "nav-link"}
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            </li>
+          );
         })}
-      </nav>
-    </div>
-  )
+      </ul>
+    </nav>
+  );
 }

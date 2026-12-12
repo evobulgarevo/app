@@ -1,15 +1,25 @@
-import type { Metadata } from 'next'
-import './globals.css'
+import type { Metadata } from "next";
+import "./globals.css";
+import Sidebar from "@/components/Sidebar";
 
 export const metadata: Metadata = {
-  title: 'Boffo — Demand Validation Engine',
-  description: 'Validate demand before you build. Boffo fine-tunes models & uses precise context engineering to validate demand against must-have VC metrics & real user data.',
-}
+  title: "App",
+  description: "App",
+};
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <div className="layout">
+          <Sidebar />
+          <main className="content">{children}</main>
+        </div>
+      </body>
     </html>
-  )
+  );
 }

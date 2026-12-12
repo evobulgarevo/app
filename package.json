@@ -1,5 +1,5 @@
 {
-  "name": "boffo",
+  "name": "app",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,10 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
-    "@supabase/supabase-js": "^2.49.4",
-    "csv-parser": "^3.2.0",
-    "dotenv": "^17.4.2",
     "next": "14.2.5",
     "react": "^18",
     "react-dom": "^18"
