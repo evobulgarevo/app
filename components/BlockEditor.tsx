@@ -433,16 +433,15 @@ export default function BlockEditor({ initial, onChange }: { initial: Block[]; o
                   <div className="block-menu-label">Turn into</div>
                   {BLOCK_MENU.filter((c) => c.type !== "divider").map((c) => (
                     <button key={c.type} type="button" role="menuitem" className={c.type === b.type ? "active" : ""} onClick={() => turnInto(b.id, c.type)}>
-                      <span className="block-menu-icon">{c.icon}</span>
                       {c.label}
                     </button>
                   ))}
                   <div className="block-menu-sep" />
                   <button type="button" role="menuitem" onClick={() => duplicate(b.id)}>
-                    <span className="block-menu-icon">⧉</span>Duplicate
+                    Duplicate
                   </button>
                   <button type="button" role="menuitem" className="danger" onClick={() => remove(b.id)}>
-                    <span className="block-menu-icon">×</span>Delete
+                    Delete
                   </button>
                 </div>
               )}
@@ -465,7 +464,6 @@ export default function BlockEditor({ initial, onChange }: { initial: Block[]; o
                     {b.checked ? "✓" : ""}
                   </button>
                 )}
-                {b.type === "callout" && <span key="marker-callout" className="blk-callout-icon">💡</span>}
                 <div
                   key="text"
                   ref={setRef(b)}
@@ -508,7 +506,6 @@ export default function BlockEditor({ initial, onChange }: { initial: Block[]; o
                 turnInto(menu.id, c.type, true);
               }}
             >
-              <span className="slash-icon">{c.icon}</span>
               <span className="slash-text">
                 <span className="slash-label">{c.label}</span>
                 <span className="slash-hint">{c.hint}</span>

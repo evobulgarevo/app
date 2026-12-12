@@ -331,7 +331,7 @@ function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
     const prd = TEMPLATES.find((t) => t.key === "prd");
     if (!prd || busy) return;
     setBusy(true);
-    const id = await docsApi.create({ title: `PRD: ${initiative.title}`, icon: prd.icon, content: prd.blocks(), initiative_id: initiative.id });
+    const id = await docsApi.create({ title: `PRD: ${initiative.title}`, content: prd.blocks(), initiative_id: initiative.id });
     setBusy(false);
     if (id) router.push(`/docs?page=${id}`);
   }
@@ -341,7 +341,6 @@ function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
       <span className="label">Docs</span>
       {linked.map((d) => (
         <Link key={d.id} href={`/docs?page=${d.id}`} className="doc-chip">
-          <span>{d.icon || "📄"}</span>
           {d.title || "Untitled"}
         </Link>
       ))}

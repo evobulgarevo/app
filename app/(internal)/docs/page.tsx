@@ -6,8 +6,6 @@ import { Block, Doc, DocMeta, TEMPLATES, Template, block, loadDoc, saveDoc, useD
 import { byKey, useWork } from "@/lib/board";
 import BlockEditor from "@/components/BlockEditor";
 
-const ICONS = ["📄", "📋", "🛠️", "🗓️", "⚖️", "💡", "🚀", "🎯", "📈", "🧭", "🧪", "🔒", "🤝", "🗂️", "✍️", "📣", "🐛", "⭐"];
-
 function ago(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (s < 60) return "just now";
@@ -106,7 +104,6 @@ export default function DocsPage() {
                   ›
                 </button>
                 <button type="button" className="tree-title" onClick={() => select(d.id)}>
-                  <span className="tree-icon">{d.icon || "📄"}</span>
                   <span className="slim-title">{d.title || "Untitled"}</span>
                 </button>
                 <button type="button" className="tree-add" aria-label={`Add a page inside ${d.title || "Untitled"}`} title="Add a page inside" onClick={() => newPage(d.id)}>
@@ -140,7 +137,6 @@ export default function DocsPage() {
             {matches.map((d) => (
               <li key={d.id}>
                 <button type="button" className={`slim-item ${selectedId === d.id ? "active" : ""}`} onClick={() => select(d.id)}>
-                  <span className="tree-icon">{d.icon || "📄"}</span>
                   <span className="slim-title">{d.title || "Untitled"}</span>
                 </button>
               </li>
@@ -211,7 +207,6 @@ function DocView({
   const [doc, setDoc] = useState<Doc | null>(null);
   const [title, setTitle] = useState(meta.title);
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
-  const [iconPicker, setIconPicker] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const pending = useRef<Partial<Pick<Doc, "title" | "icon" | "content" | "initiative_id">>>({});
   const timer = useRef<number | undefined>(undefined);
@@ -279,10 +274,10 @@ function DocView({
     const blocks = t.blocks();
     const nextTitle = title || t.title;
     setTitle(nextTitle);
-    onMeta({ title: nextTitle, icon: meta.icon || t.icon });
-    setDoc((d) => (d ? { ...d, content: blocks, icon: d.icon || t.icon } : d));
+    onMeta({ title: nextTitle });
+    setDoc((d) => (d ? { ...d, content: blocks } : d));
     setEditorKey((k) => k + 1);
-    queue({ title: nextTitle, icon: meta.icon || t.icon, content: blocks }, 0);
+    queue({ title: nextTitle, content: blocks }, 0);
     window.setTimeout(() => {
       const el = titleRef.current;
       if (el) {
@@ -304,7 +299,7 @@ function DocView({
           {path.map((p) => (
             <span key={p.id} className="doc-path-item">
               <button type="button" onClick={() => onSelect(p.id)}>
-                {p.icon || "📄"} {p.title || "Untitled"}
+                {p.title || "Untitled"}
               </button>
               <span className="crumb-sep">/</span>
             </span>
@@ -312,42 +307,6 @@ function DocView({
           <span className="doc-path-here">{title || "Untitled"}</span>
         </nav>
         <span className={`save-state ${status}`}>{status === "saving" ? "Saving…" : status === "error" ? "Not saved, retrying" : "Saved"}</span>
-      </div>
-
-      <div className="doc-icon-row">
-        <button type="button" className={`doc-icon ${meta.icon ? "" : "doc-icon-empty"}`} onClick={() => setIconPicker(!iconPicker)} aria-label="Change icon">
-          {meta.icon || "＋ Add icon"}
-        </button>
-        {iconPicker && (
-          <div className="icon-picker" role="menu">
-            {ICONS.map((i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  onMeta({ icon: i });
-                  queue({ icon: i }, 0);
-                  setIconPicker(false);
-                }}
-              >
-                {i}
-              </button>
-            ))}
-            {meta.icon && (
-              <button
-                type="button"
-                className="icon-remove"
-                onClick={() => {
-                  onMeta({ icon: "" });
-                  queue({ icon: "" }, 0);
-                  setIconPicker(false);
-                }}
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       <textarea
@@ -410,7 +369,6 @@ function DocView({
           <div className="template-grid">
             {TEMPLATES.map((t) => (
               <button key={t.key} type="button" className="template" onClick={() => applyTemplate(t)}>
-                <span className="template-icon">{t.icon}</span>
                 <span className="template-label">{t.label}</span>
                 <span className="template-hint">{t.hint}</span>
               </button>
@@ -437,7 +395,6 @@ function DocView({
           {childPages.map((c) => (
             <li key={c.id}>
               <button type="button" className="row row-link child-page" onClick={() => onSelect(c.id)}>
-                <span className="tree-icon">{c.icon || "📄"}</span>
                 <span className="row-main">
                   <span className="row-title">{c.title || "Untitled"}</span>
                 </span>
