@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Status = "To do" | "In progress" | "Done";
 const STATUSES: Status[] = ["To do", "In progress", "Done"];
@@ -47,6 +47,8 @@ const keyNumber = (key: string) => {
   const m = /^INIT-(\d+)/.exec(key);
   return m ? parseInt(m[1], 10) : 0;
 };
+
+const statusClass = (s: Status) => s.toLowerCase().replace(/ /g, "-");
 
 // Shared defaults for the Jira-style fields, so older data still loads.
 function fieldsFrom(x: any): Fields {
@@ -119,6 +121,173 @@ function loadStore(): Store {
   return { initSeq: 0, initiatives: [] };
 }
 
+/* ---------- small pieces ---------- */
+
+// Textarea that grows with its content, so it never needs scrolling.
+function AutoGrow({
+  value,
+  onChange,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className="autogrow"
+      value={value}
+      placeholder={placeholder}
+      aria-label={label}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+function StatusSelect({
+  value,
+  onChange,
+  label,
+}: {
+  value: Status;
+  onChange: (s: Status) => void;
+  label: string;
+}) {
+  return (
+    <select
+      className={`status status-${statusClass(value)}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value as Status)}
+      aria-label={label}
+    >
+      {STATUSES.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Meta({
+  priority,
+  assignee,
+  sprint,
+  onChange,
+}: {
+  priority: Priority;
+  assignee: string;
+  sprint: string;
+  onChange: (p: Partial<Fields>) => void;
+}) {
+  return (
+    <div className="meta">
+      <label className="field">
+        <span className="field-label">Priority</span>
+        <select
+          value={priority}
+          onChange={(e) => onChange({ priority: e.target.value as Priority })}
+        >
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">Assignee</span>
+        <input
+          value={assignee}
+          placeholder="Unassigned"
+          onChange={(e) => onChange({ assignee: e.target.value })}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Sprint</span>
+        <input
+          value={sprint}
+          placeholder="None"
+          onChange={(e) => onChange({ sprint: e.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+
+// Dialog for editing a title. Opens on demand; the title is never edited in place.
+function TitleDialog({
+  title,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  onSave: (t: string) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(title);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const t = draft.trim();
+    if (t) onSave(t);
+    onClose();
+  }
+
+  return (
+    <div className="overlay" onMouseDown={onClose}>
+      <form
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Edit title"
+        onMouseDown={(e) => e.stopPropagation()}
+        onSubmit={submit}
+      >
+        <label className="field-label" htmlFor="title-draft">
+          Title
+        </label>
+        <input
+          id="title-draft"
+          className="dialog-input"
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="primary">
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function Comments({
   comments,
   onChange,
@@ -132,41 +301,42 @@ function Comments({
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    onChange([
-      ...comments,
-      { id: newId(), text, at: new Date().toISOString() },
-    ]);
+    onChange([...comments, { id: newId(), text, at: new Date().toISOString() }]);
     setDraft("");
   }
 
   return (
-    <div className="comments">
-      <div className="field-label">Comments</div>
-      <ul className="comment-list">
-        {comments.map((c) => (
-          <li key={c.id} className="comment">
-            <div className="comment-head">
-              <span className="comment-time">
-                {new Date(c.at).toLocaleString()}
-              </span>
-              <button
-                type="button"
-                className="ghost"
-                aria-label="Delete comment"
-                onClick={() => onChange(comments.filter((x) => x.id !== c.id))}
-              >
-                ×
-              </button>
-            </div>
-            <div className="comment-text">{c.text}</div>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={add} className="inline-form">
+    <div>
+      <h3 className="block-title">
+        Comments <span className="count">{comments.length}</span>
+      </h3>
+      {comments.length > 0 && (
+        <ul className="comment-list">
+          {comments.map((c) => (
+            <li key={c.id} className="comment">
+              <div className="comment-head">
+                <span className="comment-time">
+                  {new Date(c.at).toLocaleString()}
+                </span>
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label="Delete comment"
+                  onClick={() => onChange(comments.filter((x) => x.id !== c.id))}
+                >
+                  ×
+                </button>
+              </div>
+              <div className="comment-text">{c.text}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="add-row">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a comment"
+          placeholder="Write a comment"
           aria-label="New comment"
         />
         <button type="submit">Comment</button>
@@ -175,11 +345,14 @@ function Comments({
   );
 }
 
+/* ---------- page ---------- */
+
 export default function InitiativesPage() {
   const [store, setStore] = useState<Store>({ initSeq: 0, initiatives: [] });
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [openSubId, setOpenSubId] = useState<string | null>(null);
+  const [selectedSubId, setSelectedSubId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ kind: "init" | "sub"; title: string } | null>(null);
   const [query, setQuery] = useState("");
   const [newName, setNewName] = useState("");
   const [newSub, setNewSub] = useState("");
@@ -198,6 +371,11 @@ export default function InitiativesPage() {
   const selected = useMemo(
     () => initiatives.find((i) => i.id === selectedId) ?? null,
     [initiatives, selectedId]
+  );
+
+  const selectedSub = useMemo(
+    () => selected?.subs.find((s) => s.id === selectedSubId) ?? null,
+    [selected, selectedSubId]
   );
 
   const visible = useMemo(() => {
@@ -240,6 +418,11 @@ export default function InitiativesPage() {
     });
   }
 
+  function selectInitiative(id: string) {
+    setSelectedId(id);
+    setSelectedSubId(null);
+  }
+
   function addInitiative(e: React.FormEvent) {
     e.preventDefault();
     const name = newName.trim();
@@ -256,8 +439,7 @@ export default function InitiativesPage() {
       ...fieldsFrom({}),
     };
     setStore((s) => ({ initSeq: seq, initiatives: [...s.initiatives, item] }));
-    setSelectedId(item.id);
-    setOpenSubId(null);
+    selectInitiative(item.id);
     setNewName("");
   }
 
@@ -269,6 +451,7 @@ export default function InitiativesPage() {
       initiatives: s.initiatives.filter((i) => i.id !== id),
     }));
     setSelectedId(null);
+    setSelectedSubId(null);
   }
 
   function addSub(e: React.FormEvent) {
@@ -290,33 +473,43 @@ export default function InitiativesPage() {
 
   function deleteSub(subId: string) {
     if (!selected) return;
+    if (!window.confirm("Delete this sub-initiative?")) return;
     patchInit(selected.id, {
       subs: selected.subs.filter((s) => s.id !== subId),
     });
+    setSelectedSubId(null);
+  }
+
+  function saveTitle(title: string) {
+    if (!selected || !editing) return;
+    if (editing.kind === "init") {
+      patchInit(selected.id, { name: title });
+    } else if (selectedSub) {
+      patchSub(selectedSub.id, { name: title });
+    }
   }
 
   return (
     <>
-      <h1>Initiatives</h1>
-      <p className="lead">Track initiatives and their sub-initiatives.</p>
+      <h1 className="page-title">Initiatives</h1>
 
-      <div className="initiatives-grid">
-        <aside className="list-panel">
+      <div className="workspace">
+        <aside className="list">
           <input
             type="search"
             className="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search key, name, assignee, sprint"
+            placeholder="Search"
             aria-label="Search initiatives"
           />
 
-          <ul className="item-list">
+          <ul className="initiative-list">
             {initiatives.length === 0 && (
-              <li className="empty">No initiatives yet.</li>
+              <li className="muted-line">No initiatives yet.</li>
             )}
             {initiatives.length > 0 && visible.length === 0 && (
-              <li className="empty">No matches.</li>
+              <li className="muted-line">No matches.</li>
             )}
             {visible.map((i) => {
               const done = i.subs.filter((s) => s.status === "Done").length;
@@ -325,15 +518,14 @@ export default function InitiativesPage() {
                   <button
                     type="button"
                     className={
-                      i.id === selectedId ? "item-button active" : "item-button"
+                      i.id === selectedId ? "initiative-item active" : "initiative-item"
                     }
-                    onClick={() => {
-                      setSelectedId(i.id);
-                      setOpenSubId(null);
-                    }}
+                    onClick={() => selectInitiative(i.id)}
                   >
-                    <span className="key">{i.key}</span>
-                    <span className="item-name">{i.name}</span>
+                    <span className="line">
+                      <span className="key">{i.key}</span>
+                      <span className="item-title">{i.name}</span>
+                    </span>
                     <span className="item-meta">
                       {i.status} · {i.priority} · {done}/{i.subs.length} done
                     </span>
@@ -343,7 +535,7 @@ export default function InitiativesPage() {
             })}
           </ul>
 
-          <form onSubmit={addInitiative} className="inline-form">
+          <form onSubmit={addInitiative} className="add-row">
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -354,246 +546,182 @@ export default function InitiativesPage() {
           </form>
         </aside>
 
-        <section className="detail-panel">
+        <section className="detail">
           {!selected && (
-            <p className="empty">Select an initiative to see its details.</p>
+            <p className="muted-line">Select an initiative to see its details.</p>
           )}
 
-          {selected && (
+          {selected && !selectedSub && (
             <>
-              <div className="detail-header">
+              <div className="title-row">
                 <span className="key">{selected.key}</span>
-                <input
-                  className="title-input"
-                  value={selected.name}
-                  onChange={(e) =>
-                    patchInit(selected.id, { name: e.target.value })
-                  }
-                  aria-label="Initiative name"
-                />
-                <select
-                  className="status-select"
-                  value={selected.status}
-                  onChange={(e) =>
-                    patchInit(selected.id, {
-                      status: e.target.value as Status,
-                    })
-                  }
-                  aria-label="Initiative status"
-                >
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                <h2 className="title">{selected.name}</h2>
                 <button
                   type="button"
-                  className="danger"
-                  onClick={() => deleteInitiative(selected.id)}
+                  className="edit-btn"
+                  aria-label="Edit title"
+                  title="Edit title"
+                  onClick={() => setEditing({ kind: "init", title: selected.name })}
                 >
-                  Delete
+                  ✎
                 </button>
+                <StatusSelect
+                  value={selected.status}
+                  label="Initiative status"
+                  onChange={(st) => patchInit(selected.id, { status: st })}
+                />
               </div>
 
-              <div className="meta-row">
-                <label className="field">
-                  <span className="field-label">Priority</span>
-                  <select
-                    className="status-select"
-                    value={selected.priority}
-                    onChange={(e) =>
-                      patchInit(selected.id, {
-                        priority: e.target.value as Priority,
-                      })
-                    }
-                    aria-label="Initiative priority"
-                  >
-                    {PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <span className="field-label">Assignee</span>
-                  <input
-                    value={selected.assignee}
-                    onChange={(e) =>
-                      patchInit(selected.id, { assignee: e.target.value })
-                    }
-                    placeholder="Unassigned"
-                    aria-label="Initiative assignee"
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">Sprint</span>
-                  <input
-                    value={selected.sprint}
-                    onChange={(e) =>
-                      patchInit(selected.id, { sprint: e.target.value })
-                    }
-                    placeholder="No sprint"
-                    aria-label="Initiative sprint"
-                  />
-                </label>
-              </div>
-
-              <textarea
-                rows={3}
-                value={selected.description}
-                onChange={(e) =>
-                  patchInit(selected.id, { description: e.target.value })
-                }
-                placeholder="Details"
-                aria-label="Initiative details"
+              <Meta
+                priority={selected.priority}
+                assignee={selected.assignee}
+                sprint={selected.sprint}
+                onChange={(p) => patchInit(selected.id, p)}
               />
 
-              <h2>
-                Sub-initiatives{" "}
-                <span className="count">{selected.subs.length}</span>
-              </h2>
-              <form onSubmit={addSub} className="inline-form">
-                <input
-                  value={newSub}
-                  onChange={(e) => setNewSub(e.target.value)}
-                  placeholder="Add sub-initiative"
-                  aria-label="New sub-initiative name"
+              <div className="block">
+                <h3 className="block-title">Description</h3>
+                <AutoGrow
+                  value={selected.description}
+                  placeholder="Add a description"
+                  label="Initiative description"
+                  onChange={(v) => patchInit(selected.id, { description: v })}
                 />
-                <button type="submit">Add</button>
-              </form>
+              </div>
 
-              <ul className="sub-list">
-                {selected.subs.length === 0 && (
-                  <li className="empty">None yet.</li>
+              <div className="block">
+                <h3 className="block-title">
+                  Sub-initiatives <span className="count">{selected.subs.length}</span>
+                </h3>
+                {selected.subs.length > 0 && (
+                  <ul className="sub-list">
+                    {selected.subs.map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          className={s.status === "Done" ? "sub-row done" : "sub-row"}
+                          onClick={() => setSelectedSubId(s.id)}
+                        >
+                          <span className="key">{s.key}</span>
+                          <span className="row-title">{s.name}</span>
+                          <span className="row-meta">{s.priority}</span>
+                          <span className="row-meta">{s.assignee || "—"}</span>
+                          <span className={`pill pill-${statusClass(s.status)}`}>
+                            {s.status}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-                {selected.subs.map((s) => {
-                  const open = openSubId === s.id;
-                  return (
-                    <li
-                      key={s.id}
-                      className={s.status === "Done" ? "sub-row done" : "sub-row"}
-                    >
-                      <div className="sub-main">
-                        <button
-                          type="button"
-                          className="ghost toggle"
-                          onClick={() => setOpenSubId(open ? null : s.id)}
-                          aria-expanded={open}
-                          aria-label={`Toggle details for ${s.key}`}
-                        >
-                          {open ? "Hide" : "Details"}
-                        </button>
-                        <span className="key">{s.key}</span>
-                        <input
-                          className="sub-name"
-                          value={s.name}
-                          onChange={(e) =>
-                            patchSub(s.id, { name: e.target.value })
-                          }
-                          aria-label={`Name for ${s.key}`}
-                        />
-                        <span className="item-meta">{s.priority}</span>
-                        <select
-                          className="status-select"
-                          value={s.status}
-                          onChange={(e) =>
-                            patchSub(s.id, { status: e.target.value as Status })
-                          }
-                          aria-label={`Status for ${s.key}`}
-                        >
-                          {STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="ghost"
-                          onClick={() => deleteSub(s.id)}
-                          aria-label={`Delete ${s.key}`}
-                        >
-                          ×
-                        </button>
-                      </div>
+                <form onSubmit={addSub} className="add-row">
+                  <input
+                    value={newSub}
+                    onChange={(e) => setNewSub(e.target.value)}
+                    placeholder="Add a sub-initiative"
+                    aria-label="New sub-initiative name"
+                  />
+                  <button type="submit">Add</button>
+                </form>
+              </div>
 
-                      {open && (
-                        <div className="sub-details">
-                          <div className="meta-row">
-                            <label className="field">
-                              <span className="field-label">Priority</span>
-                              <select
-                                className="status-select"
-                                value={s.priority}
-                                onChange={(e) =>
-                                  patchSub(s.id, {
-                                    priority: e.target.value as Priority,
-                                  })
-                                }
-                                aria-label={`Priority for ${s.key}`}
-                              >
-                                {PRIORITIES.map((p) => (
-                                  <option key={p} value={p}>
-                                    {p}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label className="field">
-                              <span className="field-label">Assignee</span>
-                              <input
-                                value={s.assignee}
-                                onChange={(e) =>
-                                  patchSub(s.id, { assignee: e.target.value })
-                                }
-                                placeholder="Unassigned"
-                                aria-label={`Assignee for ${s.key}`}
-                              />
-                            </label>
-                            <label className="field">
-                              <span className="field-label">Sprint</span>
-                              <input
-                                value={s.sprint}
-                                onChange={(e) =>
-                                  patchSub(s.id, { sprint: e.target.value })
-                                }
-                                placeholder="No sprint"
-                                aria-label={`Sprint for ${s.key}`}
-                              />
-                            </label>
-                          </div>
-                          <textarea
-                            rows={2}
-                            value={s.description}
-                            onChange={(e) =>
-                              patchSub(s.id, { description: e.target.value })
-                            }
-                            placeholder="Details"
-                            aria-label={`Details for ${s.key}`}
-                          />
-                          <Comments
-                            comments={s.comments}
-                            onChange={(c) => patchSub(s.id, { comments: c })}
-                          />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <div className="section-gap">
+              <div className="block">
                 <Comments
                   comments={selected.comments}
                   onChange={(c) => patchInit(selected.id, { comments: c })}
                 />
               </div>
+
+              <div className="footer-actions">
+                <button
+                  type="button"
+                  className="danger-link"
+                  onClick={() => deleteInitiative(selected.id)}
+                >
+                  Delete initiative
+                </button>
+              </div>
+            </>
+          )}
+
+          {selected && selectedSub && (
+            <>
+              <nav className="crumb">
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setSelectedSubId(null)}
+                >
+                  ← {selected.key} {selected.name}
+                </button>
+              </nav>
+
+              <div className="title-row">
+                <span className="key">{selectedSub.key}</span>
+                <h2 className="title">{selectedSub.name}</h2>
+                <button
+                  type="button"
+                  className="edit-btn"
+                  aria-label="Edit title"
+                  title="Edit title"
+                  onClick={() =>
+                    setEditing({ kind: "sub", title: selectedSub.name })
+                  }
+                >
+                  ✎
+                </button>
+                <StatusSelect
+                  value={selectedSub.status}
+                  label="Sub-initiative status"
+                  onChange={(st) => patchSub(selectedSub.id, { status: st })}
+                />
+              </div>
+
+              <Meta
+                priority={selectedSub.priority}
+                assignee={selectedSub.assignee}
+                sprint={selectedSub.sprint}
+                onChange={(p) => patchSub(selectedSub.id, p)}
+              />
+
+              <div className="block">
+                <h3 className="block-title">Description</h3>
+                <AutoGrow
+                  value={selectedSub.description}
+                  placeholder="Add a description"
+                  label="Sub-initiative description"
+                  onChange={(v) => patchSub(selectedSub.id, { description: v })}
+                />
+              </div>
+
+              <div className="block">
+                <Comments
+                  comments={selectedSub.comments}
+                  onChange={(c) => patchSub(selectedSub.id, { comments: c })}
+                />
+              </div>
+
+              <div className="footer-actions">
+                <button
+                  type="button"
+                  className="danger-link"
+                  onClick={() => deleteSub(selectedSub.id)}
+                >
+                  Delete sub-initiative
+                </button>
+              </div>
             </>
           )}
         </section>
       </div>
+
+      {editing && (
+        <TitleDialog
+          title={editing.title}
+          onSave={saveTitle}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
 }
