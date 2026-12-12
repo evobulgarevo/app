@@ -1,0 +1,172 @@
+"use client";
+
+import { Sprint, WorkItem } from "@/lib/board";
+import { Comments, PrioritySelect, QuickAdd, SavedArea, SavedInput, SprintPicker, StatusSelect, StatusToggle } from "@/components/ui";
+
+type Patch = (id: string, p: Partial<WorkItem>) => void;
+
+// One quiet line per task. Clicking the name opens the task drawer.
+export function TaskRows({
+  tasks,
+  items,
+  columns,
+  openTaskId,
+  onOpenTask,
+  onPatch,
+}: {
+  tasks: WorkItem[];
+  items: WorkItem[];
+  columns: string[];
+  openTaskId: string | null;
+  onOpenTask: (id: string) => void;
+  onPatch: Patch;
+}) {
+  return (
+    <ul className="tasks" data-drawer-keep>
+      {tasks.map((t) => {
+        const subs = items.filter((s) => s.parent_id === t.id);
+        const subDone = subs.filter((s) => s.status === "Done").length;
+        return (
+          <li key={t.id} className={`task ${openTaskId === t.id ? "selected" : ""} ${t.status === "Done" ? "is-done" : ""}`}>
+            <div className="task-row">
+              <StatusToggle status={t.status} columns={columns} label={t.title} onChange={(s) => onPatch(t.id, { status: s })} />
+              <button type="button" className="task-title" onClick={() => onOpenTask(t.id)} aria-expanded={openTaskId === t.id}>
+                {t.title}
+              </button>
+              <span className="task-meta">
+                {subs.length > 0 && (
+                  <span className="mini-chip" title="Subtasks done">
+                    {subDone}/{subs.length}
+                  </span>
+                )}
+                {t.is_public && <span className="dot-client" title="Visible to clients" />}
+                {t.assignee && (
+                  <span className="avatar avatar-small" title={t.assignee}>
+                    {t.assignee.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Everything about one task: properties, details, subtasks, discussion.
+export function TaskPanel({
+  task,
+  initiative,
+  subtasks,
+  columns,
+  sprints,
+  onClose,
+  onPatch,
+  onAddSubtask,
+  onRemove,
+  onRename,
+}: {
+  task: WorkItem;
+  initiative: WorkItem | undefined;
+  subtasks: WorkItem[];
+  columns: string[];
+  sprints: Sprint[];
+  onClose: () => void;
+  onPatch: Patch;
+  onAddSubtask: (title: string) => Promise<unknown>;
+  onRemove: (item: WorkItem) => void;
+  onRename: (item: WorkItem) => void;
+}) {
+  const subDone = subtasks.filter((s) => s.status === "Done").length;
+
+  return (
+    <>
+      <div className="drawer-head">
+        <span className="subtle drawer-crumb">
+          <span className="key">{task.key}</span> · {initiative ? initiative.title : "No initiative"}
+        </span>
+        <button type="button" className="icon-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
+          ×
+        </button>
+      </div>
+
+      <div className="drawer-title-row">
+        <StatusToggle status={task.status} columns={columns} label={task.title} onChange={(s) => onPatch(task.id, { status: s })} />
+        <h2 className="drawer-title">{task.title}</h2>
+      </div>
+
+      <dl className="props">
+        <dt>Status</dt>
+        <dd>
+          <StatusSelect value={task.status} options={columns} label="Status" onChange={(s) => onPatch(task.id, { status: s })} />
+        </dd>
+        <dt>Sprint</dt>
+        <dd>
+          <SprintPicker value={task.sprint_id} sprints={sprints} label="Sprint" onChange={(id) => onPatch(task.id, { sprint_id: id })} />
+        </dd>
+        <dt>Assignee</dt>
+        <dd>
+          <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => onPatch(task.id, { assignee: v })} />
+        </dd>
+        <dt>Priority</dt>
+        <dd>
+          <PrioritySelect value={task.priority} label="Priority" onChange={(p) => onPatch(task.id, { priority: p })} />
+        </dd>
+        <dt>Clients</dt>
+        <dd>
+          <label className="switch-row compact">
+            <input type="checkbox" checked={task.is_public} onChange={(e) => onPatch(task.id, { is_public: e.target.checked })} />
+            <span>{task.is_public ? "Shown in the plan" : "Hidden"}</span>
+          </label>
+        </dd>
+      </dl>
+
+      <SavedArea
+        className="drawer-text"
+        value={task.description}
+        placeholder="Add details, acceptance criteria, links…"
+        label="Task details"
+        onSave={(v) => onPatch(task.id, { description: v })}
+      />
+
+      <div className="section-head drawer-section">
+        <h3>Subtasks</h3>
+        {subtasks.length > 0 && (
+          <span className="count">
+            {subDone} of {subtasks.length}
+          </span>
+        )}
+      </div>
+      <ul className="subtasks">
+        {subtasks.map((s) => (
+          <li key={s.id} className={`subtask ${s.status === "Done" ? "is-done" : ""}`}>
+            <StatusToggle status={s.status} columns={columns} label={s.title} onChange={(st) => onPatch(s.id, { status: st })} />
+            <span className="subtask-title">{s.title}</span>
+            <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <QuickAdd placeholder="Add a subtask" label="New subtask title" onAdd={onAddSubtask} className="quick-add-small" />
+
+      <details className="fold">
+        <summary>Discussion</summary>
+        <div className="fold-body">
+          <Comments itemId={task.id} />
+        </div>
+      </details>
+
+      <div className="drawer-foot">
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(task)}>
+          Rename
+        </button>
+        <span className="spacer" />
+        <button type="button" className="link-danger" onClick={() => onRemove(task)}>
+          Delete task
+        </button>
+      </div>
+    </>
+  );
+}
