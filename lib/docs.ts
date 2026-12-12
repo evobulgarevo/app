@@ -174,7 +174,7 @@ export function useDocs() {
     load();
   }, [load]);
 
-  async function create(fields: { parent_id?: string | null; title?: string; icon?: string; content?: Block[]; initiative_id?: string | null }) {
+  async function create(fields: { title?: string; content?: Block[]; initiative_id?: string | null; position?: number }) {
     const { data, error: err } = await supabase
       .from("docs")
       .insert({ parent_id: null, title: "", icon: "", content: [], ...fields })

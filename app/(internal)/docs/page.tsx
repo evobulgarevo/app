@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Block, Doc, DocMeta, TEMPLATES, Template, block, loadDoc, saveDoc, useDocs } from "@/lib/docs";
 import { byKey, useWork } from "@/lib/board";
+import { QuickAdd } from "@/components/ui";
 import BlockEditor from "@/components/BlockEditor";
+
+const LIST_LIMIT = 10;
 
 function ago(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -18,26 +21,28 @@ function setUrl(id: string | null) {
   window.history.replaceState(null, "", id ? `/docs?page=${id}` : "/docs");
 }
 
-// Docs: pages and sub-pages, written in a Notion-style block editor.
+type Ini = { id: string; key: string; title: string };
+
+// Docs: one flat list of pages on the left, the open page on the right.
 export default function DocsPage() {
   const docsApi = useDocs();
   const work = useWork();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const booted = useRef(false);
 
-  const { docs } = docsApi;
-  const childrenOf = (id: string | null) => docs.filter((d) => d.parent_id === id).sort((a, b) => a.position - b.position);
-  const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
   const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
+  const iniById = useMemo(() => new Map(initiatives.map((i) => [i.id, i])), [initiatives]);
 
-  // Open the page from the link, or the first page.
+  // Newest pages first.
+  const pages = useMemo(() => [...docsApi.docs].sort((a, b) => b.position - a.position), [docsApi.docs]);
+
   useEffect(() => {
     if (booted.current || !docsApi.loaded) return;
     booted.current = true;
     const fromUrl = new URLSearchParams(window.location.search).get("page");
-    const start = fromUrl && byId.has(fromUrl) ? fromUrl : childrenOf(null)[0]?.id ?? null;
+    const start = fromUrl && pages.some((d) => d.id === fromUrl) ? fromUrl : pages[0]?.id ?? null;
     if (start) select(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docsApi.loaded]);
@@ -45,80 +50,30 @@ export default function DocsPage() {
   function select(id: string) {
     setSelectedId(id);
     setUrl(id);
-    // Expand the path down to it.
-    const next = new Set(open);
-    let p = byId.get(id)?.parent_id ?? null;
-    while (p) {
-      next.add(p);
-      p = byId.get(p)?.parent_id ?? null;
-    }
-    setOpen(next);
   }
 
-  async function newPage(parentId: string | null) {
-    const id = await docsApi.create({ parent_id: parentId });
-    if (!id) return;
-    if (parentId) setOpen((s) => new Set(s).add(parentId));
-    setSelectedId(id);
-    setUrl(id);
+  async function newPage(title: string) {
+    const id = await docsApi.create({ title, position: Date.now() / 1000 });
+    if (id) select(id);
   }
 
   async function removePage(d: DocMeta) {
-    const kids = docs.filter((x) => x.parent_id === d.id).length;
-    const msg = kids ? `Delete “${d.title || "Untitled"}” and the pages inside it?` : `Delete “${d.title || "Untitled"}”?`;
-    if (!window.confirm(msg)) return;
-    const parent = d.parent_id;
+    if (!window.confirm(`Delete “${d.title || "Untitled"}”? This cannot be undone.`)) return;
+    const rest = pages.filter((x) => x.id !== d.id);
     await docsApi.remove(d.id);
-    const fallback = parent ?? docs.find((x) => !x.parent_id && x.id !== d.id)?.id ?? null;
-    setSelectedId(fallback);
-    setUrl(fallback);
+    const next = rest[0]?.id ?? null;
+    setSelectedId(next);
+    setUrl(next);
   }
 
   const q = query.trim().toLowerCase();
-  const matches = q ? docs.filter((d) => (d.title || "Untitled").toLowerCase().includes(q)) : [];
-
-  function Tree({ parent, depth }: { parent: string | null; depth: number }) {
-    const list = childrenOf(parent);
-    if (!list.length) return null;
-    return (
-      <ul className="doc-tree">
-        {list.map((d) => {
-          const kids = childrenOf(d.id).length;
-          const isOpen = open.has(d.id);
-          return (
-            <li key={d.id}>
-              <div className={`tree-row ${selectedId === d.id ? "active" : ""}`} style={{ paddingLeft: 4 + depth * 14 }}>
-                <button
-                  type="button"
-                  className={`tree-caret ${kids ? "" : "empty"} ${isOpen ? "open" : ""}`}
-                  aria-label={isOpen ? "Collapse" : "Expand"}
-                  onClick={() =>
-                    setOpen((s) => {
-                      const n = new Set(s);
-                      if (n.has(d.id)) n.delete(d.id);
-                      else n.add(d.id);
-                      return n;
-                    })
-                  }
-                >
-                  ›
-                </button>
-                <button type="button" className="tree-title" onClick={() => select(d.id)}>
-                  <span className="slim-title">{d.title || "Untitled"}</span>
-                </button>
-                <button type="button" className="tree-add" aria-label={`Add a page inside ${d.title || "Untitled"}`} title="Add a page inside" onClick={() => newPage(d.id)}>
-                  +
-                </button>
-              </div>
-              {isOpen && <Tree parent={d.id} depth={depth + 1} />}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
-
-  const selected = selectedId ? byId.get(selectedId) : undefined;
+  const filtered = q ? pages.filter((d) => (d.title || "Untitled").toLowerCase().includes(q)) : pages;
+  const sel = selectedId;
+  const selIndex = filtered.findIndex((d) => d.id === sel);
+  const shown = showAll || q || filtered.length <= LIST_LIMIT ? [...filtered] : filtered.slice(0, LIST_LIMIT);
+  if (!showAll && !q && selIndex >= LIST_LIMIT) shown.push(filtered[selIndex]);
+  const hidden = filtered.length - shown.length;
+  const selected = pages.find((d) => d.id === sel);
 
   return (
     <div className="ini">
@@ -126,25 +81,32 @@ export default function DocsPage() {
         <div className="ini-side-head">
           <h1>Docs</h1>
         </div>
-        <button type="button" className="quick-add new-page" onClick={() => newPage(null)}>
-          <span className="quick-plus">+</span>New page
-        </button>
-        {docs.length > 6 && (
-          <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search pages" aria-label="Search pages" />
+        <QuickAdd placeholder="New page" label="New page title" onAdd={newPage} />
+        {pages.length > LIST_LIMIT && (
+          <input type="search" className="search slim-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search pages" />
         )}
-        {q ? (
-          <ul className="slim-list">
-            {matches.map((d) => (
+        <ul className="slim-list">
+          {shown.map((d) => {
+            const ini = d.initiative_id ? iniById.get(d.initiative_id) : undefined;
+            return (
               <li key={d.id}>
-                <button type="button" className={`slim-item ${selectedId === d.id ? "active" : ""}`} onClick={() => select(d.id)}>
+                <button
+                  type="button"
+                  className={`slim-item ${sel === d.id ? "active" : ""}`}
+                  title={ini ? `${d.title || "Untitled"} · ${ini.key} ${ini.title}` : d.title || "Untitled"}
+                  onClick={() => select(d.id)}
+                >
                   <span className="slim-title">{d.title || "Untitled"}</span>
                 </button>
               </li>
-            ))}
-            {matches.length === 0 && <li className="empty slim-empty">No pages match.</li>}
-          </ul>
-        ) : (
-          <Tree parent={null} depth={0} />
+            );
+          })}
+          {q && filtered.length === 0 && <li className="slim-empty">No pages match.</li>}
+        </ul>
+        {!q && filtered.length > LIST_LIMIT && (
+          <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
+            {showAll ? "Show fewer" : `Show ${hidden} more`}
+          </button>
         )}
       </aside>
 
@@ -153,30 +115,15 @@ export default function DocsPage() {
         {docsApi.loaded && !selected && (
           <div className="empty-state">
             <h2>Write it down</h2>
-            <p>PRDs, specs, meeting notes, decisions. Pages can hold other pages, and you can link a page to an initiative.</p>
-            <button type="button" className="btn btn-primary" onClick={() => newPage(null)}>
-              New page
-            </button>
+            <p>PRDs, specs, meeting notes and decisions. Type a title on the left to start a page.</p>
           </div>
         )}
         {selected && (
           <DocView
             key={selected.id}
             meta={selected}
-            path={(() => {
-              const out: DocMeta[] = [];
-              let p = selected.parent_id ? byId.get(selected.parent_id) : undefined;
-              while (p) {
-                out.unshift(p);
-                p = p.parent_id ? byId.get(p.parent_id) : undefined;
-              }
-              return out;
-            })()}
-            childPages={childrenOf(selected.id)}
             initiatives={initiatives}
-            onSelect={select}
             onMeta={(patch) => docsApi.patchMeta(selected.id, patch)}
-            onNewChild={() => newPage(selected.id)}
             onRemove={() => removePage(selected)}
           />
         )}
@@ -185,30 +132,14 @@ export default function DocsPage() {
   );
 }
 
-function DocView({
-  meta,
-  path,
-  childPages,
-  initiatives,
-  onSelect,
-  onMeta,
-  onNewChild,
-  onRemove,
-}: {
-  meta: DocMeta;
-  path: DocMeta[];
-  childPages: DocMeta[];
-  initiatives: { id: string; key: string; title: string }[];
-  onSelect: (id: string) => void;
-  onMeta: (patch: Partial<DocMeta>) => void;
-  onNewChild: () => void;
-  onRemove: () => void;
-}) {
+type Patch = Partial<Pick<Doc, "title" | "content" | "initiative_id">>;
+
+function DocView({ meta, initiatives, onMeta, onRemove }: { meta: DocMeta; initiatives: Ini[]; onMeta: (patch: Partial<DocMeta>) => void; onRemove: () => void }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [title, setTitle] = useState(meta.title);
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [editorKey, setEditorKey] = useState(0);
-  const pending = useRef<Partial<Pick<Doc, "title" | "icon" | "content" | "initiative_id">>>({});
+  const pending = useRef<Patch>({});
   const timer = useRef<number | undefined>(undefined);
   const titleRef = useRef<HTMLTextAreaElement>(null);
 
@@ -218,7 +149,7 @@ function DocView({
       if (!active || !d) return;
       setDoc(d);
       setTitle(d.title);
-      if (!d.title && !(d.content?.length)) window.setTimeout(() => titleRef.current?.focus(), 30);
+      if (!d.title) window.setTimeout(() => titleRef.current?.focus(), 30);
     });
     return () => {
       active = false;
@@ -234,7 +165,6 @@ function DocView({
     setStatus("saving");
     const err = await saveDoc(meta.id, patch);
     if (err) {
-      // Put it back and try again shortly.
       pending.current = { ...patch, ...pending.current };
       setStatus("error");
       timer.current = window.setTimeout(flush, 3000);
@@ -244,7 +174,7 @@ function DocView({
     onMeta({ updated_at: new Date().toISOString() });
   }
 
-  function queue(patch: Partial<Pick<Doc, "title" | "icon" | "content" | "initiative_id">>, delay = 600) {
+  function queue(patch: Patch, delay = 600) {
     pending.current = { ...pending.current, ...patch };
     setStatus("saving");
     window.clearTimeout(timer.current);
@@ -278,35 +208,47 @@ function DocView({
     setDoc((d) => (d ? { ...d, content: blocks } : d));
     setEditorKey((k) => k + 1);
     queue({ title: nextTitle, content: blocks }, 0);
-    window.setTimeout(() => {
-      const el = titleRef.current;
-      if (el) {
-        el.focus();
-        el.setSelectionRange(el.value.length, el.value.length);
-      }
-    }, 30);
   }
 
-  if (!doc) return <div className="doc doc-page" aria-busy="true" />;
+  if (!doc) return <article className="doc doc-page" aria-busy="true" />;
 
   const empty = !doc.content?.length || (doc.content.length === 1 && !doc.content[0].text);
   const linked = initiatives.find((i) => i.id === (doc.initiative_id ?? ""));
 
   return (
     <article className="doc doc-page">
-      <div className="doc-top">
-        <nav className="doc-path" aria-label="Page path">
-          {path.map((p) => (
-            <span key={p.id} className="doc-path-item">
-              <button type="button" onClick={() => onSelect(p.id)}>
-                {p.title || "Untitled"}
-              </button>
-              <span className="crumb-sep">/</span>
-            </span>
+      <div className="doc-bar">
+        <select
+          className={`chip-select ${linked ? "has-value" : ""}`}
+          value={doc.initiative_id ?? ""}
+          onChange={(e) => {
+            const v = e.target.value || null;
+            setDoc({ ...doc, initiative_id: v });
+            onMeta({ initiative_id: v });
+            queue({ initiative_id: v }, 0);
+          }}
+          aria-label="Linked initiative"
+        >
+          <option value="">No initiative</option>
+          {initiatives.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.key} · {i.title}
+            </option>
           ))}
-          <span className="doc-path-here">{title || "Untitled"}</span>
-        </nav>
-        <span className={`save-state ${status}`}>{status === "saving" ? "Saving…" : status === "error" ? "Not saved, retrying" : "Saved"}</span>
+        </select>
+        {linked && (
+          <Link href={`/work?item=${linked.id}`} className="link field-note">
+            Open {linked.key}
+          </Link>
+        )}
+        <span className="spacer" />
+        <span className={`save-state ${status}`}>
+          {status === "saving"
+            ? "Saving…"
+            : status === "error"
+              ? "Not saved, retrying"
+              : `Edited ${ago(meta.updated_at)}${doc.editor ? ` by ${doc.editor.name || doc.editor.email}` : ""}`}
+        </span>
       </div>
 
       <textarea
@@ -330,42 +272,9 @@ function DocView({
         }}
       />
 
-      <div className="doc-props">
-        <span className="doc-prop">
-          <span className="label">Initiative</span>
-          <select
-            className={`chip-select ${linked ? "has-value" : ""}`}
-            value={doc.initiative_id ?? ""}
-            onChange={(e) => {
-              const v = e.target.value || null;
-              setDoc({ ...doc, initiative_id: v });
-              onMeta({ initiative_id: v });
-              queue({ initiative_id: v }, 0);
-            }}
-            aria-label="Linked initiative"
-          >
-            <option value="">None</option>
-            {initiatives.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.key} · {i.title}
-              </option>
-            ))}
-          </select>
-          {linked && (
-            <Link href={`/work?item=${linked.id}`} className="link field-note">
-              Open
-            </Link>
-          )}
-        </span>
-        <span className="doc-prop subtle">
-          Edited {ago(meta.updated_at)}
-          {doc.editor ? ` by ${doc.editor.name || doc.editor.email}` : ""}
-        </span>
-      </div>
-
       {empty && (
         <div className="templates">
-          <span className="label">Start with a template</span>
+          <span className="label">Start from a template, or just write</span>
           <div className="template-grid">
             {TEMPLATES.map((t) => (
               <button key={t.key} type="button" className="template" onClick={() => applyTemplate(t)}>
@@ -385,28 +294,6 @@ function DocView({
           queue({ content: blocks });
         }}
       />
-
-      <section className="section child-pages">
-        <div className="section-head">
-          <h3>Pages inside</h3>
-          {childPages.length > 0 && <span className="count">{childPages.length}</span>}
-        </div>
-        <ul className="list">
-          {childPages.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="row row-link child-page" onClick={() => onSelect(c.id)}>
-                <span className="row-main">
-                  <span className="row-title">{c.title || "Untitled"}</span>
-                </span>
-                <span className="row-time">{ago(c.updated_at)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="quick-add new-page" onClick={onNewChild}>
-          <span className="quick-plus">+</span>Add a page inside
-        </button>
-      </section>
 
       <div className="doc-foot">
         <button type="button" className="link-danger" onClick={onRemove}>
