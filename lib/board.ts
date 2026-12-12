@@ -24,6 +24,9 @@ export const CHILD_TYPE: Record<ItemType, ItemType | null> = {
 export const DEFAULT_COLUMNS = ["To do", "In progress", "Done"];
 export const MAX_COLUMNS = 7;
 
+// Story points: Fibonacci up to 8. Anything bigger should be split.
+export const POINTS = [1, 2, 3, 5, 8];
+
 export const REQUEST_STATUSES = ["Submitted", "Under review", "Planned", "In progress", "Done", "Declined"];
 
 /* ---------- types ---------- */
@@ -42,6 +45,7 @@ export type WorkItem = {
   sprint_id: string | null;
   quarter: string;
   is_public: boolean;
+  points: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -65,6 +69,7 @@ export type RequestRow = {
   initiative_id: string | null;
   sprint_id: string | null;
   origin: "client" | "internal";
+  points: number | null;
   created_at: string;
   updated_at: string;
   profiles: { name: string; email: string; role: string } | null;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, laneName, quarterLabel, sprintRange, statusClass, upcomingSprints, useRequests, useSprints, useWork } from "@/lib/board";
-import { QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
+import { PointsPicker, QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
 import { Brief } from "@/components/Brief";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
@@ -274,6 +274,10 @@ function RequestView({
           label="Sprint"
           onChange={(id) => onPatch({ sprint_id: id, status: id && row.status === "Submitted" ? "Planned" : row.status })}
         />
+        <span className="bar-points">
+          <span className="bar-label">Points</span>
+          <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />
+        </span>
         <span className="spacer" />
         <button type="button" className="btn btn-ghost btn-small" onClick={onRename}>
           Rename

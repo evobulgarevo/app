@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Drawer from "@/components/Drawer";
 import { Brief } from "@/components/Brief";
-import { Sprint, WorkItem, byKey, useWork } from "@/lib/board";
-import { Comments, PrioritySelect, QuickAdd, SavedInput, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
+import { Sprint, WorkItem, byKey, laneName, upcomingSprints, useWork } from "@/lib/board";
+import { Comments, Points, PointsPicker, PrioritySelect, QuickAdd, SavedInput, SprintButtons, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
 
 type Patch = (id: string, p: Partial<WorkItem>) => void;
 
@@ -45,6 +45,7 @@ export function TaskRows({
                   </span>
                 )}
                 {t.is_public && <span className="dot-client" title="Visible to clients" />}
+                <Points value={t.points} />
                 {t.assignee && (
                   <span className="avatar avatar-small" title={t.assignee}>
                     {t.assignee.slice(0, 1).toUpperCase()}
@@ -71,7 +72,9 @@ export function TaskPanel({
   onAddSubtask,
   onRemove,
   onRename,
+  focusSub,
 }: {
+  focusSub?: string | null;
   task: WorkItem;
   initiative: WorkItem | undefined;
   subtasks: WorkItem[];
@@ -84,7 +87,18 @@ export function TaskPanel({
   onRename: (item: WorkItem) => void;
 }) {
   const subDone = subtasks.filter((s) => s.status === "Done").length;
-  const [openSub, setOpenSub] = useState<string | null>(null);
+  const [openSub, setOpenSub] = useState<string | null>(focusSub ?? null);
+  useEffect(() => {
+    if (focusSub) setOpenSub(focusSub);
+  }, [focusSub]);
+  // Where a subtask is planned, in a word or two.
+  const sprintShort = (id: string | null) => {
+    if (!id) return "Backlog";
+    const up = upcomingSprints(sprints);
+    const i = up.findIndex((x) => x.id === id);
+    if (i >= 0) return laneName(up[i], i, up[0]);
+    return sprints.find((x) => x.id === id)?.name ?? "";
+  };
 
   return (
     <>
@@ -125,6 +139,13 @@ export function TaskPanel({
         <dt>Assignee</dt>
         <dd>
           <SavedInput value={task.assignee} placeholder="Nobody" label="Assignee" onSave={(v) => onPatch(task.id, { assignee: v })} />
+        </dd>
+        <dt>Points</dt>
+        <dd>
+          <PointsPicker value={task.points} onChange={(v) => onPatch(task.id, { points: v })} />
+          {subtasks.some((s) => s.points) && (
+            <span className="pts-note">Subtasks: {subtasks.reduce((n, s) => n + (s.points ?? 0), 0)}</span>
+          )}
         </dd>
         <dt>Priority</dt>
         <dd>
@@ -171,12 +192,18 @@ export function TaskPanel({
                 {s.title}
                 {!s.description.trim() && <span className="subtask-nodesc"> · no description</span>}
               </button>
+              <span className="subtask-when">{sprintShort(s.sprint_id)}</span>
+              <Points value={s.points} />
               <button type="button" className="icon-btn" aria-label={`Delete ${s.title}`} onClick={() => onRemove(s)}>
                 ×
               </button>
             </div>
             {openSub === s.id && (
               <div className="subtask-body">
+                <div className="subtask-plan">
+                  <SprintButtons label={`Sprint for ${s.title}`} value={s.sprint_id} sprints={sprints} onChange={(id) => onPatch(s.id, { sprint_id: id })} />
+                  <PointsPicker compact label={`Story points for ${s.title}`} value={s.points} onChange={(v) => onPatch(s.id, { points: v })} />
+                </div>
                 <Brief kind="subtask" value={s.description} onSave={(v) => onPatch(s.id, { description: v })} />
               </div>
             )}
@@ -246,6 +273,7 @@ export function TaskDrawer({
             onAddSubtask={(title) => work.create("subtask", title, task.id)}
             onRemove={remove}
             onRename={setRenaming}
+            focusSub={picked?.type === "subtask" ? picked.id : null}
           />
         )}
       </Drawer>

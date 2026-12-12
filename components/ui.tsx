@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  POINTS,
   PRIORITIES,
   Priority,
   Sprint,
   isCurrent,
+  laneName,
   nextStatus,
   sprintRange,
   statusClass,
@@ -511,5 +513,79 @@ export function Comments({ itemId }: { itemId: string }) {
       )}
       <CommentForm placeholder="Write a comment…" label="New comment" onSend={(body) => send(body, null)} />
     </div>
+  );
+}
+
+// Story points, 1 to 8. Clicking the chosen value again clears it.
+export function PointsPicker({
+  value,
+  onChange,
+  label = "Story points",
+  compact = false,
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+  label?: string;
+  compact?: boolean;
+}) {
+  return (
+    <span className={`seg ${compact ? "seg-compact" : ""}`} role="group" aria-label={label} title={label}>
+      {POINTS.map((p) => (
+        <button
+          key={p}
+          type="button"
+          className={value === p ? "on" : ""}
+          aria-pressed={value === p}
+          onClick={() => onChange(value === p ? null : p)}
+        >
+          {p}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+// A small read-only points badge.
+export function Points({ value }: { value: number | null | undefined }) {
+  return (
+    <span className={`pts ${value ? "" : "pts-empty"}`} title={value ? `${value} story points` : "Not estimated"}>
+      {value ?? "–"}
+    </span>
+  );
+}
+
+// One click to plan: this sprint, next sprint, or back to the backlog.
+export function SprintButtons({
+  value,
+  sprints,
+  onChange,
+  label = "Sprint",
+}: {
+  value: string | null;
+  sprints: Sprint[];
+  onChange: (id: string | null) => void;
+  label?: string;
+}) {
+  const upcoming = upcomingSprints(sprints);
+  const inUpcoming = !!value && upcoming.some((s) => s.id === value);
+  const other = value && !inUpcoming ? sprints.find((s) => s.id === value) : undefined;
+  return (
+    <span className="seg" role="group" aria-label={label}>
+      {upcoming.map((s, i) => (
+        <button
+          key={s.id}
+          type="button"
+          className={value === s.id ? "on" : ""}
+          aria-pressed={value === s.id}
+          title={`${s.name} · ${sprintRange(s)}`}
+          onClick={() => onChange(s.id)}
+        >
+          {laneName(s, i, upcoming[0])}
+        </button>
+      ))}
+      <button type="button" className={!value || other ? "on" : ""} aria-pressed={!value} title={other ? `Was in ${other.name}` : "Not planned"} onClick={() => onChange(null)}>
+        Backlog
+      </button>
+    </span>
   );
 }

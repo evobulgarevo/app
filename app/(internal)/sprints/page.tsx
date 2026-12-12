@@ -18,29 +18,38 @@ import {
   useSprints,
   useWork,
 } from "@/lib/board";
-import { StatusToggle } from "@/components/ui";
+import { Points, StatusToggle } from "@/components/ui";
 import { TaskDrawer } from "@/components/TaskPanel";
 
-type Card = {
+type Kind = "task" | "subtask" | "client" | "internal";
+
+type Row = {
   id: string;
   key: string;
   title: string;
-  kind: "task" | "subtask" | "client" | "internal";
+  kind: Kind;
   status: string;
   sprintId: string | null;
-  context: string;
+  points: number | null;
+  assignee: string;
+  context: string; // initiative for tasks, parent task for subtasks, sender for requests
+  contextTitle: string;
   done: boolean;
+  nested: boolean; // a subtask shown under its task
   item?: WorkItem;
 };
 
-const KIND_LABEL: Record<Card["kind"], string> = {
+const KIND_LABEL: Record<Kind, string> = {
   task: "Task",
   subtask: "Subtask",
-  client: "Client request",
-  internal: "Internal request",
+  client: "Client",
+  internal: "Internal",
 };
 
-// Sprints: plan the next two sprints, or run the current one as a board.
+const BACKLOG = "backlog";
+
+// Sprints: a vertical list like a Jira backlog. This sprint, next sprint,
+// then the backlog. Drag rows between sections or use Move.
 export default function SprintsPage() {
   const work = useWork();
   const reqs = useRequests();
@@ -48,6 +57,8 @@ export default function SprintsPage() {
   const [view, setView] = useState<"plan" | "board">("plan");
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [over, setOver] = useState<string | null>(null);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("view") === "board") setView("board");
@@ -58,66 +69,80 @@ export default function SprintsPage() {
   const upcomingIds = new Set(upcoming.map((s) => s.id));
   const byId = new Map(work.items.map((i) => [i.id, i]));
   const sprintById = new Map(sprintsApi.sprints.map((s) => [s.id, s]));
+  const today = isoDay(new Date());
 
-  function initiativeOf(i: WorkItem): string {
-    const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
-    if (i.type === "issue") return parent ? `${parent.key} ${parent.title}` : "";
-    const grand = parent?.parent_id ? byId.get(parent.parent_id) : undefined;
-    return [grand ? `${grand.key} ${grand.title}` : "", parent?.key].filter(Boolean).join(" › ");
-  }
+  const laneOf = (sprintId: string | null) => (sprintId && upcomingIds.has(sprintId) ? sprintId : BACKLOG);
 
-  const cards: Card[] = [
+  // Everything that can be planned, as flat rows.
+  const all: Row[] = [
     ...reqs.rows
       .filter((r) => r.status !== "Declined")
       .map((r) => ({
         id: r.id,
         key: r.key,
         title: r.title,
-        kind: (r.origin === "client" ? "client" : "internal") as Card["kind"],
+        kind: (r.origin === "client" ? "client" : "internal") as Kind,
         status: r.status,
         sprintId: r.sprint_id,
-        context: r.profiles?.name || "",
+        points: r.points,
+        assignee: "",
+        context: "",
+        contextTitle: r.origin === "client" ? `From a client${r.profiles?.name ? `: ${r.profiles.name}` : ""}` : "From the team",
         done: r.status === "Done",
+        nested: false,
       })),
-    // Tasks only: subtasks travel with their task and show as a count.
     ...work.items
-      .filter((i) => i.type === "issue")
+      .filter((i) => i.type === "issue" || i.type === "subtask")
       .map((i) => {
-        const subs = work.items.filter((s) => s.parent_id === i.id);
-        const subDone = subs.filter((s) => s.status === "Done").length;
+        const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
         return {
           id: i.id,
           key: i.key,
           title: i.title,
-          kind: "task" as Card["kind"],
+          kind: (i.type === "issue" ? "task" : "subtask") as Kind,
           status: i.status,
           sprintId: i.sprint_id,
-          context: [initiativeOf(i), subs.length ? `${subDone}/${subs.length} subtasks` : ""].filter(Boolean).join(" · "),
+          points: i.points,
+          assignee: i.assignee,
+          context: parent?.key ?? "",
+          contextTitle: parent ? `${i.type === "issue" ? "Initiative" : "Subtask of"} ${parent.key} ${parent.title}` : "",
           done: i.status === "Done",
+          nested: false,
           item: i,
         };
       }),
   ];
 
-  // Open work first, then requests before tasks, grouped by initiative. Finished items sink.
-  const order = (a: Card, b: Card) => {
-    const ra = a.kind === "client" || a.kind === "internal" ? 0 : 1;
-    const rb = b.kind === "client" || b.kind === "internal" ? 0 : 1;
-    return Number(a.done) - Number(b.done) || ra - rb || a.context.localeCompare(b.context) || a.key.localeCompare(b.key, undefined, { numeric: true });
-  };
+  // Rows for one section: requests, then tasks with their subtasks under them.
+  // Finished work sinks to the bottom. The backlog hides finished work.
+  function rowsFor(lane: string): Row[] {
+    const here = all.filter((r) => laneOf(r.sprintId) === lane && !(lane === BACKLOG && r.done));
+    const ids = new Set(here.map((r) => r.id));
+    const nestedUnder = (taskId: string) =>
+      here.filter((r) => r.kind === "subtask" && r.item?.parent_id === taskId).sort(byKeyNum).map((r) => ({ ...r, nested: true }));
+    const top = here
+      .filter((r) => !(r.kind === "subtask" && r.item?.parent_id && ids.has(r.item.parent_id)))
+      .sort((a, b) => {
+        const ra = a.kind === "client" || a.kind === "internal" ? 0 : 1;
+        const rb = b.kind === "client" || b.kind === "internal" ? 0 : 1;
+        return Number(a.done) - Number(b.done) || ra - rb || a.context.localeCompare(b.context, undefined, { numeric: true }) || byKeyNum(a, b);
+      });
+    return top.flatMap((r) => (r.kind === "task" ? [r, ...nestedUnder(r.id)] : [r]));
+  }
 
-  const inSprint = (id: string) => cards.filter((c) => c.sprintId === id).sort(order);
-  // Backlog: anything unfinished that is not in one of the next two sprints.
-  const backlog = cards.filter((c) => !c.done && (!c.sprintId || !upcomingIds.has(c.sprintId))).sort(order);
-
-  function move(c: Card, sprintId: string | null) {
-    if (c.sprintId === sprintId) return;
-    if (c.item) {
-      work.update(c.id, { sprint_id: sprintId });
-      // Subtasks move with their task.
-      for (const s of work.items) if (s.parent_id === c.id && s.sprint_id !== sprintId) work.update(s.id, { sprint_id: sprintId });
+  function move(id: string, sprintId: string | null) {
+    const r = all.find((x) => x.id === id);
+    if (!r || r.sprintId === sprintId) return;
+    if (r.item) {
+      // A task takes along the subtasks planned with it; others stay where they are.
+      if (r.kind === "task") {
+        for (const s of work.items) if (s.parent_id === r.id && s.sprint_id === r.sprintId && s.status !== "Done") work.update(s.id, { sprint_id: sprintId });
+      }
+      work.update(r.id, { sprint_id: sprintId });
+    } else {
+      const planned = sprintId && (r.status === "Submitted" || r.status === "Under review");
+      reqs.update(r.id, { sprint_id: sprintId, status: planned ? "Planned" : r.status });
     }
-    else reqs.update(c.id, { sprint_id: sprintId, status: c.status === "Submitted" && sprintId ? "Planned" : c.status });
   }
 
   async function createSprint() {
@@ -126,12 +151,19 @@ export default function SprintsPage() {
     setBusy(false);
   }
 
-  const lanes: { key: string; sprint: Sprint | undefined; title: string; cards: Card[] }[] = [
-    { key: "a", sprint: first, title: first ? laneName(first, 0, first) : "This sprint", cards: first ? inSprint(first.id) : [] },
-    { key: "b", sprint: second, title: second ? laneName(second, 1, first) : "Next sprint", cards: second ? inSprint(second.id) : [] },
-    { key: "backlog", sprint: undefined, title: "Backlog", cards: backlog },
+  const sections: { lane: string; sprint: Sprint | undefined; title: string; missing: boolean }[] = [
+    { lane: first?.id ?? "a", sprint: first, title: first ? laneName(first, 0, first) : "This sprint", missing: !first },
+    { lane: second?.id ?? "b", sprint: second, title: second ? laneName(second, 1, first) : "Next sprint", missing: !second },
+    { lane: BACKLOG, sprint: undefined, title: "Backlog", missing: false },
   ];
-  const laneTarget = (i: number) => (i === 2 ? null : lanes[i].sprint?.id ?? undefined);
+  const targets = sections.filter((s) => !s.missing).map((s) => ({ id: s.lane === BACKLOG ? null : s.lane, name: s.title }));
+
+  const note = (r: Row) => {
+    if (!r.sprintId || upcomingIds.has(r.sprintId)) return "";
+    const s = sprintById.get(r.sprintId);
+    if (!s) return "";
+    return s.starts_on > today ? `Planned for ${s.name}` : `Left over from ${s.name}`;
+  };
 
   return (
     <div className="page">
@@ -153,38 +185,149 @@ export default function SprintsPage() {
       {(work.error || reqs.error || sprintsApi.error) && <p className="error">{work.error || reqs.error || sprintsApi.error}</p>}
 
       {view === "plan" && (
-        <div className="lanes" data-drawer-keep>
-          {lanes.map((lane, li) => (
-            <Lane
-              key={lane.key}
-              title={lane.title}
-              sprint={lane.sprint}
-              cards={lane.cards}
-              isBacklog={li === 2}
-              missing={li < 2 && !lane.sprint}
-              canCreate={li < 2 && !lane.sprint && (li === 0 || !!first)}
-              createLabel={`Create ${nextSprint(sprintsApi.sprints).name}`}
-              busy={busy}
-              onCreate={createSprint}
-              onDropCard={(id) => {
-                const c = cards.find((x) => x.id === id);
-                const target = laneTarget(li);
-                if (c && target !== undefined) move(c, target);
-              }}
-              leftOf={li > 0 ? laneTarget(li - 1) : undefined}
-              rightOf={li < 2 ? laneTarget(li + 1) : undefined}
-              leftName={li > 0 ? lanes[li - 1].title : ""}
-              rightName={li < 2 ? lanes[li + 1].title : ""}
-              onMove={move}
-              sprintName={(id) => {
-                const s = id ? sprintById.get(id) : undefined;
-                if (!s) return "";
-                return s.starts_on > isoDay(new Date()) ? `planned for ${s.name}` : `left over from ${s.name}`;
-              }}
-              openId={openId}
-              onOpen={(id) => setOpenId(openId === id ? null : id)}
-            />
-          ))}
+        <div className="backlog" data-drawer-keep>
+          {sections.map((sec, si) => {
+            const rows = sec.missing ? [] : rowsFor(sec.lane);
+            const sum = (pred: (r: Row) => boolean) => rows.filter(pred).reduce((n, r) => n + (r.points ?? 0), 0);
+            const isDone = (r: Row) => r.done;
+            const isDoing = (r: Row) => !r.done && r.status !== "To do" && r.status !== "Submitted" && r.status !== "Under review" && r.status !== "Planned";
+            const isTodo = (r: Row) => !isDone(r) && !isDoing(r);
+            const isClosed = !!closed[sec.lane];
+            const target = sec.lane === BACKLOG ? null : sec.lane;
+            return (
+              <section
+                key={sec.lane}
+                className={`bl-section ${over === sec.lane ? "drop" : ""} ${sec.lane === BACKLOG ? "bl-backlog" : ""}`}
+                aria-label={sec.title}
+                onDragOver={(e) => {
+                  if (sec.missing) return;
+                  e.preventDefault();
+                  setOver(sec.lane);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOver(null);
+                  if (!sec.missing) move(e.dataTransfer.getData("text/plain"), target);
+                }}
+              >
+                <header className="bl-head">
+                  <button
+                    type="button"
+                    className="bl-toggle"
+                    aria-expanded={!isClosed}
+                    onClick={() => setClosed({ ...closed, [sec.lane]: !isClosed })}
+                  >
+                    <span className={`chev ${isClosed ? "" : "open"}`} aria-hidden="true">
+                      ›
+                    </span>
+                    <span className="bl-title">{sec.title}</span>
+                    {sec.sprint && (
+                      <span className="bl-dates">
+                        {sec.sprint.name} · {sprintRange(sec.sprint)}
+                      </span>
+                    )}
+                    {sec.sprint && isCurrent(sec.sprint) && <span className="now">Now</span>}
+                    {!sec.missing && <span className="bl-count">{rows.length} items</span>}
+                  </button>
+                  {!sec.missing && (
+                    <span className="bl-points" aria-label="Story points by status">
+                      <span className="bp bp-todo" title="To do points">
+                        {sum(isTodo)}
+                      </span>
+                      <span className="bp bp-doing" title="In progress points">
+                        {sum(isDoing)}
+                      </span>
+                      <span className="bp bp-done" title="Done points">
+                        {sum(isDone)}
+                      </span>
+                    </span>
+                  )}
+                </header>
+
+                {sec.missing && (
+                  <div className="bl-empty">
+                    <span>No sprint here yet.</span>
+                    {(si === 0 || first) && (
+                      <button type="button" className="btn btn-small" onClick={createSprint} disabled={busy}>
+                        Create {nextSprint(sprintsApi.sprints).name}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!sec.missing && !isClosed && (
+                  <ul className="bl-rows">
+                    {rows.map((r) => (
+                      <li
+                        key={r.id}
+                        className={`bl-row ${r.nested ? "nested" : ""} ${r.done ? "is-done" : ""} ${openId === r.id ? "selected" : ""}`}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", r.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                      >
+                        <span className="bl-status">
+                          {r.item ? (
+                            <StatusToggle status={r.status} columns={work.columns} label={r.title} onChange={(s) => work.update(r.id, { status: s })} />
+                          ) : (
+                            <span className={`dot status-${statusClass(r.status)}`} title={r.status} />
+                          )}
+                        </span>
+                        <span className={`kind kind-${r.kind}`}>{KIND_LABEL[r.kind]}</span>
+                        <span className="key bl-key">{r.key}</span>
+                        {r.item ? (
+                          <button type="button" className="bl-title-btn" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
+                            {r.title}
+                          </button>
+                        ) : (
+                          <Link href={`/requests?id=${r.id}`} className="bl-title-btn">
+                            {r.title}
+                          </Link>
+                        )}
+                        <span className="bl-meta">
+                          {note(r) && <span className="bl-note">{note(r)}</span>}
+                          {r.context && !r.nested && (
+                            <span className="epic-chip" title={r.contextTitle}>
+                              {r.context}
+                            </span>
+                          )}
+                          <span className={`pill pill-small status-${statusClass(r.status)}`}>{r.status}</span>
+                          <Points value={r.points} />
+                          <span className={`avatar avatar-small ${r.assignee ? "" : "avatar-empty"}`} title={r.assignee || "Unassigned"}>
+                            {r.assignee ? r.assignee.slice(0, 1).toUpperCase() : ""}
+                          </span>
+                          <select
+                            className="bl-move"
+                            value=""
+                            aria-label={`Move ${r.key}`}
+                            title="Move to…"
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v) move(r.id, v === BACKLOG ? null : v);
+                            }}
+                          >
+                            <option value="">Move</option>
+                            {targets
+                              .filter((t) => (t.id ?? BACKLOG) !== laneOf(r.sprintId))
+                              .map((t) => (
+                                <option key={t.id ?? BACKLOG} value={t.id ?? BACKLOG}>
+                                  {t.name}
+                                </option>
+                              ))}
+                          </select>
+                        </span>
+                      </li>
+                    ))}
+                    {rows.length === 0 && <li className="bl-hint">{sec.lane === BACKLOG ? "Nothing waiting." : "Drag tasks or requests here, or use Move."}</li>}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -195,146 +338,8 @@ export default function SprintsPage() {
   );
 }
 
-function Lane({
-  title,
-  sprint,
-  cards,
-  isBacklog,
-  missing,
-  canCreate,
-  createLabel,
-  busy,
-  onCreate,
-  onDropCard,
-  leftOf,
-  rightOf,
-  leftName,
-  rightName,
-  onMove,
-  sprintName,
-  openId,
-  onOpen,
-}: {
-  title: string;
-  sprint: Sprint | undefined;
-  cards: Card[];
-  isBacklog: boolean;
-  missing: boolean;
-  canCreate: boolean;
-  createLabel: string;
-  busy: boolean;
-  onCreate: () => void;
-  onDropCard: (id: string) => void;
-  leftOf: string | null | undefined;
-  rightOf: string | null | undefined;
-  leftName: string;
-  rightName: string;
-  onMove: (c: Card, sprintId: string | null) => void;
-  sprintName: (id: string | null) => string;
-  openId: string | null;
-  onOpen: (id: string) => void;
-}) {
-  const [over, setOver] = useState(false);
-  const work = cards.filter((c) => c.kind === "task" || c.kind === "subtask");
-  const done = work.filter((c) => c.done).length;
-  const pct = work.length ? Math.round((done / work.length) * 100) : 0;
-
-  return (
-    <section
-      className={`lane ${over ? "drop" : ""} ${isBacklog ? "lane-backlog" : ""}`}
-      aria-label={title}
-      onDragOver={(e) => {
-        if (missing) return;
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        onDropCard(e.dataTransfer.getData("text/plain"));
-      }}
-    >
-      <header className="lane-head">
-        <div className="lane-title">
-          <h2>{title}</h2>
-          {sprint && isCurrent(sprint) && <span className="now">Now</span>}
-          <span className="count">{cards.length}</span>
-        </div>
-        {sprint && (
-          <>
-            <p className="lane-sub">
-              {sprint.name} · {sprintRange(sprint)}
-            </p>
-            <span className="bar bar-thin" title={`${done} of ${work.length} done`}>
-              <span style={{ width: `${pct}%` }} />
-            </span>
-          </>
-        )}
-        {isBacklog && <p className="lane-sub">Not planned yet</p>}
-      </header>
-
-      {missing && (
-        <div className="lane-empty">
-          <p>No sprint here yet.</p>
-          {canCreate && (
-            <button type="button" className="btn btn-small" onClick={onCreate} disabled={busy}>
-              {createLabel}
-            </button>
-          )}
-        </div>
-      )}
-
-      {!missing && (
-        <ul className="lane-cards">
-          {cards.map((c) => (
-            <li
-              key={c.id}
-              className={`pcard ${c.done ? "is-done" : ""} ${openId === c.id ? "selected" : ""}`}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData("text/plain", c.id);
-                e.dataTransfer.effectAllowed = "move";
-              }}
-            >
-              <div className="pcard-top">
-                <span className={`kind kind-${c.kind}`}>{KIND_LABEL[c.kind]}</span>
-                <span className={`dot status-${statusClass(c.status)}`} title={c.status} />
-              </div>
-              {c.item ? (
-                <button type="button" className="pcard-title pcard-open" onClick={() => onOpen(c.id)}>
-                  <span className="key">{c.key}</span> {c.title}
-                </button>
-              ) : (
-                <Link href={`/requests?id=${c.id}`} className="pcard-title pcard-open">
-                  <span className="key">{c.key}</span> {c.title}
-                </Link>
-              )}
-              {(c.context || (isBacklog && c.sprintId)) && (
-                <div className="pcard-context">
-                  {c.context}
-                  {isBacklog && c.sprintId && sprintName(c.sprintId) ? `${c.context ? " · " : ""}${sprintName(c.sprintId)}` : ""}
-                </div>
-              )}
-              <div className="pcard-move">
-                {leftOf !== undefined && (
-                  <button type="button" className="icon-btn" aria-label={`Move to ${leftName}`} title={`Move to ${leftName}`} onClick={() => onMove(c, leftOf)}>
-                    ←
-                  </button>
-                )}
-                {rightOf !== undefined && (
-                  <button type="button" className="icon-btn" aria-label={`Move to ${rightName}`} title={`Move to ${rightName}`} onClick={() => onMove(c, rightOf)}>
-                    →
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-          {cards.length === 0 && <li className="lane-hint">{isBacklog ? "Nothing waiting." : "Drag tasks or requests here."}</li>}
-        </ul>
-      )}
-    </section>
-  );
+function byKeyNum(a: { key: string }, b: { key: string }) {
+  return a.key.localeCompare(b.key, undefined, { numeric: true });
 }
 
 // The board: one sprint's tasks in status columns.
@@ -357,8 +362,14 @@ function SprintBoard({
   const { columns } = work;
   const active = sprintId ?? first?.id ?? null;
 
-  const cards = work.items.filter((i) => i.type === "issue" && i.sprint_id === active && active !== null);
   const byId = new Map(work.items.map((i) => [i.id, i]));
+  // Tasks, plus subtasks planned without their task.
+  const cards = work.items.filter(
+    (i) =>
+      active !== null &&
+      i.sprint_id === active &&
+      (i.type === "issue" || (i.type === "subtask" && (!i.parent_id || byId.get(i.parent_id)?.sprint_id !== active))),
+  );
 
   function addColumn(e: React.FormEvent) {
     e.preventDefault();
@@ -472,7 +483,10 @@ function SprintBoard({
                         const subs = work.items.filter((s) => s.parent_id === c.id);
                         return subs.length ? <div className="pcard-context">{subs.filter((s) => s.status === "Done").length}/{subs.length} subtasks</div> : null;
                       })()}
-                      {c.assignee && <div className="pcard-context">{c.assignee}</div>}
+                      <div className="pcard-foot">
+                        <span className="pcard-context">{c.assignee}</span>
+                        <Points value={c.points} />
+                      </div>
                     </li>
                   );
                 })}

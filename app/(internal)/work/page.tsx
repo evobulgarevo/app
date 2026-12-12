@@ -14,7 +14,7 @@ import {
   useSprints,
   useWork,
 } from "@/lib/board";
-import { Comments, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
+import { Comments, PointsPicker, QuickAdd, SavedArea, StatusSelect, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
 import { Brief } from "@/components/Brief";
 import { useRouter } from "next/navigation";
@@ -242,6 +242,10 @@ function InitiativeView({
         </select>
         <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch(item.id, { status: s })} />
         {item.is_public && <span className="pill pill-client">Shared</span>}
+        <span className="bar-points">
+          <span className="bar-label">Points</span>
+          <PointsPicker compact value={item.points} onChange={(v) => onPatch(item.id, { points: v })} />
+        </span>
         <span className="spacer" />
         <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(item)}>
           Rename
@@ -261,6 +265,7 @@ function InitiativeView({
           <h3>Tasks</h3>
           <span className="count">
             {done} of {tasks.length} done
+            {tasks.some((t) => t.points) ? ` · ${tasks.reduce((n, t) => n + (t.points ?? 0), 0)} points` : ""}
           </span>
         </div>
         {tasks.length > 0 && (
