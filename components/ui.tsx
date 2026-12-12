@@ -584,7 +584,7 @@ export function SprintButtons({
           title={`${s.name} · ${sprintRange(s)}`}
           onClick={() => onChange(s.id)}
         >
-          {compact && i === 2 ? "Following" : laneName(s, i, upcoming[0])}
+          {i === 2 ? "Following" : laneName(s, i, upcoming[0])}
         </button>
       ))}
       <button type="button" className={!value || other ? "on" : ""} aria-pressed={!value} title={other ? `Was in ${other.name}` : "Not planned"} onClick={() => onChange(null)}>

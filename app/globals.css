@@ -3865,3 +3865,6 @@ body,
 }
 .fields .pill-select { background-color: color-mix(in srgb, var(--c) 13%, transparent); border-color: transparent; color: var(--c); }
 .fields .pill-select:hover { border-color: color-mix(in srgb, var(--c) 40%, transparent); background-color: color-mix(in srgb, var(--c) 13%, transparent); }
+.seg button { white-space: nowrap; }
+.fields + .drawer-h { margin-top: 16px; }
+.drawer .brief-click { margin-top: 0; }
