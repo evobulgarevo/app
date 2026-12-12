@@ -1,71 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { DEFAULT_COLUMNS, Initiative, MAX_COLUMNS, Priority, useBoard } from "@/lib/board";
-import { StatusSelect } from "@/components/initiatives-ui";
+import { useMemo, useState } from "react";
+import { DEFAULT_COLUMNS, MAX_COLUMNS, TYPE_LABEL, WorkItem, byKey, useWork } from "@/lib/board";
+import { StatusSelect } from "@/components/ui";
 
-type Card = {
-  kind: "init" | "sub";
-  id: string;
-  parentId: string | null;
-  key: string;
-  title: string;
-  status: string;
-  priority: Priority;
-  assignee: string;
-};
-
-// Initiatives and sub-initiatives both appear as cards.
-function cardsOf(initiatives: Initiative[]): Card[] {
-  const out: Card[] = [];
-  for (const i of initiatives) {
-    out.push({
-      kind: "init",
-      id: i.id,
-      parentId: null,
-      key: i.key,
-      title: i.title,
-      status: i.status,
-      priority: i.priority,
-      assignee: i.assignee,
-    });
-    for (const s of i.sub_initiatives) {
-      out.push({
-        kind: "sub",
-        id: s.id,
-        parentId: i.id,
-        key: s.key,
-        title: s.title,
-        status: s.status,
-        priority: s.priority,
-        assignee: s.assignee,
-      });
-    }
-  }
-  return out;
-}
-
-export default function KanbanPage() {
-  const board = useBoard();
-  const { columns } = board;
+export default function BoardPage() {
+  const work = useWork();
+  const { columns } = work;
+  const [epicFilter, setEpicFilter] = useState("all");
   const [overCol, setOverCol] = useState<string | null>(null);
   const [newCol, setNewCol] = useState("");
   const [colMsg, setColMsg] = useState("");
 
-  const cards = cardsOf(board.initiatives);
+  const epics = useMemo(() => work.items.filter((i) => i.type === "epic").sort(byKey), [work.items]);
 
-  function moveCard(card: Card, status: string) {
-    if (card.status === status) return;
-    if (card.kind === "init") board.updateInitiative(card.id, { status });
-    else board.updateSub(card.id, { status });
+  // Issues and subtasks appear on the board; epics are planned on the roadmap.
+  const cards = useMemo(() => {
+    const byId = new Map(work.items.map((i) => [i.id, i]));
+    return work.items
+      .filter((i) => i.type !== "epic")
+      .filter((i) => {
+        if (epicFilter === "all") return true;
+        if (i.type === "issue") return i.parent_id === epicFilter;
+        const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
+        return parent?.parent_id === epicFilter;
+      });
+  }, [work.items, epicFilter]);
+
+  function move(item: WorkItem, status: string) {
+    if (item.status !== status) work.update(item.id, { status });
   }
 
   function onDrop(e: React.DragEvent, status: string) {
     e.preventDefault();
     setOverCol(null);
     const id = e.dataTransfer.getData("text/plain");
-    const card = cards.find((c) => c.id === id);
-    if (card) moveCard(card, status);
+    const item = cards.find((c) => c.id === id);
+    if (item) move(item, status);
   }
 
   function onAddColumn(e: React.FormEvent) {
@@ -80,39 +51,42 @@ export default function KanbanPage() {
       setColMsg(`Up to ${MAX_COLUMNS} columns.`);
       return;
     }
-    // New columns go just before "Done".
     const idx = columns.indexOf("Done");
     const next = [...columns];
     if (idx === -1) next.push(name);
     else next.splice(idx, 0, name);
-    board.saveColumns(next);
+    work.saveColumns(next);
     setNewCol("");
     setColMsg("");
   }
 
   function onRemoveColumn(name: string) {
-    const count = cards.filter((c) => c.status === name).length;
-    const msg =
-      count > 0
-        ? `Remove "${name}"? Its ${count} item(s) will move to "${columns[0]}".`
-        : `Remove "${name}"?`;
+    const n = cards.filter((c) => c.status === name).length;
+    const msg = n > 0 ? `Remove "${name}"? Its ${n} item(s) will move to "${columns[0]}".` : `Remove "${name}"?`;
     if (!window.confirm(msg)) return;
-    const first = columns[0];
-    // Move items out of the removed column before removing it.
-    for (const c of cards) {
-      if (c.status === name) moveCard(c, first);
-    }
-    board.saveColumns(columns.filter((c) => c !== name));
+    for (const c of cards) if (c.status === name) move(c, columns[0]);
+    work.saveColumns(columns.filter((c) => c !== name));
   }
 
   return (
     <>
-      <h1 className="page-title">Kanban</h1>
-      <p className="board-meta">
-        {columns.length} of {MAX_COLUMNS} columns · drag cards between columns
-      </p>
+      <h1 className="page-title">Board</h1>
 
-      {board.error && <p className="error">{board.error}</p>}
+      <div className="board-bar">
+        <select value={epicFilter} onChange={(e) => setEpicFilter(e.target.value)} aria-label="Filter by epic">
+          <option value="all">All epics</option>
+          {epics.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.key} {e.title}
+            </option>
+          ))}
+        </select>
+        <span className="board-meta">
+          {columns.length} of {MAX_COLUMNS} columns · drag cards between columns
+        </span>
+      </div>
+
+      {work.error && <p className="error">{work.error}</p>}
 
       <div className="board">
         {columns.map((col) => {
@@ -159,7 +133,7 @@ export default function KanbanPage() {
                   >
                     <div className="card-line">
                       <span className="key">{c.key}</span>
-                      <span className="card-kind">{c.kind === "init" ? "Initiative" : "Sub-initiative"}</span>
+                      <span className={`type-tag type-${c.type}`}>{TYPE_LABEL[c.type]}</span>
                     </div>
                     <div className="card-title">{c.title}</div>
                     <div className="card-foot">
@@ -169,7 +143,7 @@ export default function KanbanPage() {
                         value={c.status}
                         options={columns}
                         label={`Status for ${c.key}`}
-                        onChange={(st) => moveCard(c, st)}
+                        onChange={(st) => move(c, st)}
                       />
                     </div>
                   </li>

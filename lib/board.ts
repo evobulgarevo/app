@@ -6,6 +6,13 @@ import { supabase } from "@/lib/supabase";
 export type Priority = "Critical" | "High" | "Medium" | "Low";
 export const PRIORITIES: Priority[] = ["Critical", "High", "Medium", "Low"];
 
+export type ItemType = "epic" | "issue" | "subtask";
+export const TYPE_LABEL: Record<ItemType, string> = {
+  epic: "Epic",
+  issue: "Issue",
+  subtask: "Subtask",
+};
+
 export const DEFAULT_COLUMNS = ["To do", "In progress", "Done"];
 export const MAX_COLUMNS = 7;
 
@@ -18,26 +25,13 @@ export const REQUEST_STATUSES = [
   "Declined",
 ];
 
-export type Sub = {
-  id: string;
-  initiative_id: string;
-  key: string;
-  title: string;
-  internal_notes: string;
-  status: string;
-  priority: Priority;
-  assignee: string;
-  sprint: string;
-  is_public: boolean;
-  created_at: string;
-  updated_at: string;
-};
-
-export type Initiative = {
+export type WorkItem = {
   id: string;
   key: string;
+  type: ItemType;
+  parent_id: string | null;
   title: string;
-  internal_notes: string;
+  description: string;
   public_summary: string;
   status: string;
   priority: Priority;
@@ -47,7 +41,19 @@ export type Initiative = {
   is_public: boolean;
   created_at: string;
   updated_at: string;
-  sub_initiatives: Sub[];
+};
+
+export type DocKind = "prd" | "note" | "doc";
+export const DOC_LABEL: Record<DocKind, string> = { prd: "PRD", note: "Note", doc: "Doc" };
+
+export type Doc = {
+  id: string;
+  kind: DocKind;
+  title: string;
+  body: string;
+  work_item_id: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export function statusClass(s: string) {
@@ -68,24 +74,24 @@ export function quarterLabel(q: string) {
   return q ? q.replace("-", " ") : "Unscheduled";
 }
 
-// Internal board: initiatives, sub-initiatives, and workflow columns.
-// Every query is limited by row-level security to internal users.
-export function useBoard() {
-  const [initiatives, setInitiatives] = useState<Initiative[]>([]);
+export function byKey(a: { key: string }, b: { key: string }) {
+  return a.key.localeCompare(b.key, undefined, { numeric: true });
+}
+
+// Everything the team works on: epics, issues, and subtasks.
+export function useWork() {
+  const [items, setItems] = useState<WorkItem[]>([]);
   const [columns, setColumns] = useState<string[]>(DEFAULT_COLUMNS);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [{ data: rows, error: err }, { data: setting }] = await Promise.all([
-      supabase
-        .from("initiatives")
-        .select("*, sub_initiatives(*)")
-        .order("created_at", { ascending: true }),
+    const [{ data, error: err }, { data: setting }] = await Promise.all([
+      supabase.from("work_items").select("*").order("created_at", { ascending: true }),
       supabase.from("app_settings").select("value").eq("key", "workflow_columns").maybeSingle(),
     ]);
     if (err) setError(err.message);
-    setInitiatives((rows ?? []) as Initiative[]);
+    setItems((data ?? []) as WorkItem[]);
     if (Array.isArray(setting?.value)) setColumns(setting.value as string[]);
     setLoaded(true);
   }, []);
@@ -94,34 +100,20 @@ export function useBoard() {
     load();
   }, [load]);
 
-  // Optimistic local change, then save. On failure, reload from the server.
-  async function updateInitiative(id: string, patch: Partial<Initiative>) {
-    setInitiatives((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
-    const { error: err } = await supabase.from("initiatives").update(patch).eq("id", id);
+  // Optimistic change, then save. On failure, reload from the server.
+  async function update(id: string, patch: Partial<WorkItem>) {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    const { error: err } = await supabase.from("work_items").update(patch).eq("id", id);
     if (err) {
       setError(err.message);
       load();
     }
   }
 
-  async function updateSub(id: string, patch: Partial<Sub>) {
-    setInitiatives((prev) =>
-      prev.map((i) => ({
-        ...i,
-        sub_initiatives: i.sub_initiatives.map((s) => (s.id === id ? { ...s, ...patch } : s)),
-      }))
-    );
-    const { error: err } = await supabase.from("sub_initiatives").update(patch).eq("id", id);
-    if (err) {
-      setError(err.message);
-      load();
-    }
-  }
-
-  async function createInitiative(title: string, quarter = "") {
+  async function create(type: ItemType, title: string, parentId: string | null = null, quarter = "") {
     const { data, error: err } = await supabase
-      .from("initiatives")
-      .insert({ title, quarter, status: columns[0] })
+      .from("work_items")
+      .insert({ type, title, parent_id: parentId, quarter, status: columns[0] })
       .select("id")
       .single();
     if (err) setError(err.message);
@@ -129,22 +121,8 @@ export function useBoard() {
     return (data?.id as string | undefined) ?? null;
   }
 
-  async function deleteInitiative(id: string) {
-    const { error: err } = await supabase.from("initiatives").delete().eq("id", id);
-    if (err) setError(err.message);
-    await load();
-  }
-
-  async function createSub(initiativeId: string, title: string) {
-    const { error: err } = await supabase
-      .from("sub_initiatives")
-      .insert({ initiative_id: initiativeId, title, status: columns[0] });
-    if (err) setError(err.message);
-    await load();
-  }
-
-  async function deleteSub(id: string) {
-    const { error: err } = await supabase.from("sub_initiatives").delete().eq("id", id);
+  async function remove(id: string) {
+    const { error: err } = await supabase.from("work_items").delete().eq("id", id);
     if (err) setError(err.message);
     await load();
   }
@@ -157,62 +135,103 @@ export function useBoard() {
     if (err) setError(err.message);
   }
 
-  return {
-    initiatives,
-    columns,
-    loaded,
-    error,
-    updateInitiative,
-    updateSub,
-    createInitiative,
-    deleteInitiative,
-    createSub,
-    deleteSub,
-    saveColumns,
-  };
+  return { items, columns, loaded, error, update, create, remove, saveColumns, reload: load };
 }
 
-/* ---------- feed ---------- */
+/* ---------- documents: PRDs, notes, docs ---------- */
 
-export type FeedEntry = {
-  kind: "Initiative" | "Sub-initiative";
+export function useDocs() {
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const { data, error: err } = await supabase
+      .from("documents")
+      .select("*")
+      .order("updated_at", { ascending: false });
+    if (err) setError(err.message);
+    setDocs((data ?? []) as Doc[]);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function create(kind: DocKind, title: string, workItemId: string | null = null) {
+    const { data, error: err } = await supabase
+      .from("documents")
+      .insert({ kind, title, work_item_id: workItemId })
+      .select("id")
+      .single();
+    if (err) setError(err.message);
+    await load();
+    return (data?.id as string | undefined) ?? null;
+  }
+
+  async function update(id: string, patch: Partial<Doc>) {
+    setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    const { error: err } = await supabase.from("documents").update(patch).eq("id", id);
+    if (err) {
+      setError(err.message);
+      load();
+    }
+  }
+
+  async function remove(id: string) {
+    const { error: err } = await supabase.from("documents").delete().eq("id", id);
+    if (err) setError(err.message);
+    await load();
+  }
+
+  return { docs, loaded, error, create, update, remove, reload: load };
+}
+
+/* ---------- activity feed ---------- */
+
+export type ActivityEntry = {
+  kind: "work" | "doc" | "request";
   id: string;
   key: string;
   title: string;
-  status: string;
-  priority: Priority;
-  assignee: string;
-  parentKey: string | null;
+  detail: string;
   at: string;
 };
 
-export function feedEntries(initiatives: Initiative[]): FeedEntry[] {
-  const out: FeedEntry[] = [];
-  for (const i of initiatives) {
+export function activity(items: WorkItem[], docs: Doc[], requests: RequestRow[]): ActivityEntry[] {
+  const out: ActivityEntry[] = [];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const i of items) {
+    const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
     out.push({
-      kind: "Initiative",
+      kind: "work",
       id: i.id,
       key: i.key,
       title: i.title,
-      status: i.status,
-      priority: i.priority,
-      assignee: i.assignee,
-      parentKey: null,
+      detail: `${TYPE_LABEL[i.type]}${parent ? ` of ${parent.key}` : ""} · ${i.status} · ${i.priority}`,
       at: i.updated_at,
     });
-    for (const s of i.sub_initiatives) {
-      out.push({
-        kind: "Sub-initiative",
-        id: s.id,
-        key: s.key,
-        title: s.title,
-        status: s.status,
-        priority: s.priority,
-        assignee: s.assignee,
-        parentKey: i.key,
-        at: s.updated_at,
-      });
-    }
+  }
+  for (const d of docs) {
+    out.push({
+      kind: "doc",
+      id: d.id,
+      key: DOC_LABEL[d.kind],
+      title: d.title,
+      detail: `Updated ${new Date(d.updated_at).toLocaleDateString()}`,
+      at: d.updated_at,
+    });
+  }
+  for (const r of requests) {
+    out.push({
+      kind: "request",
+      id: r.id,
+      key: r.key,
+      title: r.title,
+      detail: `Request · ${r.status}`,
+      at: r.updated_at,
+    });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -252,7 +271,7 @@ export function useRequests() {
     load();
   }, [load]);
 
-  async function updateRequest(id: string, patch: Partial<RequestRow>) {
+  async function update(id: string, patch: Partial<RequestRow>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     const { profiles: _ignored, ...dbPatch } = patch;
     const { error: err } = await supabase.from("requests").update(dbPatch).eq("id", id);
@@ -262,14 +281,14 @@ export function useRequests() {
     }
   }
 
-  return { rows, loaded, error, updateRequest };
+  return { rows, loaded, error, update };
 }
 
-/* ---------- requester view (external) ---------- */
+/* ---------- requester view ---------- */
 
 export type PortalTask = { key: string; title: string; status: string };
 
-export type PortalInitiative = {
+export type PortalPlan = {
   key: string;
   title: string;
   summary: string;
@@ -287,12 +306,12 @@ export type PortalRequest = {
   description: string;
   status: string;
   public_update: string;
+  planned_quarter: string;
   created_at: string;
   updated_at: string;
-  initiative: PortalInitiative;
+  plan: PortalPlan;
 };
 
-// Only the signed-in user's own requests, with public progress only.
 export function usePortalRequests() {
   const [rows, setRows] = useState<PortalRequest[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -309,7 +328,7 @@ export function usePortalRequests() {
     load();
   }, [load]);
 
-  return { rows, loaded, error, reload: load };
+  return { rows, loaded, error };
 }
 
 export async function submitRequest(title: string, description: string) {

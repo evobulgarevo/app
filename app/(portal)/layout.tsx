@@ -15,7 +15,7 @@ function Footer() {
     <>
       <div className="sidebar-user">{me.name || me.email}</div>
       {me.role === "internal" && (
-        <Link href="/initiatives" className="link">
+        <Link href="/work" className="link">
           ← Internal view
         </Link>
       )}
@@ -32,7 +32,7 @@ function PreviewBanner() {
   return (
     <div className="preview-banner">
       Previewing the requester view. Your access is still internal, so this shows your own requests only.{" "}
-      <Link href="/initiatives" className="link">
+      <Link href="/work" className="link">
         Back to internal view
       </Link>
     </div>

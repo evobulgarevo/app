@@ -5,14 +5,12 @@ import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 
 const items: NavItem[] = [
-  { href: "/initiatives", label: "Initiatives" },
+  { href: "/work", label: "Work" },
   { href: "/roadmap", label: "Roadmap" },
+  { href: "/board", label: "Board" },
   { href: "/requests", label: "Requests" },
-  { href: "/feed", label: "Feed" },
-  { href: "/kanban", label: "Kanban" },
-  { href: "/notes", label: "Notes" },
-  { href: "/prds", label: "PRDs" },
   { href: "/docs", label: "Docs" },
+  { href: "/activity", label: "Activity" },
 ];
 
 function Footer() {

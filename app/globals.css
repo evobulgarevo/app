@@ -982,6 +982,286 @@ select option {
   text-decoration: underline;
 }
 
+/* ---------- Work tree (epics, issues, subtasks) ---------- */
+
+.tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-right: 4px;
+}
+
+.tree-row:hover {
+  background: var(--hover);
+}
+
+.tree-row.active {
+  background: var(--active);
+}
+
+.twisty {
+  width: 18px;
+  flex: none;
+  padding: 0;
+  font-size: 0.75rem;
+  color: var(--faint);
+  text-align: center;
+}
+
+.tree-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px;
+  text-align: left;
+}
+
+.tree-main:hover {
+  background: none;
+}
+
+.tree-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row.done .tree-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.muted-line.list-item {
+  padding-left: 8px;
+}
+
+.list-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.new-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.new-item select {
+  flex: none;
+  padding: 2px 8px;
+}
+
+.new-item input {
+  font-size: 0.875rem;
+}
+
+.new-item button {
+  padding: 4px 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.seg {
+  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.seg.active {
+  color: var(--fg);
+  background: var(--active);
+}
+
+.type-tag {
+  flex: none;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.5;
+}
+
+.type-epic {
+  color: #b9a8ff;
+  border-color: #3a3262;
+}
+
+.type-issue {
+  color: #8fc1ff;
+  border-color: #1f3a5a;
+}
+
+.type-subtask {
+  color: var(--muted);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--faint);
+  flex: none;
+}
+
+.dot-in-progress {
+  background: #e6c36a;
+}
+
+.dot-done {
+  background: #7fd39a;
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.block-head .block-title {
+  margin: 0;
+}
+
+.doc-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.list-plain {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.list-plain li {
+  border-bottom: 1px solid var(--border);
+}
+
+.child-row,
+.doc-row {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 10px 8px;
+  border-radius: 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.child-row:hover,
+.doc-row:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.child-row .row-title,
+.doc-row .row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.child-row.done .row-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.row-meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.doc-row span:last-child {
+  color: var(--muted);
+}
+
+/* ---------- Board and roadmap extras ---------- */
+
+.board-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.board-bar select {
+  max-width: 280px;
+}
+
+.board-bar .board-meta {
+  margin: 0;
+}
+
+.card-title {
+  font-size: 0.875rem;
+}
+
+.progress.small {
+  height: 3px;
+  margin: 8px 0 6px;
+}
+
+/* ---------- Requester stages ---------- */
+
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.stage {
+  flex: 1;
+  font-size: 0.75rem;
+  color: var(--faint);
+  border-top: 2px solid var(--border);
+  padding-top: 8px;
+}
+
+.stage.done {
+  color: var(--muted);
+  border-top-color: var(--muted);
+}
+
+.stage.current {
+  color: var(--fg);
+  border-top-color: #e6c36a;
+  font-weight: 600;
+}
+
 /* Login */
 
 .login {

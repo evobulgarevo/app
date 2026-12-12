@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { statusClass, usePortalRequests } from "@/lib/board";
+import { quarterLabel, statusClass, usePortalRequests } from "@/lib/board";
+
+// The path a request takes, from submission to delivery.
+const STAGES = ["Submitted", "Under review", "Planned", "In progress", "Done"];
 
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
@@ -22,8 +25,10 @@ export default function RequestDetailPage() {
     );
   }
 
-  const init = req.initiative;
-  const pct = init && init.total > 0 ? Math.round((init.done / init.total) * 100) : 0;
+  const plan = req.plan;
+  const pct = plan && plan.total > 0 ? Math.round((plan.done / plan.total) * 100) : 0;
+  const stageIndex = STAGES.indexOf(req.status);
+  const declined = req.status === "Declined";
 
   return (
     <>
@@ -40,8 +45,24 @@ export default function RequestDetailPage() {
       </div>
 
       <div className="block">
-        <h3 className="block-title">Your request</h3>
-        <p className="request-text">{req.description || "No details."}</p>
+        <ol className="stages" aria-label="Progress">
+          {STAGES.map((s, i) => {
+            const state = declined ? "" : i < stageIndex ? "done" : i === stageIndex ? "current" : "";
+            return (
+              <li key={s} className={`stage ${state}`}>
+                {s}
+              </li>
+            );
+          })}
+        </ol>
+        {declined && <p className="muted-line">This request was declined.</p>}
+      </div>
+
+      <div className="block">
+        <h3 className="block-title">Planned for</h3>
+        <p className="request-text">
+          {req.planned_quarter ? quarterLabel(req.planned_quarter) : "Not scheduled yet."}
+        </p>
       </div>
 
       <div className="block">
@@ -50,29 +71,33 @@ export default function RequestDetailPage() {
       </div>
 
       <div className="block">
-        <h3 className="block-title">Plan</h3>
-        {!init && <p className="muted-line">This request is not yet part of a planned initiative.</p>}
+        <h3 className="block-title">Your request</h3>
+        <p className="request-text">{req.description || "No details."}</p>
+      </div>
 
-        {init && (
+      <div className="block">
+        <h3 className="block-title">What needs to happen first</h3>
+        {!plan && <p className="muted-line">This request is not yet linked to planned work.</p>}
+
+        {plan && (
           <div className="plan">
             <div className="plan-head">
-              <span className="key">{init.key}</span>
-              <span className="plan-title">{init.title}</span>
-              <span className={`pill pill-${statusClass(init.status)}`}>{init.status}</span>
+              <span className="key">{plan.key}</span>
+              <span className="plan-title">{plan.title}</span>
+              <span className={`pill pill-${statusClass(plan.status)}`}>{plan.status}</span>
             </div>
-            {init.quarter && <p className="muted-line">Planned for {init.quarter.replace("-", " ")}</p>}
-            {init.summary && <p className="request-text">{init.summary}</p>}
+            {plan.summary && <p className="request-text">{plan.summary}</p>}
 
             <div className="progress" aria-label={`${pct}% complete`}>
               <div className="progress-bar" style={{ width: `${pct}%` }} />
             </div>
             <p className="muted-line">
-              {init.done} of {init.total} tasks complete
+              {plan.done} of {plan.total} tasks complete
             </p>
 
-            {init.tasks.length > 0 && (
+            {plan.tasks.length > 0 && (
               <ul className="sub-list">
-                {init.tasks.map((t) => (
+                {plan.tasks.map((t) => (
                   <li key={t.key}>
                     <div className={t.status === "Done" ? "sub-row done" : "sub-row"}>
                       <span className="key">{t.key}</span>

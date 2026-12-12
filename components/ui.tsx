@@ -11,12 +11,14 @@ export function AutoGrow({
   placeholder,
   label,
   onBlur,
+  rows = 1,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   label: string;
   onBlur?: () => void;
+  rows?: number;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -30,7 +32,7 @@ export function AutoGrow({
   return (
     <textarea
       ref={ref}
-      rows={1}
+      rows={rows}
       className="autogrow"
       value={value}
       placeholder={placeholder}
@@ -52,7 +54,7 @@ export function StatusSelect({
   onChange: (s: string) => void;
   label: string;
 }) {
-  // Keep the current value selectable even if the column was removed.
+  // Keep the current value selectable even if its column was removed.
   const list = options.includes(value) ? options : [value, ...options];
   return (
     <select
@@ -70,53 +72,27 @@ export function StatusSelect({
   );
 }
 
-export function Meta({
-  priority,
-  assignee,
-  sprint,
+export function PrioritySelect({
+  value,
   onChange,
+  label,
 }: {
-  priority: Priority;
-  assignee: string;
-  sprint: string;
-  onChange: (p: { priority?: Priority; assignee?: string; sprint?: string }) => void;
+  value: Priority;
+  onChange: (p: Priority) => void;
+  label: string;
 }) {
   return (
-    <div className="meta">
-      <label className="field">
-        <span className="field-label">Priority</span>
-        <select
-          value={priority}
-          onChange={(e) => onChange({ priority: e.target.value as Priority })}
-        >
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span className="field-label">Assignee</span>
-        <input
-          value={assignee}
-          placeholder="Unassigned"
-          onChange={(e) => onChange({ assignee: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span className="field-label">Sprint</span>
-        <input
-          value={sprint}
-          placeholder="None"
-          onChange={(e) => onChange({ sprint: e.target.value })}
-        />
-      </label>
-    </div>
+    <select value={value} onChange={(e) => onChange(e.target.value as Priority)} aria-label={label}>
+      {PRIORITIES.map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+    </select>
   );
 }
 
-// Dialog for editing a title. The title is never edited in place.
+// Dialog for editing a title. Titles are never edited in place.
 export function TitleDialog({
   title,
   onSave,
@@ -178,61 +154,44 @@ export function TitleDialog({
 
 type Comment = { id: string; body: string; created_at: string };
 
-// Internal-only comments on an initiative or sub-initiative.
-export function Comments({
-  targetType,
-  targetId,
-}: {
-  targetType: "initiative" | "sub";
-  targetId: string;
-}) {
+// Internal-only discussion on any work item.
+export function Comments({ itemId }: { itemId: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [draft, setDraft] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    supabase
-      .from("comments")
-      .select("id, body, created_at")
-      .eq("target_type", targetType)
-      .eq("target_id", targetId)
-      .order("created_at", { ascending: true })
-      .then(({ data }) => {
-        if (active) setComments((data ?? []) as Comment[]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [targetType, targetId]);
-
-  async function reload() {
+  async function load() {
     const { data } = await supabase
       .from("comments")
       .select("id, body, created_at")
-      .eq("target_type", targetType)
-      .eq("target_id", targetId)
+      .eq("target_type", "work_item")
+      .eq("target_id", itemId)
       .order("created_at", { ascending: true });
     setComments((data ?? []) as Comment[]);
   }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemId]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     const body = draft.trim();
     if (!body) return;
-    await supabase.from("comments").insert({ target_type: targetType, target_id: targetId, body });
+    await supabase.from("comments").insert({ target_type: "work_item", target_id: itemId, body });
     setDraft("");
-    reload();
+    load();
   }
 
   async function remove(id: string) {
     await supabase.from("comments").delete().eq("id", id);
-    reload();
+    load();
   }
 
   return (
     <div>
       <h3 className="block-title">
-        Comments <span className="count">{comments.length}</span>
+        Discussion <span className="count">{comments.length}</span>
       </h3>
       {comments.length > 0 && (
         <ul className="comment-list">
