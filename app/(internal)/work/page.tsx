@@ -320,7 +320,7 @@ function ItemView({
                   <a href={`/requests?id=${r.id}`} className="child-row">
                     <span className="key">{r.key}</span>
                     <span className="row-title">{r.title}</span>
-                    <span className="row-meta">{r.profiles?.role === "external" ? "External" : "Internal"}</span>
+                    <span className="row-meta">{r.origin === "client" ? "External" : "Internal"}</span>
                     <span className={`pill pill-${statusClass(r.status)}`}>{r.status}</span>
                   </a>
                 </li>

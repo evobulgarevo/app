@@ -95,7 +95,7 @@ function RequestItem({
   onPatch: (p: Partial<RequestRow>) => void;
   onItemPatch: (id: string, p: { is_public: boolean }) => void;
 }) {
-  const external = row.profiles?.role === "external";
+  const external = row.origin === "client";
   const who = row.profiles?.name || row.profiles?.email || "Unknown";
   const linked = row.initiative_id ? tasks.find((t) => t.id === row.initiative_id) : undefined;
   const issues = linked ? tasks.filter((t) => t.parent_id === linked.id && t.type === "issue").sort(byKey) : [];
@@ -137,6 +137,13 @@ function RequestItem({
             <label className="field">
               <span className="field-label">Sprint</span>
               <SprintPicker value={row.sprint_id} sprints={sprints} label="Sprint" onChange={(id) => onPatch({ sprint_id: id })} />
+            </label>
+            <label className="field">
+              <span className="field-label">Source</span>
+              <select value={row.origin} onChange={(e) => onPatch({ origin: e.target.value as RequestRow["origin"] })}>
+                <option value="client">External (client)</option>
+                <option value="internal">Internal</option>
+              </select>
             </label>
           </div>
 

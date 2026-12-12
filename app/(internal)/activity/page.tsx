@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   REQUEST_STATUSES,
-  TYPE_LABEL,
+  WorkItem,
   currentSprint,
   sprintLabel,
   statusClass,
@@ -21,6 +21,7 @@ type Row = {
   key: string;
   title: string;
   kind: "request" | "work";
+  level: number;
   external: boolean;
   tag: string;
   visibility: string;
@@ -52,14 +53,24 @@ export default function ActivityPage() {
   const now = currentSprint(sprints.sprints);
   const waiting = reqs.rows.filter((r) => r.status === "Submitted").length;
 
+  const byItem = new Map(work.items.map((x) => [x.id, x]));
+  // Label a work item by what it is, and which initiative or issue it belongs to.
+  function workTag(i: WorkItem) {
+    const parent = i.parent_id ? byItem.get(i.parent_id) : undefined;
+    if (i.type === "initiative") return "Initiative";
+    if (i.type === "issue") return parent ? `Issue · ${parent.key}` : "Issue";
+    return parent ? `Subtask · ${parent.key}` : "Subtask";
+  }
+
   const rows: Row[] = [];
   for (const r of reqs.rows) {
-    const external = r.profiles?.role === "external";
+    const external = r.origin === "client";
     rows.push({
       id: r.id,
       key: r.key,
       title: r.title,
       kind: "request",
+      level: 0,
       external,
       tag: external ? "External request" : "Internal request",
       visibility: "",
@@ -79,8 +90,9 @@ export default function ActivityPage() {
       key: i.key,
       title: i.title,
       kind: "work",
+      level: i.type === "initiative" ? 0 : i.type === "issue" ? 1 : 2,
       external: false,
-      tag: TYPE_LABEL[i.type],
+      tag: workTag(i),
       visibility: i.is_public ? "Visible to requesters" : "",
       who: i.assignee,
       status: i.status,
@@ -170,7 +182,7 @@ export default function ActivityPage() {
           <span>Sprint</span>
         </li>
         {visible.map((r) => (
-          <li key={`${r.kind}-${r.id}`} className="act-row">
+          <li key={`${r.kind}-${r.id}`} className={`act-row level-${r.level}`}>
             <div className="act-main">
               <div className="act-line">
                 <span className="key">{r.key}</span>

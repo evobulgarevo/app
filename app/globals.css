@@ -1576,6 +1576,147 @@ select option {
   }
 }
 
+/* ---------- Activity indentation ---------- */
+
+.act-row.level-1 .act-main {
+  padding-left: 22px;
+  border-left: 2px solid var(--border);
+}
+
+.act-row.level-2 .act-main {
+  padding-left: 44px;
+  border-left: 2px solid var(--border);
+}
+
+/* ---------- Sprints ---------- */
+
+.sprint-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+@media (min-width: 1200px) {
+  .sprint-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .sprint-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sprint-card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.sprint-card:hover {
+  border-color: #34343b;
+}
+
+.sprint-card.active {
+  border-color: var(--muted);
+  background: var(--active);
+}
+
+.sprint-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sprint-name {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--fg);
+}
+
+.now-badge {
+  font-size: 0.6875rem;
+  color: #e6c36a;
+  border: 1px solid #4a3f1f;
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.sprint-range,
+.sprint-foot {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.sprint-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.8125rem;
+  color: var(--fg);
+}
+
+.sprint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-bottom: 12px;
+}
+
+.sprint-head .block-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--fg);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.plan-row.context {
+  opacity: 0.45;
+}
+
+.plan-row .row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-row select {
+  flex: none;
+  max-width: 200px;
+  font-size: 0.75rem;
+}
+
 /* Login */
 
 .login {

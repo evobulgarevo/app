@@ -7,6 +7,7 @@ import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
 
 const items: NavItem[] = [
   { href: "/activity", label: "Home" },
+  { href: "/sprints", label: "Sprints" },
   { href: "/requests", label: "Requests" },
   { href: "/work", label: "Work" },
   { href: "/board", label: "Board" },

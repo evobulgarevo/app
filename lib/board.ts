@@ -64,6 +64,7 @@ export type RequestRow = {
   internal_notes: string;
   initiative_id: string | null;
   sprint_id: string | null;
+  origin: "client" | "internal";
   created_at: string;
   updated_at: string;
   profiles: { name: string; email: string; role: string } | null;

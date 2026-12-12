@@ -81,3 +81,6 @@ $$;
 
 revoke all on function public.portal_list_requests() from public, anon;
 grant execute on function public.portal_list_requests() to authenticated;
+
+-- 004 (applied separately): where a request came from, set explicitly. Defaults to client.
+alter table public.requests add column if not exists origin text not null default 'client' check (origin in ('client', 'internal'));
