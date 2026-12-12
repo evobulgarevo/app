@@ -274,10 +274,6 @@ function RequestView({
           label="Sprint"
           onChange={(id) => onPatch({ sprint_id: id, status: id && row.status === "Submitted" ? "Planned" : row.status })}
         />
-        <span className="bar-points">
-          <span className="bar-label">Points</span>
-          <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />
-        </span>
         <span className="spacer" />
         <button type="button" className="btn btn-ghost btn-small" onClick={onRename}>
           Rename
@@ -321,6 +317,10 @@ function RequestView({
         <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
         {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
       </p>
+      <div className="doc-points">
+        <span className="field-label">Story points</span>
+        <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />
+      </div>
       <Brief kind="request" className="doc-brief" value={row.description} onSave={(v) => onPatch({ description: v })} />
 
       <section className="section">

@@ -46,7 +46,9 @@ export default function HomePage() {
   const [first, second] = upcoming;
   const byId = new Map(work.items.map((i) => [i.id, i]));
   const waiting = reqs.rows.filter((r) => r.status === "Submitted");
+  // Friendly sprint names: This sprint, Next sprint, otherwise the sprint's name.
   const sprintName = new Map(sprintsApi.sprints.map((s) => [s.id, s.name]));
+  upcoming.forEach((s, i) => sprintName.set(s.id, laneName(s, i, upcoming[0])));
   const myName = me.name.trim().toLowerCase();
   // Open work assigned to you, in the planned sprints first.
   const upcomingIdx = new Map(upcomingSprints(sprintsApi.sprints).map((s, i) => [s.id, i]));

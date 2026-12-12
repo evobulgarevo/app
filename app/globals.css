@@ -3988,3 +3988,13 @@ option { color: var(--fg); background: var(--bg); }
 .pts-rollup strong { font-size: 15px; color: var(--fg); }
 .pts-total { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .pts-total strong { color: var(--fg); font-weight: 650; }
+/* Keep the chevron on coloured selects too. */
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8a94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 10px 6px !important;
+}
+.origin-chip { border-radius: 8px; font-weight: 600; }
+.doc-points { display: flex; align-items: center; gap: 10px; margin: -2px 0 14px; }
+.doc-bar { flex-wrap: wrap; row-gap: 8px; }

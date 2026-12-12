@@ -151,8 +151,9 @@ export function SprintPicker({
   onChange: (id: string | null) => void;
   className?: string;
 }) {
-  const options = upcomingSprints(sprints);
+  const options = upcomingSprints(sprints, 3);
   const extra = value && !options.some((s) => s.id === value) ? sprints.find((s) => s.id === value) : undefined;
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <select
       className={`${className} ${value ? "has-value" : ""}`}
@@ -160,12 +161,15 @@ export function SprintPicker({
       onChange={(e) => onChange(e.target.value || null)}
       aria-label={label}
     >
-      <option value="">No sprint</option>
-      {extra && <option value={extra.id}>{extra.name} (ended)</option>}
-      {options.map((s) => (
+      <option value="">Backlog (no sprint)</option>
+      {extra && (
+        <option value={extra.id}>
+          {extra.name} · {extra.starts_on > today ? "later" : "ended"}
+        </option>
+      )}
+      {options.map((s, i) => (
         <option key={s.id} value={s.id}>
-          {s.name} · {sprintRange(s)}
-          {isCurrent(s) ? " · now" : ""}
+          {i === 2 ? "Following sprint" : laneName(s, i, options[0])} · {sprintRange(s)}
         </option>
       ))}
     </select>
