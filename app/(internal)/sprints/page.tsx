@@ -8,6 +8,7 @@ import {
   Sprint,
   WorkItem,
   isCurrent,
+  isoDay,
   laneName,
   nextSprint,
   sprintRange,
@@ -78,26 +79,31 @@ export default function SprintsPage() {
         context: r.profiles?.name || "",
         done: r.status === "Done",
       })),
+    // Tasks only: subtasks travel with their task and show as a count.
     ...work.items
-      .filter((i) => i.type !== "initiative")
-      .map((i) => ({
-        id: i.id,
-        key: i.key,
-        title: i.title,
-        kind: (i.type === "issue" ? "task" : "subtask") as Card["kind"],
-        status: i.status,
-        sprintId: i.sprint_id,
-        context: initiativeOf(i),
-        done: i.status === "Done",
-        item: i,
-      })),
+      .filter((i) => i.type === "issue")
+      .map((i) => {
+        const subs = work.items.filter((s) => s.parent_id === i.id);
+        const subDone = subs.filter((s) => s.status === "Done").length;
+        return {
+          id: i.id,
+          key: i.key,
+          title: i.title,
+          kind: "task" as Card["kind"],
+          status: i.status,
+          sprintId: i.sprint_id,
+          context: [initiativeOf(i), subs.length ? `${subDone}/${subs.length} subtasks` : ""].filter(Boolean).join(" · "),
+          done: i.status === "Done",
+          item: i,
+        };
+      }),
   ];
 
-  // Requests first, then work grouped by initiative.
+  // Open work first, then requests before tasks, grouped by initiative. Finished items sink.
   const order = (a: Card, b: Card) => {
     const ra = a.kind === "client" || a.kind === "internal" ? 0 : 1;
     const rb = b.kind === "client" || b.kind === "internal" ? 0 : 1;
-    return ra - rb || a.context.localeCompare(b.context) || a.key.localeCompare(b.key, undefined, { numeric: true });
+    return Number(a.done) - Number(b.done) || ra - rb || a.context.localeCompare(b.context) || a.key.localeCompare(b.key, undefined, { numeric: true });
   };
 
   const inSprint = (id: string) => cards.filter((c) => c.sprintId === id).sort(order);
@@ -106,7 +112,11 @@ export default function SprintsPage() {
 
   function move(c: Card, sprintId: string | null) {
     if (c.sprintId === sprintId) return;
-    if (c.item) work.update(c.id, { sprint_id: sprintId });
+    if (c.item) {
+      work.update(c.id, { sprint_id: sprintId });
+      // Subtasks move with their task.
+      for (const s of work.items) if (s.parent_id === c.id && s.sprint_id !== sprintId) work.update(s.id, { sprint_id: sprintId });
+    }
     else reqs.update(c.id, { sprint_id: sprintId, status: c.status === "Submitted" && sprintId ? "Planned" : c.status });
   }
 
@@ -166,7 +176,11 @@ export default function SprintsPage() {
               leftName={li > 0 ? lanes[li - 1].title : ""}
               rightName={li < 2 ? lanes[li + 1].title : ""}
               onMove={move}
-              sprintName={(id) => (id ? sprintById.get(id)?.name ?? "" : "")}
+              sprintName={(id) => {
+                const s = id ? sprintById.get(id) : undefined;
+                if (!s) return "";
+                return s.starts_on > isoDay(new Date()) ? `planned for ${s.name}` : `left over from ${s.name}`;
+              }}
               openId={openId}
               onOpen={(id) => setOpenId(openId === id ? null : id)}
             />
@@ -299,7 +313,7 @@ function Lane({
               {(c.context || (isBacklog && c.sprintId)) && (
                 <div className="pcard-context">
                   {c.context}
-                  {isBacklog && c.sprintId ? ` · left over from ${sprintName(c.sprintId)}` : ""}
+                  {isBacklog && c.sprintId && sprintName(c.sprintId) ? `${c.context ? " · " : ""}${sprintName(c.sprintId)}` : ""}
                 </div>
               )}
               <div className="pcard-move">
@@ -343,7 +357,7 @@ function SprintBoard({
   const { columns } = work;
   const active = sprintId ?? first?.id ?? null;
 
-  const cards = work.items.filter((i) => i.type !== "initiative" && i.sprint_id === active && active !== null);
+  const cards = work.items.filter((i) => i.type === "issue" && i.sprint_id === active && active !== null);
   const byId = new Map(work.items.map((i) => [i.id, i]));
 
   function addColumn(e: React.FormEvent) {
@@ -453,7 +467,11 @@ function SprintBoard({
                       <button type="button" className="pcard-title pcard-open" onClick={() => onOpen(c.id)}>
                         <span className="key">{c.key}</span> {c.title}
                       </button>
-                      {parent && <div className="pcard-context">{parent.title}</div>}
+                      {parent && <div className="pcard-context">{parent.key} {parent.title}</div>}
+                      {(() => {
+                        const subs = work.items.filter((s) => s.parent_id === c.id);
+                        return subs.length ? <div className="pcard-context">{subs.filter((s) => s.status === "Done").length}/{subs.length} subtasks</div> : null;
+                      })()}
                       {c.assignee && <div className="pcard-context">{c.assignee}</div>}
                     </li>
                   );

@@ -95,7 +95,15 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Only the page clips sideways; clipping body too would stop the menu from staying put. */
+html {
   overflow-x: hidden;
+}
+
+body {
+  overflow-x: clip;
 }
 
 a {
@@ -2184,7 +2192,7 @@ body,
 
 .ini {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: 284px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -2893,6 +2901,44 @@ body,
   border-top: 1px solid var(--line-soft);
   font-size: 12px;
   color: var(--faint);
+}
+
+/* ---------- request review bar ---------- */
+
+.review-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  animation: fade var(--med) var(--ease);
+}
+
+.review-text {
+  flex: 1;
+  min-width: 220px;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-primary-soft {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary-soft:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 /* ---------- clickable cards ---------- */

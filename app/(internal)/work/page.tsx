@@ -40,7 +40,9 @@ export default function InitiativesPage() {
   const items = work.items;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const kidsOf = (id: string) => items.filter((i) => i.parent_id === id).sort(byKey);
-  const initiatives = items.filter((i) => i.type === "initiative").sort(byKey);
+  // Soonest quarter first; unscheduled and finished ones last.
+  const rankQ = (i: WorkItem) => (i.status === "Done" ? "9" : i.quarter || "8");
+  const initiatives = items.filter((i) => i.type === "initiative").sort((a, b) => rankQ(a).localeCompare(rankQ(b)) || byKey(a, b));
   const loose = items.filter((i) => i.type === "issue" && !i.parent_id).sort(byKey);
 
   // Open an item from a link such as /work?item=<id>.
@@ -279,7 +281,7 @@ function InitiativeView({
         <summary>
           Client view
           <span className={`fold-note ${item.is_public ? "on" : ""}`}>
-            {item.is_public ? `Shared Â· ${shared} task${shared === 1 ? "" : "s"} visible` : "Private"}
+            {item.is_public ? `Shared · ${shared} task${shared === 1 ? "" : "s"} visible` : "Private"}
           </span>
         </summary>
         <div className="fold-body">

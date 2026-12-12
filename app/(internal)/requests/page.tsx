@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, quarterLabel, statusClass, useRequests, useSprints, useWork } from "@/lib/board";
+import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, laneName, quarterLabel, sprintRange, statusClass, upcomingSprints, useRequests, useSprints, useWork } from "@/lib/board";
 import { QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
@@ -278,6 +278,35 @@ function RequestView({
           Rename
         </button>
       </div>
+
+      {(row.status === "Submitted" || row.status === "Under review") && (
+        <div className="review-bar">
+          <span className="review-text">
+            <strong>{row.status === "Submitted" ? "Waiting for review." : "Under review."}</strong> Plan it into a sprint, or decline it.
+          </span>
+          <span className="review-actions">
+            {upcomingSprints(sprints).map((s, i, all) => (
+              <button
+                key={s.id}
+                type="button"
+                className="btn btn-small btn-primary-soft"
+                title={`${s.name} · ${sprintRange(s)}`}
+                onClick={() => onPatch({ sprint_id: s.id, status: "Planned" })}
+              >
+                {laneName(s, i, all[0])}
+              </button>
+            ))}
+            {row.status === "Submitted" && (
+              <button type="button" className="btn btn-small" onClick={() => onPatch({ status: "Under review" })}>
+                Review later
+              </button>
+            )}
+            <button type="button" className="btn btn-small btn-ghost" onClick={() => onPatch({ status: "Declined" })}>
+              Decline
+            </button>
+          </span>
+        </div>
+      )}
 
       <h2 className="doc-title">
         <span className="key key-title">{row.key}</span>

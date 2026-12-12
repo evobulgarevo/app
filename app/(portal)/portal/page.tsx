@@ -37,7 +37,9 @@ export default function MyRequestsPage() {
             <li key={r.id}>
               <Link href={`/portal/${r.id}`} className="req-card">
                 <div className="req-card-top">
-                  <span className="row-title">{r.title}</span>
+                  <span className="row-title">
+                    <span className="key">{r.key}</span> {r.title}
+                  </span>
                   <span className={`pill status-${statusClass(r.status)}`}>{r.status}</span>
                 </div>
                 <div className="req-card-meta">

@@ -56,7 +56,7 @@ export default function HomePage() {
         .sort((a, b) => (upcomingIdx.get(a.sprint_id ?? "") ?? 9) - (upcomingIdx.get(b.sprint_id ?? "") ?? 9) || a.key.localeCompare(b.key, undefined, { numeric: true }))
     : [];
 
-  const tasksIn = (id: string | undefined) => (id ? work.items.filter((i) => i.type !== "initiative" && i.sprint_id === id) : []);
+  const tasksIn = (id: string | undefined) => (id ? work.items.filter((i) => i.type === "issue" && i.sprint_id === id) : []);
   const firstTasks = tasksIn(first?.id);
   const firstDone = firstTasks.filter((t) => t.status === "Done").length;
   const firstPct = firstTasks.length ? Math.round((firstDone / firstTasks.length) * 100) : 0;
