@@ -92,6 +92,62 @@ export function PrioritySelect({
   );
 }
 
+// Text that is saved to the database when you leave the field, not on every key.
+export function SavedArea({
+  value,
+  onSave,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onSave: (v: string) => void;
+  placeholder: string;
+  label: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <AutoGrow
+      value={draft}
+      placeholder={placeholder}
+      label={label}
+      onChange={setDraft}
+      onBlur={() => {
+        if (draft !== value) onSave(draft);
+      }}
+    />
+  );
+}
+
+export function SavedInput({
+  value,
+  onSave,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onSave: (v: string) => void;
+  placeholder: string;
+  label: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      value={draft}
+      placeholder={placeholder}
+      aria-label={label}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== value) onSave(draft.trim());
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
+
 // Dialog for editing a title. Titles are never edited in place.
 export function TitleDialog({
   title,

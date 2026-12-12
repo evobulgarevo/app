@@ -5,7 +5,6 @@ import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 
 const items: NavItem[] = [
-  { href: "/intro", label: "Introduction" },
   { href: "/work", label: "Work" },
   { href: "/roadmap", label: "Roadmap" },
   { href: "/board", label: "Board" },

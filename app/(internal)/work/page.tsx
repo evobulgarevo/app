@@ -15,7 +15,7 @@ import {
   useDocs,
   useWork,
 } from "@/lib/board";
-import { AutoGrow, Comments, PrioritySelect, StatusSelect, TitleDialog } from "@/components/ui";
+import { Comments, PrioritySelect, SavedArea, SavedInput, StatusSelect, TitleDialog } from "@/components/ui";
 
 const CHILD_TYPE: Record<ItemType, ItemType | null> = {
   epic: "issue",
@@ -168,6 +168,7 @@ export default function WorkPage() {
 
           {selected && (
             <ItemView
+              key={selected.id}
               item={selected}
               parent={selected.parent_id ? byId.get(selected.parent_id) ?? null : null}
               columns={work.columns}
@@ -261,11 +262,16 @@ function ItemView({
         <PrioritySelect value={item.priority} label="Priority" onChange={(p) => onPatch({ priority: p })} />
         <label className="field">
           <span className="field-label">Assignee</span>
-          <input value={item.assignee} placeholder="Unassigned" onChange={(e) => onPatch({ assignee: e.target.value })} />
+          <SavedInput
+            value={item.assignee}
+            placeholder="Unassigned"
+            label="Assignee"
+            onSave={(v) => onPatch({ assignee: v })}
+          />
         </label>
         <label className="field">
           <span className="field-label">Sprint</span>
-          <input value={item.sprint} placeholder="None" onChange={(e) => onPatch({ sprint: e.target.value })} />
+          <SavedInput value={item.sprint} placeholder="None" label="Sprint" onSave={(v) => onPatch({ sprint: v })} />
         </label>
         {item.type !== "subtask" && (
           <label className="field">
@@ -284,11 +290,11 @@ function ItemView({
 
       <div className="block">
         <h3 className="block-title">Description · internal</h3>
-        <AutoGrow
+        <SavedArea
           value={item.description}
           placeholder="What is this, and why does it matter?"
           label="Description"
-          onChange={(v) => onPatch({ description: v })}
+          onSave={(v) => onPatch({ description: v })}
         />
       </div>
 
@@ -302,11 +308,11 @@ function ItemView({
               : "Show this issue as a task to requesters linked to its epic"}
           </label>
           {item.type === "epic" && (
-            <AutoGrow
+            <SavedArea
               value={item.public_summary}
               placeholder="A short, public summary requesters will read"
               label="Public summary"
-              onChange={(v) => onPatch({ public_summary: v })}
+              onSave={(v) => onPatch({ public_summary: v })}
             />
           )}
         </div>
