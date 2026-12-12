@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { WorkItem, byKey, quarterLabel, useWork } from "@/lib/board";
+import { WorkItem, byKey, quarterLabel, quarterOptions, useWork } from "@/lib/board";
 import { StatusSelect } from "@/components/ui";
 
+// Roadmap: initiatives planned by quarter. Drag a card to a quarter, or use its Quarter menu.
 export default function RoadmapPage() {
   const work = useWork();
   const [year, setYear] = useState(new Date().getFullYear());
@@ -16,26 +17,22 @@ export default function RoadmapPage() {
     return [y - 1, y, y + 1, y + 2];
   }, []);
 
-  const epics = useMemo(() => work.items.filter((i) => i.type === "epic").sort(byKey), [work.items]);
+  const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
 
   const quarters = [1, 2, 3, 4].map((q) => `${year}-Q${q}`);
   const columns = [...quarters, ""];
+  const allQuarters = quarterOptions();
 
-  function epicsIn(col: string): WorkItem[] {
-    return epics.filter((e) => e.quarter === col);
+  function progress(item: WorkItem) {
+    const issues = work.items.filter((i) => i.parent_id === item.id && i.type === "issue");
+    return { done: issues.filter((i) => i.status === "Done").length, total: issues.length };
   }
 
-  function progress(epic: WorkItem) {
-    const issues = work.items.filter((i) => i.parent_id === epic.id && i.type === "issue");
-    const done = issues.filter((i) => i.status === "Done").length;
-    return { done, total: issues.length };
-  }
-
-  async function addEpic(e: React.FormEvent) {
+  async function addInitiative(e: React.FormEvent) {
     e.preventDefault();
     const t = title.trim();
     if (!t) return;
-    await work.create("epic", t, null, planQuarter);
+    await work.create("initiative", t, null, planQuarter);
     setTitle("");
   }
 
@@ -43,8 +40,8 @@ export default function RoadmapPage() {
     e.preventDefault();
     setOverCol(null);
     const id = e.dataTransfer.getData("text/plain");
-    const epic = epics.find((x) => x.id === id);
-    if (epic && epic.quarter !== col) work.update(epic.id, { quarter: col });
+    const item = initiatives.find((x) => x.id === id);
+    if (item && item.quarter !== col) work.update(item.id, { quarter: col });
   }
 
   return (
@@ -52,7 +49,7 @@ export default function RoadmapPage() {
       <h1 className="page-title">Roadmap</h1>
 
       <div className="roadmap-bar">
-        <div className="years">
+        <div className="years" role="tablist" aria-label="Year">
           {years.map((y) => (
             <button key={y} type="button" className={y === year ? "chip active" : "chip"} onClick={() => setYear(y)}>
               {y}
@@ -60,16 +57,11 @@ export default function RoadmapPage() {
           ))}
         </div>
 
-        <form onSubmit={addEpic} className="add-row roadmap-add">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="New epic"
-            aria-label="New epic title"
-          />
+        <form onSubmit={addInitiative} className="add-row roadmap-add">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New initiative" aria-label="New initiative title" />
           <select value={planQuarter} onChange={(e) => setPlanQuarter(e.target.value)} aria-label="Plan for quarter">
             <option value="">Unscheduled</option>
-            {quarters.map((q) => (
+            {allQuarters.map((q) => (
               <option key={q} value={q}>
                 {quarterLabel(q)}
               </option>
@@ -81,9 +73,9 @@ export default function RoadmapPage() {
 
       {work.error && <p className="error">{work.error}</p>}
 
-      <div className="board">
+      <div className="roadmap">
         {columns.map((col) => {
-          const list = epicsIn(col);
+          const list = initiatives.filter((i) => i.quarter === col);
           return (
             <section
               key={col || "unscheduled"}
@@ -101,23 +93,23 @@ export default function RoadmapPage() {
                 <span className="count">{list.length}</span>
               </header>
               <ul className="cards">
-                {list.map((e) => {
-                  const p = progress(e);
+                {list.map((item) => {
+                  const p = progress(item);
                   return (
                     <li
-                      key={e.id}
+                      key={item.id}
                       className="card"
                       draggable
                       onDragStart={(ev) => {
-                        ev.dataTransfer.setData("text/plain", e.id);
+                        ev.dataTransfer.setData("text/plain", item.id);
                         ev.dataTransfer.effectAllowed = "move";
                       }}
                     >
                       <div className="card-line">
-                        <span className="key">{e.key}</span>
-                        {e.is_public && <span className="card-kind">Public</span>}
+                        <span className="key">{item.key}</span>
+                        {item.is_public && <span className="card-kind">Visible to requesters</span>}
                       </div>
-                      <div className="card-title">{e.title}</div>
+                      <div className="card-title">{item.title}</div>
                       <div className="progress small">
                         <div className="progress-bar" style={{ width: p.total ? `${(p.done / p.total) * 100}%` : "0%" }} />
                       </div>
@@ -125,27 +117,28 @@ export default function RoadmapPage() {
                         <span className="row-meta">
                           {p.done}/{p.total} issues
                         </span>
-                        <span className="row-meta">{e.priority}</span>
-                        <StatusSelect
-                          value={e.status}
-                          options={work.columns}
-                          label={`Status for ${e.key}`}
-                          onChange={(st) => work.update(e.id, { status: st })}
-                        />
+                        <StatusSelect value={item.status} options={work.columns} label={`Status for ${item.key}`} onChange={(st) => work.update(item.id, { status: st })} />
                       </div>
+                      <label className="card-quarter">
+                        <span className="field-label">Quarter</span>
+                        <select value={item.quarter} onChange={(e) => work.update(item.id, { quarter: e.target.value })} aria-label={`Quarter for ${item.key}`}>
+                          <option value="">Unscheduled</option>
+                          {allQuarters.map((q) => (
+                            <option key={q} value={q}>
+                              {quarterLabel(q)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </li>
                   );
                 })}
-                {list.length === 0 && <li className="empty-col">Drop epics here</li>}
+                {list.length === 0 && <li className="empty-col">Drop initiatives here</li>}
               </ul>
             </section>
           );
         })}
       </div>
-
-      <p className="muted-line">
-        Drag an epic to a quarter to plan it. Only epics appear here; issues and subtasks are on the Board.
-      </p>
     </>
   );
 }

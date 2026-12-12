@@ -59,7 +59,7 @@ export function useMe(): Me {
 }
 
 export function homeFor(role: Role | null) {
-  return role === "internal" ? "/work" : "/portal";
+  return role === "internal" ? "/activity" : "/portal";
 }
 
 // Sends people who are not signed in to /login, and people who are signed

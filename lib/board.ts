@@ -3,27 +3,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+/* ---------- vocabulary ---------- */
+
 export type Priority = "Critical" | "High" | "Medium" | "Low";
 export const PRIORITIES: Priority[] = ["Critical", "High", "Medium", "Low"];
 
-export type ItemType = "epic" | "issue" | "subtask";
+// Work is a three-level tree: Initiative → Issue → Subtask.
+export type ItemType = "initiative" | "issue" | "subtask";
 export const TYPE_LABEL: Record<ItemType, string> = {
-  epic: "Epic",
+  initiative: "Initiative",
   issue: "Issue",
   subtask: "Subtask",
+};
+export const CHILD_TYPE: Record<ItemType, ItemType | null> = {
+  initiative: "issue",
+  issue: "subtask",
+  subtask: null,
 };
 
 export const DEFAULT_COLUMNS = ["To do", "In progress", "Done"];
 export const MAX_COLUMNS = 7;
 
-export const REQUEST_STATUSES = [
-  "Submitted",
-  "Under review",
-  "Planned",
-  "In progress",
-  "Done",
-  "Declined",
-];
+export const REQUEST_STATUSES = ["Submitted", "Under review", "Planned", "In progress", "Done", "Declined"];
+
+/* ---------- types ---------- */
 
 export type WorkItem = {
   id: string;
@@ -36,25 +39,64 @@ export type WorkItem = {
   status: string;
   priority: Priority;
   assignee: string;
-  sprint: string;
+  sprint_id: string | null;
   quarter: string;
   is_public: boolean;
   created_at: string;
   updated_at: string;
 };
 
-export type DocKind = "prd" | "note" | "doc";
-export const DOC_LABEL: Record<DocKind, string> = { prd: "PRD", note: "Note", doc: "Doc" };
-
-export type Doc = {
+export type Sprint = {
   id: string;
-  kind: DocKind;
+  name: string;
+  starts_on: string; // YYYY-MM-DD
+  ends_on: string;
+  created_at: string;
+};
+
+export type RequestRow = {
+  id: string;
+  key: string;
   title: string;
-  body: string;
-  work_item_id: string | null;
+  description: string;
+  status: string;
+  public_update: string;
+  internal_notes: string;
+  initiative_id: string | null;
+  sprint_id: string | null;
   created_at: string;
   updated_at: string;
+  profiles: { name: string; email: string; role: string } | null;
 };
+
+export type PortalTask = { key: string; title: string; status: string };
+
+export type PortalPlan = {
+  key: string;
+  title: string;
+  summary: string;
+  status: string;
+  quarter: string;
+  done: number;
+  total: number;
+  tasks: PortalTask[];
+} | null;
+
+export type PortalRequest = {
+  id: string;
+  key: string;
+  title: string;
+  description: string;
+  status: string;
+  public_update: string;
+  planned_quarter: string;
+  planned_sprint: string;
+  created_at: string;
+  updated_at: string;
+  plan: PortalPlan;
+};
+
+/* ---------- helpers ---------- */
 
 export function statusClass(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -64,9 +106,7 @@ export function statusClass(s: string) {
 export function quarterOptions(): string[] {
   const year = new Date().getFullYear();
   const out: string[] = [];
-  for (let y = year - 1; y <= year + 2; y++) {
-    for (let q = 1; q <= 4; q++) out.push(`${y}-Q${q}`);
-  }
+  for (let y = year - 1; y <= year + 2; y++) for (let q = 1; q <= 4; q++) out.push(`${y}-Q${q}`);
   return out;
 }
 
@@ -78,7 +118,55 @@ export function byKey(a: { key: string }, b: { key: string }) {
   return a.key.localeCompare(b.key, undefined, { numeric: true });
 }
 
-// Everything the team works on: epics, issues, and subtasks.
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+export function isoDay(d: Date) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function fromIso(s: string) {
+  return new Date(`${s}T00:00:00`);
+}
+
+const SHORT = { month: "short", day: "numeric" } as const;
+
+export function sprintRange(s: Sprint) {
+  const a = fromIso(s.starts_on).toLocaleDateString(undefined, SHORT);
+  const b = fromIso(s.ends_on).toLocaleDateString(undefined, SHORT);
+  return `${a} – ${b}`;
+}
+
+export function sprintLabel(s: Sprint) {
+  return `${s.name} · ${sprintRange(s)}`;
+}
+
+// The sprint whose dates include today, if any.
+export function currentSprint(sprints: Sprint[]): Sprint | undefined {
+  const today = isoDay(new Date());
+  return sprints.find((s) => s.starts_on <= today && today <= s.ends_on);
+}
+
+// The next two-week sprint: it starts the day after the last one ends,
+// or on the next Monday if there are none yet.
+export function nextSprint(sprints: Sprint[]) {
+  const last = sprints.reduce((m, s) => (s.ends_on > m ? s.ends_on : m), "");
+  const start = last ? fromIso(last) : new Date();
+  if (last) {
+    start.setDate(start.getDate() + 1);
+  } else {
+    start.setHours(0, 0, 0, 0);
+    const day = start.getDay();
+    start.setDate(start.getDate() + ((8 - day) % 7 || 7));
+  }
+  const end = new Date(start);
+  end.setDate(end.getDate() + 13);
+  return { name: `Sprint ${sprints.length + 1}`, starts_on: isoDay(start), ends_on: isoDay(end) };
+}
+
+/* ---------- work (initiatives, issues, subtasks) ---------- */
+
 export function useWork() {
   const [items, setItems] = useState<WorkItem[]>([]);
   const [columns, setColumns] = useState<string[]>(DEFAULT_COLUMNS);
@@ -100,7 +188,7 @@ export function useWork() {
     load();
   }, [load]);
 
-  // Optimistic change, then save. On failure, reload from the server.
+  // Show the change at once; if saving fails, reload the real state.
   async function update(id: string, patch: Partial<WorkItem>) {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
     const { error: err } = await supabase.from("work_items").update(patch).eq("id", id);
@@ -129,29 +217,24 @@ export function useWork() {
 
   async function saveColumns(next: string[]) {
     setColumns(next);
-    const { error: err } = await supabase
-      .from("app_settings")
-      .upsert({ key: "workflow_columns", value: next });
+    const { error: err } = await supabase.from("app_settings").upsert({ key: "workflow_columns", value: next });
     if (err) setError(err.message);
   }
 
   return { items, columns, loaded, error, update, create, remove, saveColumns, reload: load };
 }
 
-/* ---------- documents: PRDs, notes, docs ---------- */
+/* ---------- sprints ---------- */
 
-export function useDocs() {
-  const [docs, setDocs] = useState<Doc[]>([]);
+export function useSprints() {
+  const [sprints, setSprints] = useState<Sprint[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const { data, error: err } = await supabase
-      .from("documents")
-      .select("*")
-      .order("updated_at", { ascending: false });
+    const { data, error: err } = await supabase.from("sprints").select("*").order("starts_on", { ascending: true });
     if (err) setError(err.message);
-    setDocs((data ?? []) as Doc[]);
+    setSprints((data ?? []) as Sprint[]);
     setLoaded(true);
   }, []);
 
@@ -159,98 +242,24 @@ export function useDocs() {
     load();
   }, [load]);
 
-  async function create(kind: DocKind, title: string, workItemId: string | null = null) {
-    const { data, error: err } = await supabase
-      .from("documents")
-      .insert({ kind, title, work_item_id: workItemId })
-      .select("id")
-      .single();
+  async function create() {
+    const next = nextSprint(sprints);
+    const { data, error: err } = await supabase.from("sprints").insert(next).select("id").single();
     if (err) setError(err.message);
     await load();
     return (data?.id as string | undefined) ?? null;
   }
 
-  async function update(id: string, patch: Partial<Doc>) {
-    setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
-    const { error: err } = await supabase.from("documents").update(patch).eq("id", id);
-    if (err) {
-      setError(err.message);
-      load();
-    }
-  }
-
   async function remove(id: string) {
-    const { error: err } = await supabase.from("documents").delete().eq("id", id);
+    const { error: err } = await supabase.from("sprints").delete().eq("id", id);
     if (err) setError(err.message);
     await load();
   }
 
-  return { docs, loaded, error, create, update, remove, reload: load };
-}
-
-/* ---------- activity feed ---------- */
-
-export type ActivityEntry = {
-  kind: "work" | "doc" | "request";
-  id: string;
-  key: string;
-  title: string;
-  detail: string;
-  at: string;
-};
-
-export function activity(items: WorkItem[], docs: Doc[], requests: RequestRow[]): ActivityEntry[] {
-  const out: ActivityEntry[] = [];
-  const byId = new Map(items.map((i) => [i.id, i]));
-  for (const i of items) {
-    const parent = i.parent_id ? byId.get(i.parent_id) : undefined;
-    out.push({
-      kind: "work",
-      id: i.id,
-      key: i.key,
-      title: i.title,
-      detail: `${TYPE_LABEL[i.type]}${parent ? ` of ${parent.key}` : ""} · ${i.status} · ${i.priority}`,
-      at: i.updated_at,
-    });
-  }
-  for (const d of docs) {
-    out.push({
-      kind: "doc",
-      id: d.id,
-      key: DOC_LABEL[d.kind],
-      title: d.title,
-      detail: `Updated ${new Date(d.updated_at).toLocaleDateString()}`,
-      at: d.updated_at,
-    });
-  }
-  for (const r of requests) {
-    out.push({
-      kind: "request",
-      id: r.id,
-      key: r.key,
-      title: r.title,
-      detail: `Request · ${r.status}`,
-      at: r.updated_at,
-    });
-  }
-  return out.sort((a, b) => b.at.localeCompare(a.at));
+  return { sprints, loaded, error, create, remove };
 }
 
 /* ---------- requests (internal triage) ---------- */
-
-export type RequestRow = {
-  id: string;
-  key: string;
-  title: string;
-  description: string;
-  status: string;
-  public_update: string;
-  internal_notes: string;
-  initiative_id: string | null;
-  created_at: string;
-  updated_at: string;
-  profiles: { name: string; email: string } | null;
-};
 
 export function useRequests() {
   const [rows, setRows] = useState<RequestRow[]>([]);
@@ -260,7 +269,7 @@ export function useRequests() {
   const load = useCallback(async () => {
     const { data, error: err } = await supabase
       .from("requests")
-      .select("*, profiles(name, email)")
+      .select("*, profiles(name, email, role)")
       .order("created_at", { ascending: false });
     if (err) setError(err.message);
     setRows((data ?? []) as unknown as RequestRow[]);
@@ -292,32 +301,6 @@ export function useRequests() {
 }
 
 /* ---------- requester view ---------- */
-
-export type PortalTask = { key: string; title: string; status: string };
-
-export type PortalPlan = {
-  key: string;
-  title: string;
-  summary: string;
-  status: string;
-  quarter: string;
-  done: number;
-  total: number;
-  tasks: PortalTask[];
-} | null;
-
-export type PortalRequest = {
-  id: string;
-  key: string;
-  title: string;
-  description: string;
-  status: string;
-  public_update: string;
-  planned_quarter: string;
-  created_at: string;
-  updated_at: string;
-  plan: PortalPlan;
-};
 
 export function usePortalRequests() {
   const [rows, setRows] = useState<PortalRequest[]>([]);

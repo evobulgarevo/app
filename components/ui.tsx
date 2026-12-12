@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PRIORITIES, Priority, statusClass } from "@/lib/board";
+import { PRIORITIES, Priority, Sprint, sprintLabel, statusClass, currentSprint } from "@/lib/board";
 import { supabase } from "@/lib/supabase";
 
 // Textarea that grows with its content, so it never needs scrolling.
@@ -86,6 +86,32 @@ export function PrioritySelect({
       {PRIORITIES.map((p) => (
         <option key={p} value={p}>
           {p}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+// Choose the sprint for an item, or Backlog for none.
+export function SprintPicker({
+  value,
+  sprints,
+  label,
+  onChange,
+}: {
+  value: string | null;
+  sprints: Sprint[];
+  label: string;
+  onChange: (id: string | null) => void;
+}) {
+  const now = currentSprint(sprints);
+  return (
+    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} aria-label={label}>
+      <option value="">Backlog</option>
+      {sprints.map((s) => (
+        <option key={s.id} value={s.id}>
+          {sprintLabel(s)}
+          {now?.id === s.id ? " (now)" : ""}
         </option>
       ))}
     </select>

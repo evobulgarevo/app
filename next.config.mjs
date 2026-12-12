@@ -7,8 +7,10 @@ const nextConfig = {
       { source: "/initiatives/:path*", destination: "/work", permanent: false },
       { source: "/feed", destination: "/activity", permanent: false },
       { source: "/kanban", destination: "/board", permanent: false },
-      { source: "/notes", destination: "/docs", permanent: false },
-      { source: "/prds", destination: "/docs", permanent: false },
+      { source: "/docs/:path*", destination: "/activity", permanent: false },
+      { source: "/docs", destination: "/activity", permanent: false },
+      { source: "/notes", destination: "/activity", permanent: false },
+      { source: "/prds", destination: "/activity", permanent: false },
     ];
   },
 };

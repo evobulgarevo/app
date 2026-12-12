@@ -62,6 +62,7 @@ export default function RequestDetailPage() {
         <h3 className="block-title">Planned for</h3>
         <p className="request-text">
           {req.planned_quarter ? quarterLabel(req.planned_quarter) : "Not scheduled yet."}
+          {req.planned_sprint ? ` · ${req.planned_sprint}` : ""}
         </p>
       </div>
 

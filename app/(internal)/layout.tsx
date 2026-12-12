@@ -6,12 +6,11 @@ import Sidebar, { NavItem } from "@/components/Sidebar";
 import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
 
 const items: NavItem[] = [
-  { href: "/work", label: "Work" },
-  { href: "/roadmap", label: "Roadmap" },
-  { href: "/board", label: "Board" },
+  { href: "/activity", label: "Home" },
   { href: "/requests", label: "Requests" },
-  { href: "/docs", label: "Docs" },
-  { href: "/activity", label: "Activity" },
+  { href: "/work", label: "Work" },
+  { href: "/board", label: "Board" },
+  { href: "/roadmap", label: "Roadmap" },
 ];
 
 function Footer() {

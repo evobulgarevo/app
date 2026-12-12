@@ -1,40 +1,41 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  DOC_LABEL,
+  CHILD_TYPE,
   ItemType,
+  RequestRow,
+  Sprint,
   TYPE_LABEL,
   WorkItem,
   byKey,
   quarterLabel,
   quarterOptions,
   statusClass,
-  useDocs,
+  useRequests,
+  useSprints,
   useWork,
 } from "@/lib/board";
-import { Comments, PrioritySelect, SavedArea, SavedInput, StatusSelect, TitleDialog } from "@/components/ui";
-
-const CHILD_TYPE: Record<ItemType, ItemType | null> = {
-  epic: "issue",
-  issue: "subtask",
-  subtask: null,
-};
+import { Comments, PrioritySelect, SavedArea, SavedInput, SprintPicker, StatusSelect, TitleDialog } from "@/components/ui";
 
 export default function WorkPage() {
   const work = useWork();
-  const docs = useDocs();
-  const router = useRouter();
+  const sprints = useSprints();
+  const reqs = useRequests();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<"all" | "epic" | "issue">("all");
+  const [filter, setFilter] = useState<"all" | "initiative" | "issue">("all");
   const [query, setQuery] = useState("");
-  const [newType, setNewType] = useState<ItemType>("epic");
+  const [newType, setNewType] = useState<ItemType>("initiative");
   const [newTitle, setNewTitle] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
+
+  // Open an item directly from a link, e.g. /work?item=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("item");
+    if (id) setSelectedId(id);
+  }, []);
 
   const items = work.items;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -53,21 +54,14 @@ export default function WorkPage() {
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
 
   const q = query.trim().toLowerCase();
-  const matches = (i: WorkItem) =>
-    !q || [i.key, i.title, i.assignee, i.sprint].some((v) => v.toLowerCase().includes(q));
-  const subtreeMatches = (i: WorkItem): boolean =>
-    matches(i) || (childrenOf.get(i.id) ?? []).some(subtreeMatches);
+  const matches = (i: WorkItem) => !q || [i.key, i.title, i.assignee].some((v) => v.toLowerCase().includes(q));
+  const subtreeMatches = (i: WorkItem): boolean => matches(i) || (childrenOf.get(i.id) ?? []).some(subtreeMatches);
 
-  const roots = useMemo(
-    () =>
-      items
-        .filter((i) => i.type === "epic" || (i.type === "issue" && !i.parent_id))
-        .filter((i) => (filter === "all" || (filter === "epic" ? i.type === "epic" : i.type === "issue")))
-        .filter(subtreeMatches)
-        .sort(byKey),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, filter, q, childrenOf]
-  );
+  const roots = items
+    .filter((i) => i.type === "initiative" || (i.type === "issue" && !i.parent_id))
+    .filter((i) => filter === "all" || i.type === filter)
+    .filter(subtreeMatches)
+    .sort(byKey);
 
   const isOpen = (id: string) => open[id] ?? true;
   const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !isOpen(id) }));
@@ -83,7 +77,6 @@ export default function WorkPage() {
 
   function renderRow(i: WorkItem, depth: number): React.ReactNode {
     const kids = (childrenOf.get(i.id) ?? []).filter(subtreeMatches);
-    const hasKids = kids.length > 0;
     const expanded = isOpen(i.id);
     return (
       <li key={i.id}>
@@ -95,10 +88,10 @@ export default function WorkPage() {
             type="button"
             className="twisty"
             aria-label={expanded ? "Collapse" : "Expand"}
-            onClick={() => hasKids && toggle(i.id)}
-            disabled={!hasKids}
+            onClick={() => kids.length > 0 && toggle(i.id)}
+            disabled={kids.length === 0}
           >
-            {hasKids ? (expanded ? "▾" : "▸") : ""}
+            {kids.length > 0 ? (expanded ? "▾" : "▸") : ""}
           </button>
           <button type="button" className="tree-main" onClick={() => setSelectedId(i.id)}>
             <span className={`type-tag type-${i.type}`}>{TYPE_LABEL[i.type]}</span>
@@ -107,7 +100,7 @@ export default function WorkPage() {
             <span className={`dot dot-${statusClass(i.status)}`} title={i.status} />
           </button>
         </div>
-        {hasKids && expanded && <ul className="tree">{kids.map((k) => renderRow(k, depth + 1))}</ul>}
+        {kids.length > 0 && expanded && <ul className="tree">{kids.map((k) => renderRow(k, depth + 1))}</ul>}
       </li>
     );
   }
@@ -128,27 +121,27 @@ export default function WorkPage() {
               aria-label="Search work"
             />
             <div className="segmented" role="tablist">
-              {(["all", "epic", "issue"] as const).map((f) => (
+              {(["all", "initiative", "issue"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   className={filter === f ? "seg active" : "seg"}
                   onClick={() => setFilter(f)}
                 >
-                  {f === "all" ? "All" : f === "epic" ? "Epics" : "Issues"}
+                  {f === "all" ? "All" : f === "initiative" ? "Initiatives" : "Issues"}
                 </button>
               ))}
             </div>
           </div>
 
           <ul className="tree">
-            {work.loaded && items.length === 0 && <li className="muted-line">Nothing yet. Add an epic below.</li>}
+            {work.loaded && items.length === 0 && <li className="muted-line">Nothing yet. Add an initiative below.</li>}
             {roots.map((r) => renderRow(r, 0))}
           </ul>
 
           <form onSubmit={create} className="new-item">
             <select value={newType} onChange={(e) => setNewType(e.target.value as ItemType)} aria-label="Type">
-              <option value="epic">Epic</option>
+              <option value="initiative">Initiative</option>
               <option value="issue">Issue</option>
             </select>
             <input
@@ -163,8 +156,7 @@ export default function WorkPage() {
 
         <section className="detail">
           {work.error && <p className="error">{work.error}</p>}
-
-          {!selected && <p className="muted-line">Select an epic, issue, or subtask to see its details.</p>}
+          {!selected && <p className="muted-line">Select an initiative, issue, or subtask to see its details.</p>}
 
           {selected && (
             <ItemView
@@ -172,8 +164,9 @@ export default function WorkPage() {
               item={selected}
               parent={selected.parent_id ? byId.get(selected.parent_id) ?? null : null}
               columns={work.columns}
+              sprints={sprints.sprints}
               children={childrenOf.get(selected.id) ?? []}
-              docs={docs.docs.filter((d) => d.work_item_id === selected.id)}
+              requests={reqs.rows.filter((r) => r.initiative_id === selected.id)}
               onSelect={setSelectedId}
               onPatch={(p) => work.update(selected.id, p)}
               onEditTitle={() => setEditingTitle(true)}
@@ -183,12 +176,10 @@ export default function WorkPage() {
                 const id = await work.create(childType, title, selected.id, selected.quarter);
                 if (id) setSelectedId(id);
               }}
-              onNewDoc={async (kind) => {
-                const id = await docs.create(kind, `${selected.key} ${kind === "prd" ? "PRD" : "notes"}`, selected.id);
-                if (id) router.push(`/docs/${id}`);
-              }}
               onDelete={async () => {
-                if (!window.confirm(`Delete ${selected.key} and everything under it?`)) return;
+                const n = (childrenOf.get(selected.id) ?? []).length;
+                const msg = n > 0 ? `Delete ${selected.key} and its ${n} item(s)?` : `Delete ${selected.key}?`;
+                if (!window.confirm(msg)) return;
                 setSelectedId(selected.parent_id);
                 await work.remove(selected.id);
               }}
@@ -212,30 +203,30 @@ function ItemView({
   item,
   parent,
   columns,
+  sprints,
   children,
-  docs,
+  requests,
   onSelect,
   onPatch,
   onEditTitle,
   onAddChild,
-  onNewDoc,
   onDelete,
 }: {
   item: WorkItem;
   parent: WorkItem | null;
   columns: string[];
+  sprints: Sprint[];
   children: WorkItem[];
-  docs: { id: string; kind: "prd" | "note" | "doc"; title: string }[];
+  requests: RequestRow[];
   onSelect: (id: string) => void;
   onPatch: (p: Partial<WorkItem>) => void;
   onEditTitle: () => void;
   onAddChild: (title: string) => void;
-  onNewDoc: (kind: "prd" | "note" | "doc") => void;
   onDelete: () => void;
 }) {
   const [childTitle, setChildTitle] = useState("");
-  const childLabel = item.type === "epic" ? "Issues" : item.type === "issue" ? "Subtasks" : null;
   const quarters = quarterOptions();
+  const childLabel = item.type === "initiative" ? "Issues" : item.type === "issue" ? "Subtasks" : null;
   const done = children.filter((c) => c.status === "Done").length;
 
   return (
@@ -262,18 +253,18 @@ function ItemView({
         <PrioritySelect value={item.priority} label="Priority" onChange={(p) => onPatch({ priority: p })} />
         <label className="field">
           <span className="field-label">Assignee</span>
-          <SavedInput
-            value={item.assignee}
-            placeholder="Unassigned"
-            label="Assignee"
-            onSave={(v) => onPatch({ assignee: v })}
-          />
+          <SavedInput value={item.assignee} placeholder="Unassigned" label="Assignee" onSave={(v) => onPatch({ assignee: v })} />
         </label>
         <label className="field">
           <span className="field-label">Sprint</span>
-          <SavedInput value={item.sprint} placeholder="None" label="Sprint" onSave={(v) => onPatch({ sprint: v })} />
+          <SprintPicker
+            value={item.sprint_id}
+            sprints={sprints}
+            label="Sprint"
+            onChange={(id) => onPatch({ sprint_id: id })}
+          />
         </label>
-        {item.type !== "subtask" && (
+        {item.type === "initiative" && (
           <label className="field">
             <span className="field-label">Planned for</span>
             <select value={item.quarter} onChange={(e) => onPatch({ quarter: e.target.value })}>
@@ -298,53 +289,46 @@ function ItemView({
         />
       </div>
 
-      {item.type !== "subtask" && (
+      <div className="block">
+        <h3 className="block-title">Visibility to requesters</h3>
+        <label className="check">
+          <input type="checkbox" checked={item.is_public} onChange={(e) => onPatch({ is_public: e.target.checked })} />
+          {item.type === "initiative"
+            ? "Requesters linked to this initiative can see its quarter, progress, and public issues"
+            : "Requesters linked to the initiative can see this issue as a task"}
+        </label>
+        {item.type === "initiative" && (
+          <SavedArea
+            value={item.public_summary}
+            placeholder="A short summary requesters will read"
+            label="Public summary"
+            onSave={(v) => onPatch({ public_summary: v })}
+          />
+        )}
+      </div>
+
+      {item.type === "initiative" && (
         <div className="block">
-          <h3 className="block-title">Requester visibility</h3>
-          <label className="check">
-            <input type="checkbox" checked={item.is_public} onChange={(e) => onPatch({ is_public: e.target.checked })} />
-            {item.type === "epic"
-              ? "Show this epic's planned quarter, progress, and public issues to linked requesters"
-              : "Show this issue as a task to requesters linked to its epic"}
-          </label>
-          {item.type === "epic" && (
-            <SavedArea
-              value={item.public_summary}
-              placeholder="A short, public summary requesters will read"
-              label="Public summary"
-              onSave={(v) => onPatch({ public_summary: v })}
-            />
+          <h3 className="block-title">
+            Requests <span className="count">{requests.length}</span>
+          </h3>
+          {requests.length === 0 && <p className="muted-line">No requests are linked to this initiative yet.</p>}
+          {requests.length > 0 && (
+            <ul className="list-plain">
+              {requests.map((r) => (
+                <li key={r.id}>
+                  <a href={`/requests?id=${r.id}`} className="child-row">
+                    <span className="key">{r.key}</span>
+                    <span className="row-title">{r.title}</span>
+                    <span className="row-meta">{r.profiles?.role === "external" ? "External" : "Internal"}</span>
+                    <span className={`pill pill-${statusClass(r.status)}`}>{r.status}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
-
-      <div className="block">
-        <div className="block-head">
-          <h3 className="block-title">
-            Docs <span className="count">{docs.length}</span>
-          </h3>
-          <div className="doc-actions">
-            <button type="button" className="link" onClick={() => onNewDoc("prd")}>
-              + PRD
-            </button>
-            <button type="button" className="link" onClick={() => onNewDoc("note")}>
-              + Note
-            </button>
-          </div>
-        </div>
-        {docs.length > 0 && (
-          <ul className="list-plain">
-            {docs.map((d) => (
-              <li key={d.id}>
-                <Link href={`/docs/${d.id}`} className="doc-row">
-                  <span className="type-tag">{DOC_LABEL[d.kind]}</span>
-                  <span>{d.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
 
       {childLabel && (
         <div className="block">
@@ -384,8 +368,8 @@ function ItemView({
             <input
               value={childTitle}
               onChange={(e) => setChildTitle(e.target.value)}
-              placeholder={`Add ${item.type === "epic" ? "an issue" : "a subtask"}`}
-              aria-label={`New ${item.type === "epic" ? "issue" : "subtask"} title`}
+              placeholder={`Add ${item.type === "initiative" ? "an issue" : "a subtask"}`}
+              aria-label={`New ${item.type === "initiative" ? "issue" : "subtask"} title`}
             />
             <button type="submit">Add</button>
           </form>

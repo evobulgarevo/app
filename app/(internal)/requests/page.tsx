@@ -1,28 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { REQUEST_STATUSES, RequestRow, byKey, statusClass, useRequests, useWork } from "@/lib/board";
-import { AutoGrow } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { REQUEST_STATUSES, RequestRow, Sprint, WorkItem, byKey, statusClass, useRequests, useSprints, useWork } from "@/lib/board";
+import { AutoGrow, SprintPicker } from "@/components/ui";
 
 // Text that saves when you leave the box, so typing does not write every key.
-function SavedText({
-  value,
-  onSave,
-  placeholder,
-  label,
-}: {
-  value: string;
-  onSave: (v: string) => void;
-  placeholder: string;
-  label: string;
-}) {
+function SavedText({ value, onSave, placeholder, label }: { value: string; onSave: (v: string) => void; placeholder: string; label: string }) {
   const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
   return (
     <AutoGrow
       value={draft}
       placeholder={placeholder}
       label={label}
-      onChange={(v) => setDraft(v)}
+      onChange={setDraft}
       onBlur={() => {
         if (draft !== value) onSave(draft);
       }}
@@ -33,21 +24,23 @@ function SavedText({
 export default function RequestsPage() {
   const reqs = useRequests();
   const work = useWork();
+  const sprints = useSprints();
   const [filter, setFilter] = useState("All");
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const epics = useMemo(() => work.items.filter((i) => i.type === "epic").sort(byKey), [work.items]);
-  const rows = useMemo(
-    () => reqs.rows.filter((r) => filter === "All" || r.status === filter),
-    [reqs.rows, filter]
-  );
+  // Open a request directly from a link, e.g. /requests?id=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) setOpenId(id);
+  }, []);
+
+  const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
+  const rows = reqs.rows.filter((r) => filter === "All" || r.status === filter);
 
   return (
     <>
       <h1 className="page-title">Requests</h1>
-      <p className="board-meta">
-        Requests from users. Public updates are visible to the requester. Internal notes are not.
-      </p>
+      <p className="board-meta">Public updates and visible tasks go to the requester. Internal notes never do.</p>
 
       <div className="board-bar">
         <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status">
@@ -71,8 +64,11 @@ export default function RequestsPage() {
             row={r}
             open={openId === r.id}
             onToggle={() => setOpenId(openId === r.id ? null : r.id)}
-            epics={epics.map((e) => ({ id: e.id, key: e.key, title: e.title }))}
+            initiatives={initiatives.map((i) => ({ id: i.id, key: i.key, title: i.title }))}
+            tasks={work.items}
+            sprints={sprints.sprints}
             onPatch={(p) => reqs.update(r.id, p)}
+            onItemPatch={(id, p) => work.update(id, p)}
           />
         ))}
       </ul>
@@ -84,21 +80,33 @@ function RequestItem({
   row,
   open,
   onToggle,
-  epics,
+  initiatives,
+  tasks,
+  sprints,
   onPatch,
+  onItemPatch,
 }: {
   row: RequestRow;
   open: boolean;
   onToggle: () => void;
-  epics: { id: string; key: string; title: string }[];
+  initiatives: { id: string; key: string; title: string }[];
+  tasks: WorkItem[];
+  sprints: Sprint[];
   onPatch: (p: Partial<RequestRow>) => void;
+  onItemPatch: (id: string, p: { is_public: boolean }) => void;
 }) {
+  const external = row.profiles?.role === "external";
+  const who = row.profiles?.name || row.profiles?.email || "Unknown";
+  const linked = row.initiative_id ? tasks.find((t) => t.id === row.initiative_id) : undefined;
+  const issues = linked ? tasks.filter((t) => t.parent_id === linked.id && t.type === "issue").sort(byKey) : [];
+
   return (
     <li className="request">
       <button type="button" className="child-row" onClick={onToggle}>
+        <span className={`tag ${external ? "tag-external" : "tag-internal"}`}>{external ? "External" : "Internal"}</span>
         <span className="key">{row.key}</span>
         <span className="row-title">{row.title}</span>
-        <span className="row-meta">{row.profiles?.name || row.profiles?.email || "Unknown"}</span>
+        <span className="row-meta">{who}</span>
         <span className={`pill pill-${statusClass(row.status)}`}>{row.status}</span>
       </button>
 
@@ -107,11 +115,7 @@ function RequestItem({
           <div className="meta">
             <label className="field">
               <span className="field-label">Status</span>
-              <select
-                className={`status status-${statusClass(row.status)}`}
-                value={row.status}
-                onChange={(e) => onPatch({ status: e.target.value })}
-              >
+              <select className={`status status-${statusClass(row.status)}`} value={row.status} onChange={(e) => onPatch({ status: e.target.value })}>
                 {REQUEST_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -120,15 +124,19 @@ function RequestItem({
               </select>
             </label>
             <label className="field">
-              <span className="field-label">Planned under epic</span>
+              <span className="field-label">Initiative</span>
               <select value={row.initiative_id ?? ""} onChange={(e) => onPatch({ initiative_id: e.target.value || null })}>
-                <option value="">Not planned yet</option>
-                {epics.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.key} {e.title}
+                <option value="">Not linked</option>
+                {initiatives.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.key} {i.title}
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Sprint</span>
+              <SprintPicker value={row.sprint_id} sprints={sprints} label="Sprint" onChange={(id) => onPatch({ sprint_id: id })} />
             </label>
           </div>
 
@@ -137,24 +145,42 @@ function RequestItem({
             <p className="request-text">{row.description || "No description."}</p>
           </div>
 
+          {linked && (
+            <div className="block">
+              <h3 className="block-title">What this request depends on</h3>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={linked.is_public}
+                  onChange={(e) => onItemPatch(linked.id, { is_public: e.target.checked })}
+                />
+                Requester can see the initiative {linked.key} and its progress
+              </label>
+              {issues.length === 0 && <p className="muted-line">No issues under {linked.key} yet.</p>}
+              <ul className="list-plain">
+                {issues.map((t) => (
+                  <li key={t.id} className="vis-row">
+                    <label className="check">
+                      <input type="checkbox" checked={t.is_public} onChange={(e) => onItemPatch(t.id, { is_public: e.target.checked })} aria-label={`Show ${t.key} to requester`} />
+                    </label>
+                    <span className="key">{t.key}</span>
+                    <span className="row-title">{t.title}</span>
+                    <span className={`pill pill-${statusClass(t.status)}`}>{t.status}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted-line">Tick an issue to show it to the requester as one of the tasks needed.</p>
+            </div>
+          )}
+
           <div className="block">
             <h3 className="block-title">Public update · the requester sees this</h3>
-            <SavedText
-              value={row.public_update}
-              placeholder="A progress update for the requester"
-              label="Public update"
-              onSave={(v) => onPatch({ public_update: v })}
-            />
+            <SavedText value={row.public_update} placeholder="A progress update for the requester" label="Public update" onSave={(v) => onPatch({ public_update: v })} />
           </div>
 
           <div className="block">
             <h3 className="block-title">Internal notes · never shown to the requester</h3>
-            <SavedText
-              value={row.internal_notes}
-              placeholder="Internal notes"
-              label="Internal notes"
-              onSave={(v) => onPatch({ internal_notes: v })}
-            />
+            <SavedText value={row.internal_notes} placeholder="Internal notes" label="Internal notes" onSave={(v) => onPatch({ internal_notes: v })} />
           </div>
         </div>
       )}
