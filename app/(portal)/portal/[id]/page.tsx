@@ -72,6 +72,21 @@ export default function RequestDetailPage() {
       </div>
 
       <div className="block">
+        <h3 className="block-title">Activity</h3>
+        {req.timeline.length === 0 && <p className="muted-line">Nothing yet.</p>}
+        <ul className="timeline">
+          {req.timeline.map((t, i) => (
+            <li key={`${t.at}-${i}`} className="timeline-item">
+              <span className="timeline-time">
+                {new Date(t.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </span>
+              <span className="timeline-text">{t.message}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="block">
         <h3 className="block-title">Your request</h3>
         <p className="request-text">{req.description || "No details."}</p>
       </div>

@@ -25,7 +25,7 @@ export default function MyRequestsPage() {
               <span className="key">{r.key}</span>
               <span className="row-title">{r.title}</span>
               <span className="row-meta">
-                {r.planned_quarter ? quarterLabel(r.planned_quarter) : "Not planned"}
+                {r.planned_sprint || (r.planned_quarter ? quarterLabel(r.planned_quarter) : "Not planned")}
                 {r.plan ? ` · ${r.plan.done}/${r.plan.total} tasks` : ""}
               </span>
               <span className={`pill pill-${statusClass(r.status)}`}>{r.status}</span>

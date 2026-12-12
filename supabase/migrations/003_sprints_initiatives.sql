@@ -84,3 +84,5 @@ grant execute on function public.portal_list_requests() to authenticated;
 
 -- 004 (applied separately): where a request came from, set explicitly. Defaults to client.
 alter table public.requests add column if not exists origin text not null default 'client' check (origin in ('client', 'internal'));
+
+-- 005 (applied separately): requester-visible timeline. request_events is written by triggers and read only through portal_list_requests(), which now returns timeline.

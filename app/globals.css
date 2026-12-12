@@ -1717,6 +1717,40 @@ select option {
   font-size: 0.75rem;
 }
 
+/* ---------- Requester timeline ---------- */
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.timeline-time {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.timeline-text {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .timeline-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
 /* Login */
 
 .login {

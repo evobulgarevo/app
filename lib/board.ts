@@ -95,6 +95,7 @@ export type PortalRequest = {
   created_at: string;
   updated_at: string;
   plan: PortalPlan;
+  timeline: { at: string; message: string }[];
 };
 
 /* ---------- helpers ---------- */
@@ -315,8 +316,15 @@ export function usePortalRequests() {
     setLoaded(true);
   }, []);
 
+  // Refresh every 30 seconds and when the window regains focus, so updates from the team appear.
   useEffect(() => {
     load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener("focus", load);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
   }, [load]);
 
   return { rows, loaded, error };
