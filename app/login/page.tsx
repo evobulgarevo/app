@@ -5,6 +5,7 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { homeFor, useMe } from "@/lib/auth";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import ThemeSwitch from "@/components/ThemeSwitch";
 
 export default function LoginPage() {
   const me = useMe();
@@ -31,6 +32,7 @@ export default function LoginPage() {
 
   return (
     <main className="login">
+      <ThemeSwitch className="login-theme" />
       <div className="login-card">
         <h1 className="brand">BOFFO_</h1>
         <p className="muted-line">Sign in to see your requests or the internal workspace.</p>

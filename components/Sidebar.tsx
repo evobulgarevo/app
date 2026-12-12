@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import ThemeSwitch from "@/components/ThemeSwitch";
 
 export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus";
 export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
@@ -50,7 +51,10 @@ export default function Sidebar({ items, footer }: { items: NavItem[]; footer?: 
           );
         })}
       </ul>
-      {footer && <div className="side-foot">{footer}</div>}
+      <div className="side-foot">
+        <ThemeSwitch />
+        {footer}
+      </div>
     </nav>
   );
 }

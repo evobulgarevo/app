@@ -3,18 +3,62 @@
    (status, client vs internal). Motion is short and soft. */
 
 :root {
+  /* Light theme (default) */
+  --bg: #fafafb;
+  --panel: #f2f2f5;
+  --raised: #ffffff;
+  --hover: #e9e9ee;
+  --line: #e0e0e6;
+  --line-soft: #ebebef;
+  --line-strong: #cacad2;
+  --fg: #18181b;
+  --fg-2: #3f3f46;
+  --muted: #6b6b76;
+  --faint: #9b9ba5;
+  --accent: #6e5ae6;
+  --accent-hover: #5b47d6;
+  --accent-2: #a596ff;
+  --accent-soft: rgba(110, 90, 230, 0.1);
+  --on-accent: #ffffff;
+  --client: #0e9a7e;
+  --client-soft: rgba(14, 154, 126, 0.1);
+  --internal: #4562e0;
+  --internal-soft: rgba(69, 98, 224, 0.1);
+  --good: #1f9d57;
+  --warn: #c27a10;
+  --danger: #d64545;
+  --todo: #8a8a94;
+  --shadow: 0 6px 18px rgba(20, 20, 40, 0.08);
+  --shadow-strong: 0 18px 50px rgba(20, 20, 40, 0.16);
+  --overlay: rgba(20, 20, 30, 0.3);
+  --glow: rgba(110, 90, 230, 0.1);
+  --radius: 10px;
+  --radius-sm: 7px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 120ms;
+  --med: 180ms;
+  --sidebar: 212px;
+  color-scheme: light;
+}
+
+/* Dark theme (chosen in the menu, remembered on this device) */
+:root[data-theme="dark"] {
   --bg: #0c0c0e;
   --panel: #121215;
   --raised: #17171b;
   --hover: #1c1c21;
   --line: #26262c;
   --line-soft: #1d1d22;
+  --line-strong: #34343b;
   --fg: #ededf0;
   --fg-2: #b4b4bd;
   --muted: #85858f;
   --faint: #5a5a63;
   --accent: #9d8cff;
+  --accent-hover: #ab9cff;
+  --accent-2: #c1b6ff;
   --accent-soft: rgba(157, 140, 255, 0.14);
+  --on-accent: #111111;
   --client: #3fd0b1;
   --client-soft: rgba(63, 208, 177, 0.13);
   --internal: #8fa6ff;
@@ -22,13 +66,18 @@
   --good: #5ad08a;
   --warn: #f2b45a;
   --danger: #ff8a8a;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --fast: 120ms;
-  --med: 180ms;
-  --sidebar: 212px;
+  --todo: #9a9aa4;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --shadow-strong: 0 20px 56px rgba(0, 0, 0, 0.55);
+  --overlay: rgba(0, 0, 0, 0.55);
+  --glow: rgba(157, 140, 255, 0.12);
   color-scheme: dark;
+}
+
+/* Colours ease over when the theme is switched. */
+html.theme-switching *,
+html.theme-switching *::before {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important;
 }
 
 * {
@@ -115,7 +164,7 @@ select {
 input:hover,
 textarea:hover,
 select:hover {
-  border-color: #33333a;
+  border-color: var(--line-strong);
 }
 
 input:focus,
@@ -228,7 +277,7 @@ textarea {
 
 .btn:hover {
   background: var(--hover);
-  border-color: #34343b;
+  border-color: var(--line-strong);
 }
 
 .btn:active,
@@ -240,12 +289,12 @@ textarea {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #111;
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
-  background: #ab9cff;
-  border-color: #ab9cff;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .btn-ghost {
@@ -382,7 +431,7 @@ textarea {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: #111;
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
@@ -476,7 +525,7 @@ textarea {
   border-radius: var(--radius);
   background: var(--raised);
   border: 1px solid var(--line);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-strong);
   animation: rise var(--med) var(--ease);
 }
 
@@ -655,9 +704,9 @@ textarea {
 }
 
 .tab.active {
-  background: var(--hover);
+  background: var(--raised);
   color: var(--fg);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .tab-count {
@@ -673,7 +722,7 @@ textarea {
 
 .status-to-do,
 .status-submitted {
-  --c: #9a9aa4;
+  --c: var(--todo);
 }
 
 .status-under-review {
@@ -765,7 +814,7 @@ textarea {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), #c1b6ff);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
   transition: width 400ms var(--ease);
 }
 
@@ -1317,7 +1366,7 @@ textarea.doc-text:focus {
 }
 
 .task-title:hover {
-  color: #fff;
+  color: var(--accent);
 }
 
 .task-title-static:hover {
@@ -1423,7 +1472,7 @@ textarea.doc-text:focus {
   justify-content: center;
   font-size: 11px;
   font-weight: 800;
-  color: #111;
+  color: var(--on-accent);
   transition: background var(--fast), border-color var(--fast), transform var(--fast) var(--ease);
 }
 
@@ -1567,7 +1616,7 @@ textarea.doc-text:focus {
 .pcard:hover {
   border-color: var(--line);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow);
 }
 
 .pcard:active {
@@ -1720,7 +1769,7 @@ textarea.doc-text:focus {
   border-radius: var(--radius);
   background: var(--raised);
   border: 1px solid var(--line);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-strong);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1758,7 +1807,7 @@ textarea.doc-text:focus {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: flex-start;
@@ -1776,7 +1825,7 @@ textarea.doc-text:focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-strong);
   animation: pop var(--med) var(--ease);
 }
 
@@ -1908,7 +1957,7 @@ textarea.doc-text:focus {
   justify-content: center;
   font-size: 11px;
   font-weight: 800;
-  color: #111;
+  color: var(--on-accent);
 }
 
 .stage.done .stage-dot {
@@ -2032,7 +2081,7 @@ textarea.doc-text:focus {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(600px 400px at 50% 30%, rgba(157, 140, 255, 0.12), transparent 70%), var(--bg);
+  background: radial-gradient(600px 400px at 50% 30%, var(--glow), transparent 70%), var(--bg);
 }
 
 .login-card {
@@ -2044,8 +2093,9 @@ textarea.doc-text:focus {
   text-align: center;
   padding: 36px 28px;
   border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--line-soft);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   animation: pop var(--med) var(--ease);
 }
 
@@ -2063,13 +2113,56 @@ textarea.doc-text:focus {
   padding: 11px 16px;
   border-radius: var(--radius-sm);
   background: var(--fg);
-  color: #111;
+  color: var(--bg);
   font-weight: 600;
-  transition: background var(--fast), transform var(--fast) var(--ease);
+  transition: opacity var(--fast), transform var(--fast) var(--ease);
 }
 
 .google:hover {
-  background: #fff;
+  opacity: 0.88;
+}
+
+/* theme switch in the menu */
+.theme-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+}
+
+.theme-switch button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  transition: background var(--fast), color var(--fast);
+}
+
+.theme-switch button:hover {
+  color: var(--fg);
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.theme-icon {
+  display: none;
+}
+
+.login-theme {
+  position: fixed;
+  top: 16px;
+  right: 16px;
 }
 
 .google:active {
