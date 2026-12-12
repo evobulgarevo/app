@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Block, Doc, DocMeta, TEMPLATES, Template, block, loadDoc, saveDoc, useDocs } from "@/lib/docs";
 import { byKey, useWork } from "@/lib/board";
 import { QuickAdd } from "@/components/ui";
@@ -31,6 +32,8 @@ export default function DocsPage() {
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const booted = useRef(false);
+  const params = useSearchParams();
+  const linked = params.get("page");
 
   const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
   const iniById = useMemo(() => new Map(initiatives.map((i) => [i.id, i])), [initiatives]);
@@ -46,6 +49,12 @@ export default function DocsPage() {
     if (start) select(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docsApi.loaded]);
+
+  // Follow links to a page, e.g. from search, while Docs is already open.
+  useEffect(() => {
+    if (docsApi.loaded && linked && linked !== selectedId && docsApi.docs.some((d) => d.id === linked)) setSelectedId(linked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked, docsApi.loaded]);
 
   function select(id: string) {
     setSelectedId(id);

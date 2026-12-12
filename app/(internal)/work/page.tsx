@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   RequestRow,
   WorkItem,
@@ -25,6 +26,7 @@ const LIST_LIMIT = 8;
 // Initiatives: a slim list on the left, the chosen initiative in the middle,
 // and a drawer on the right for the task you open.
 export default function InitiativesPage() {
+  const params = useSearchParams();
   const work = useWork();
   const sprintsApi = useSprints();
   const reqs = useRequests();
@@ -43,8 +45,8 @@ export default function InitiativesPage() {
 
   // Open an item from a link such as /work?item=<id>.
   useEffect(() => {
-    setLinkId(new URLSearchParams(window.location.search).get("item"));
-  }, []);
+    setLinkId(params.get("item"));
+  }, [params]);
   useEffect(() => {
     if (!linkId || !work.loaded) return;
     const it = byId.get(linkId);

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Sprint, WorkItem } from "@/lib/board";
-import { Comments, PrioritySelect, QuickAdd, SavedArea, SavedInput, SprintPicker, StatusSelect, StatusToggle } from "@/components/ui";
+import { useState } from "react";
+import Drawer from "@/components/Drawer";
+import { Sprint, WorkItem, byKey, useWork } from "@/lib/board";
+import { Comments, PrioritySelect, QuickAdd, SavedArea, SavedInput, SprintPicker, StatusSelect, StatusToggle, TitleDialog } from "@/components/ui";
 
 type Patch = (id: string, p: Partial<WorkItem>) => void;
 
@@ -183,6 +185,55 @@ export function TaskPanel({
           Delete task
         </button>
       </div>
+    </>
+  );
+}
+
+// The task drawer with everything it needs, for pages that only show cards.
+// Opening a subtask opens its task.
+export function TaskDrawer({
+  work,
+  sprints,
+  itemId,
+  onClose,
+}: {
+  work: ReturnType<typeof useWork>;
+  sprints: Sprint[];
+  itemId: string | null;
+  onClose: () => void;
+}) {
+  const [renaming, setRenaming] = useState<WorkItem | null>(null);
+  const byId = new Map(work.items.map((i) => [i.id, i]));
+  const picked = itemId ? byId.get(itemId) : undefined;
+  const task = picked?.type === "subtask" && picked.parent_id ? byId.get(picked.parent_id) : picked?.type === "issue" ? picked : undefined;
+
+  async function remove(item: WorkItem) {
+    const n = work.items.filter((i) => i.parent_id === item.id).length;
+    const what = item.type === "issue" ? "task" : "subtask";
+    if (!window.confirm(n > 0 ? `Delete this ${what} and the ${n} item(s) under it?` : `Delete this ${what}?`)) return;
+    if (item.id === task?.id) onClose();
+    await work.remove(item.id);
+  }
+
+  return (
+    <>
+      <Drawer open={!!task} onClose={onClose} label="Task" contentKey={task?.id}>
+        {task && (
+          <TaskPanel
+            task={task}
+            initiative={task.parent_id ? byId.get(task.parent_id) : undefined}
+            subtasks={work.items.filter((i) => i.parent_id === task.id).sort(byKey)}
+            columns={work.columns}
+            sprints={sprints}
+            onClose={onClose}
+            onPatch={(id, p) => work.update(id, p)}
+            onAddSubtask={(title) => work.create("subtask", title, task.id)}
+            onRemove={remove}
+            onRename={setRenaming}
+          />
+        )}
+      </Drawer>
+      {renaming && <TitleDialog title={renaming.title} onSave={(t) => work.update(renaming.id, { title: t })} onClose={() => setRenaming(null)} />}
     </>
   );
 }

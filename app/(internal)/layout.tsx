@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
+import CommandPalette from "@/components/CommandPalette";
 
 const items: NavItem[] = [
   { href: "/activity", label: "Home", icon: "home" },
@@ -39,11 +40,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   const navItems = items.map((i) => (i.href === "/requests" ? { ...i, badge: count } : i));
   return (
     <div className="layout">
-      <Sidebar items={navItems} footer={<Footer />} />
+      <Sidebar items={navItems} footer={<Footer />} search />
       <main className="content">
         <NewRequestAlerts onNew={refresh} />
         {children}
       </main>
+      <CommandPalette />
     </div>
   );
 }

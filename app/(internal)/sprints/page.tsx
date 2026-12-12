@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   DEFAULT_COLUMNS,
@@ -17,6 +18,7 @@ import {
   useWork,
 } from "@/lib/board";
 import { StatusToggle } from "@/components/ui";
+import { TaskDrawer } from "@/components/TaskPanel";
 
 type Card = {
   id: string;
@@ -44,6 +46,7 @@ export default function SprintsPage() {
   const sprintsApi = useSprints();
   const [view, setView] = useState<"plan" | "board">("plan");
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("view") === "board") setView("board");
@@ -140,7 +143,7 @@ export default function SprintsPage() {
       {(work.error || reqs.error || sprintsApi.error) && <p className="error">{work.error || reqs.error || sprintsApi.error}</p>}
 
       {view === "plan" && (
-        <div className="lanes">
+        <div className="lanes" data-drawer-keep>
           {lanes.map((lane, li) => (
             <Lane
               key={lane.key}
@@ -164,12 +167,16 @@ export default function SprintsPage() {
               rightName={li < 2 ? lanes[li + 1].title : ""}
               onMove={move}
               sprintName={(id) => (id ? sprintById.get(id)?.name ?? "" : "")}
+              openId={openId}
+              onOpen={(id) => setOpenId(openId === id ? null : id)}
             />
           ))}
         </div>
       )}
 
-      {view === "board" && <SprintBoard work={work} sprints={upcoming} first={first} />}
+      {view === "board" && <SprintBoard work={work} sprints={upcoming} first={first} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)} />}
+
+      <TaskDrawer work={work} sprints={sprintsApi.sprints} itemId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -191,6 +198,8 @@ function Lane({
   rightName,
   onMove,
   sprintName,
+  openId,
+  onOpen,
 }: {
   title: string;
   sprint: Sprint | undefined;
@@ -208,6 +217,8 @@ function Lane({
   rightName: string;
   onMove: (c: Card, sprintId: string | null) => void;
   sprintName: (id: string | null) => string;
+  openId: string | null;
+  onOpen: (id: string) => void;
 }) {
   const [over, setOver] = useState(false);
   const work = cards.filter((c) => c.kind === "task" || c.kind === "subtask");
@@ -265,7 +276,7 @@ function Lane({
           {cards.map((c) => (
             <li
               key={c.id}
-              className={`pcard ${c.done ? "is-done" : ""}`}
+              className={`pcard ${c.done ? "is-done" : ""} ${openId === c.id ? "selected" : ""}`}
               draggable
               onDragStart={(e) => {
                 e.dataTransfer.setData("text/plain", c.id);
@@ -276,7 +287,15 @@ function Lane({
                 <span className={`kind kind-${c.kind}`}>{KIND_LABEL[c.kind]}</span>
                 <span className={`dot status-${statusClass(c.status)}`} title={c.status} />
               </div>
-              <div className="pcard-title"><span className="key">{c.key}</span> {c.title}</div>
+              {c.item ? (
+                <button type="button" className="pcard-title pcard-open" onClick={() => onOpen(c.id)}>
+                  <span className="key">{c.key}</span> {c.title}
+                </button>
+              ) : (
+                <Link href={`/requests?id=${c.id}`} className="pcard-title pcard-open">
+                  <span className="key">{c.key}</span> {c.title}
+                </Link>
+              )}
               {(c.context || (isBacklog && c.sprintId)) && (
                 <div className="pcard-context">
                   {c.context}
@@ -309,10 +328,14 @@ function SprintBoard({
   work,
   sprints,
   first,
+  openId,
+  onOpen,
 }: {
   work: ReturnType<typeof useWork>;
   sprints: Sprint[];
   first: Sprint | undefined;
+  openId: string | null;
+  onOpen: (id: string) => void;
 }) {
   const [sprintId, setSprintId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -384,7 +407,7 @@ function SprintBoard({
         </details>
       </div>
 
-      <div className="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+      <div className="board" data-drawer-keep style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
         {columns.map((col) => {
           const list = cards.filter((c) => c.status === col);
           return (
@@ -416,7 +439,7 @@ function SprintBoard({
                   return (
                     <li
                       key={c.id}
-                      className={`pcard ${c.status === "Done" ? "is-done" : ""}`}
+                      className={`pcard ${c.status === "Done" ? "is-done" : ""} ${openId === c.id ? "selected" : ""}`}
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData("text/plain", c.id);
@@ -427,7 +450,9 @@ function SprintBoard({
                         <span className={`kind kind-${c.type === "issue" ? "task" : "subtask"}`}>{c.type === "issue" ? "Task" : "Subtask"}</span>
                         <StatusToggle status={c.status} columns={columns} label={c.title} onChange={(s) => work.update(c.id, { status: s })} />
                       </div>
-                      <div className="pcard-title"><span className="key">{c.key}</span> {c.title}</div>
+                      <button type="button" className="pcard-title pcard-open" onClick={() => onOpen(c.id)}>
+                        <span className="key">{c.key}</span> {c.title}
+                      </button>
                       {parent && <div className="pcard-context">{parent.title}</div>}
                       {c.assignee && <div className="pcard-context">{c.assignee}</div>}
                     </li>

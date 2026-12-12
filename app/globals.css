@@ -2764,6 +2764,160 @@ body,
   color: var(--muted);
 }
 
+/* ---------- search ---------- */
+
+.nav-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  transition: border-color var(--fast), color var(--fast);
+}
+
+.nav-search:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.nav-search .nav-label {
+  flex: 1;
+}
+
+.nav-kbd,
+.palette kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--faint);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.palette-backdrop {
+  padding-top: 12vh;
+}
+
+.palette {
+  width: min(600px, calc(100vw - 32px));
+  max-height: 64vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-strong);
+  overflow: hidden;
+  animation: pop var(--med) var(--ease);
+}
+
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--faint);
+}
+
+.palette-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  color: var(--fg);
+  outline: none;
+  padding: 0;
+}
+
+.palette-input input:hover,
+.palette-input input:focus {
+  border: 0;
+}
+
+.palette-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--fg-2);
+}
+
+.palette-item.active {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
+.palette-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-kind {
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.palette-empty {
+  padding: 18px 10px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.palette-foot {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* ---------- clickable cards ---------- */
+
+.pcard-open {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: color var(--fast);
+}
+
+.pcard-open:hover {
+  color: var(--accent);
+}
+
+.pcard.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.task-sprint {
+  white-space: nowrap;
+}
+
 /* ---------- docs ---------- */
 
 .slim-search {
@@ -3265,8 +3419,14 @@ body,
   }
 
   .nav-label,
+  .nav-kbd,
   .side-foot {
     display: none;
+  }
+
+  .nav-search {
+    justify-content: center;
+    padding: 9px;
   }
 
   .nav-badge {

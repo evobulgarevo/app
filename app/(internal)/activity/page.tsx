@@ -14,6 +14,9 @@ import {
   useSprints,
   useWork,
 } from "@/lib/board";
+import { useMe } from "@/lib/auth";
+import { StatusToggle } from "@/components/ui";
+import { TaskDrawer } from "@/components/TaskPanel";
 
 function ago(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -35,11 +38,23 @@ export default function HomePage() {
   const reqs = useRequests();
   const sprintsApi = useSprints();
   const [filter, setFilter] = useState<Filter>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [moreRecent, setMoreRecent] = useState(false);
+  const me = useMe();
 
   const upcoming = upcomingSprints(sprintsApi.sprints);
   const [first, second] = upcoming;
   const byId = new Map(work.items.map((i) => [i.id, i]));
   const waiting = reqs.rows.filter((r) => r.status === "Submitted");
+  const sprintName = new Map(sprintsApi.sprints.map((s) => [s.id, s.name]));
+  const myName = me.name.trim().toLowerCase();
+  // Open work assigned to you, in the planned sprints first.
+  const upcomingIdx = new Map(upcomingSprints(sprintsApi.sprints).map((s, i) => [s.id, i]));
+  const mine = myName
+    ? work.items
+        .filter((i) => i.type !== "initiative" && i.status !== "Done" && i.assignee.trim().toLowerCase() === myName)
+        .sort((a, b) => (upcomingIdx.get(a.sprint_id ?? "") ?? 9) - (upcomingIdx.get(b.sprint_id ?? "") ?? 9) || a.key.localeCompare(b.key, undefined, { numeric: true }))
+    : [];
 
   const tasksIn = (id: string | undefined) => (id ? work.items.filter((i) => i.type !== "initiative" && i.sprint_id === id) : []);
   const firstTasks = tasksIn(first?.id);
@@ -87,7 +102,7 @@ export default function HomePage() {
   ]
     .filter((r) => filter === "all" || (filter === "requests" ? r.kind === "request" : r.kind === "work"))
     .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 25);
+    .slice(0, moreRecent ? 30 : 8);
 
   const loading = !reqs.loaded || !work.loaded;
 
@@ -159,6 +174,35 @@ export default function HomePage() {
         </ul>
       </section>
 
+      {mine.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Your tasks</h2>
+            <span className="count">{mine.length}</span>
+          </div>
+          <ul className="tasks" data-drawer-keep>
+            {mine.map((t) => {
+              const parent = t.parent_id ? byId.get(t.parent_id) : undefined;
+              return (
+                <li key={t.id} className={`task ${openId === t.id ? "selected" : ""}`}>
+                  <div className="task-row">
+                    <StatusToggle status={t.status} columns={work.columns} label={t.title} onChange={(s) => work.update(t.id, { status: s })} />
+                    <button type="button" className="task-title" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
+                      <span className="key">{t.key}</span>
+                      {t.title}
+                    </button>
+                    <span className="task-meta">
+                      {parent && <span className="mini-chip" title={parent.title}>{parent.key}</span>}
+                      <span className="task-sprint">{t.sprint_id ? sprintName.get(t.sprint_id) ?? "" : "Backlog"}</span>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="section">
         <div className="section-head">
           <h2>Recent changes</h2>
@@ -194,7 +238,14 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+        {!moreRecent && !loading && (
+          <button type="button" className="slim-more" onClick={() => setMoreRecent(true)}>
+            Show more
+          </button>
+        )}
       </section>
+
+      <TaskDrawer work={work} sprints={sprintsApi.sprints} itemId={openId} onClose={() => setOpenId(null)} />
 
       {first && !isCurrent(first) && (
         <p className="subtle">No sprint is running today. {first.name} starts {sprintRange(first).split(" – ")[0]}.</p>

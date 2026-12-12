@@ -10,19 +10,33 @@ function currentQuarter() {
   return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
 }
 
-// Roadmap: initiatives by quarter. Drag a card to another quarter, or use its menu.
+// This quarter and the three after it.
+function nextQuarters(n: number) {
+  const d = new Date();
+  let y = d.getFullYear();
+  let q = Math.floor(d.getMonth() / 3) + 1;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(`${y}-Q${q}`);
+    q += 1;
+    if (q > 4) {
+      q = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+// Roadmap: the next four quarters. Drag a card to another quarter, or use its menu.
+// Anything unscheduled or further out waits in Later.
 export default function RoadmapPage() {
   const work = useWork();
-  const [year, setYear] = useState(new Date().getFullYear());
   const [over, setOver] = useState<string | null>(null);
-
-  const years = useMemo(() => {
-    const y = new Date().getFullYear();
-    return [y, y + 1];
-  }, []);
+  const window4 = useMemo(() => nextQuarters(4), []);
   const now = currentQuarter();
   const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byKey), [work.items]);
-  const columns = [...[1, 2, 3, 4].map((q) => `${year}-Q${q}`), ""];
+  const columns = [...window4, ""];
+  const inColumn = (col: string) => (col ? initiatives.filter((i) => i.quarter === col) : initiatives.filter((i) => !window4.includes(i.quarter)));
   const allQuarters = quarterOptions();
 
   function progress(item: WorkItem) {
@@ -36,14 +50,7 @@ export default function RoadmapPage() {
       <header className="page-header page-header-row">
         <div>
           <h1>Roadmap</h1>
-          <p className="subtle">Initiatives by quarter. Clients see the quarter for initiatives you share.</p>
-        </div>
-        <div className="tabs" role="tablist" aria-label="Year">
-          {years.map((y) => (
-            <button key={y} type="button" role="tab" aria-selected={y === year} className={y === year ? "tab active" : "tab"} onClick={() => setYear(y)}>
-              {y}
-            </button>
-          ))}
+          <p className="subtle">The next four quarters. Drag an initiative to plan it. Clients see the quarter of initiatives you share.</p>
         </div>
       </header>
 
@@ -51,11 +58,11 @@ export default function RoadmapPage() {
 
       <div className="roadmap">
         {columns.map((col) => {
-          const list = initiatives.filter((i) => i.quarter === col);
+          const list = inColumn(col);
           return (
             <section
               key={col || "later"}
-              aria-label={col ? quarterLabel(col) : "Unscheduled"}
+              aria-label={col ? quarterLabel(col) : "Later"}
               className={`lane ${over === col ? "drop" : ""} ${col === now ? "lane-now" : ""} ${col === "" ? "lane-backlog" : ""}`}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -71,7 +78,7 @@ export default function RoadmapPage() {
             >
               <header className="lane-head">
                 <div className="lane-title">
-                  <h2>{col ? col.split("-")[1] : "Unscheduled"}</h2>
+                  <h2>{col ? quarterLabel(col) : "Later"}</h2>
                   {col === now && <span className="now">Now</span>}
                   <span className="count">{list.length}</span>
                 </div>
@@ -94,8 +101,9 @@ export default function RoadmapPage() {
                         {item.is_public && <span className="text-client">Shared</span>}
                       </div>
                       <Link href={`/work?item=${item.id}`} className="pcard-title pcard-link">
-                        {item.title}
+                        <span className="key">{item.key}</span> {item.title}
                       </Link>
+                      {col === "" && item.quarter && <span className="pcard-context">Planned for {quarterLabel(item.quarter)}</span>}
                       <span className="bar bar-thin">
                         <span style={{ width: `${p.pct}%` }} />
                       </span>

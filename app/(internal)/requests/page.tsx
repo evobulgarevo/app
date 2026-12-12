@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { REQUEST_STATUSES, RequestRow, WorkItem, byKey, quarterLabel, statusClass, useRequests, useSprints, useWork } from "@/lib/board";
 import { QuickAdd, SavedArea, SprintPicker, TitleDialog } from "@/components/ui";
 import Drawer from "@/components/Drawer";
@@ -15,6 +16,7 @@ type Renaming = { kind: "request"; id: string; title: string } | { kind: "item";
 // Requests look and work exactly like initiatives. The difference is where
 // they come from: a client (green) or the team (blue).
 export default function RequestsPage() {
+  const params = useSearchParams();
   const reqs = useRequests();
   const work = useWork();
   const sprintsApi = useSprints();
@@ -27,8 +29,8 @@ export default function RequestsPage() {
   const [linkId, setLinkId] = useState<string | null>(null);
 
   useEffect(() => {
-    setLinkId(new URLSearchParams(window.location.search).get("id"));
-  }, []);
+    setLinkId(params.get("id"));
+  }, [params]);
   useEffect(() => {
     if (!linkId || !reqs.loaded) return;
     const r = reqs.rows.find((x) => x.id === linkId);

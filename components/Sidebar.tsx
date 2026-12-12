@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import ThemeSwitch from "@/components/ThemeSwitch";
 
-export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc";
+export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc" | "search";
 export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
 
 // Small line icons, drawn inline so there is nothing to load.
@@ -16,6 +17,7 @@ const PATHS: Record<NavIcon, string> = {
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   plus: "M12 5v14M5 12h14",
   doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5",
 };
 
 function Icon({ name }: { name: NavIcon }) {
@@ -26,14 +28,25 @@ function Icon({ name }: { name: NavIcon }) {
   );
 }
 
-export default function Sidebar({ items, footer }: { items: NavItem[]; footer?: React.ReactNode }) {
+export default function Sidebar({ items, footer, search }: { items: NavItem[]; footer?: React.ReactNode; search?: boolean }) {
   const pathname = usePathname();
+  const [mod, setMod] = useState("Ctrl ");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setMod("⌘");
+  }, []);
 
   return (
     <nav className="sidebar" aria-label="Main">
       <Link href={items[0]?.href ?? "/"} className="brand">
         BOFFO<span className="brand-cursor">_</span>
       </Link>
+      {search && (
+        <button type="button" className="nav-search" onClick={() => window.dispatchEvent(new Event("boffo:search"))} title="Search everything">
+          <Icon name="search" />
+          <span className="nav-label">Search</span>
+          <kbd className="nav-kbd">{mod}K</kbd>
+        </button>
+      )}
       <ul className="nav">
         {items.map((item) => {
           const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
