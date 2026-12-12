@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; badge?: number };
 
 export default function Sidebar({
   items,
@@ -56,7 +56,8 @@ export default function Sidebar({
                 className={active ? "nav-link active" : "nav-link"}
                 aria-current={active ? "page" : undefined}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.badge ? <span className="nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span> : null}
               </Link>
             </li>
           );

@@ -1320,6 +1320,66 @@ select option {
   font-weight: 600;
 }
 
+/* ---------- New request alerts and menu badge ---------- */
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nav-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e6c36a;
+  color: #0b0b0c;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #4a3f1f;
+  background: #1f1a0e;
+  color: #e6c36a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+}
+
+.alert-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert .key {
+  color: #e6c36a;
+  margin-right: 4px;
+}
+
+.alert .link {
+  color: #e6c36a;
+  text-decoration: underline;
+}
+
 /* Login */
 
 .login {

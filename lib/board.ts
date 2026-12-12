@@ -269,6 +269,13 @@ export function useRequests() {
 
   useEffect(() => {
     load();
+    const channel = supabase
+      .channel("requests-page")
+      .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => load())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [load]);
 
   async function update(id: string, patch: Partial<RequestRow>) {
