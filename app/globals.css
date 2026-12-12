@@ -211,13 +211,14 @@ select option {
   width: 100%;
   text-align: left;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
   padding: 10px 0;
 }
 
-.item-button .key {
-  order: -1;
+.item-button .item-meta {
+  flex-basis: 100%;
 }
 
 .item-button.active .item-name {

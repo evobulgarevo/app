@@ -483,7 +483,7 @@ export default function InitiativesPage() {
                           aria-expanded={open}
                           aria-label={`Toggle details for ${s.key}`}
                         >
-                          {open ? "▾" : "▸"}
+                          {open ? "Hide" : "Details"}
                         </button>
                         <span className="key">{s.key}</span>
                         <input
