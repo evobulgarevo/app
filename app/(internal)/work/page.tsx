@@ -7,7 +7,7 @@ import {
   initiativePoints,
   RequestRow,
   WorkItem,
-  byKey,
+  byKey, byRank,
   quarterLabel,
   quarterOptions,
   statusClass,
@@ -42,9 +42,10 @@ export default function InitiativesPage() {
   const items = work.items;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const kidsOf = (id: string) => items.filter((i) => i.parent_id === id).sort(byKey);
-  // Soonest quarter first; unscheduled and finished ones last.
-  const rankQ = (i: WorkItem) => (i.status === "Done" ? "9" : i.quarter || "8");
-  const initiatives = items.filter((i) => i.type === "initiative").sort((a, b) => rankQ(a).localeCompare(rankQ(b)) || byKey(a, b));
+  // Priority order from the roadmap; finished ones last.
+  const initiatives = items
+    .filter((i) => i.type === "initiative")
+    .sort((a, b) => Number(a.status === "Done") - Number(b.status === "Done") || byRank(a, b));
   const loose = items.filter((i) => i.type === "issue" && !i.parent_id).sort(byKey);
 
   // Open an item from a link such as /work?item=<id>.
@@ -229,7 +230,7 @@ function InitiativeView({
   return (
     <article className="doc">
       <h2 className="doc-title">
-        <span className="key key-title">{item.key}</span>
+        <span className="key-sup">{item.key}</span>
         {item.title}
       </h2>
       <div className="doc-bar">

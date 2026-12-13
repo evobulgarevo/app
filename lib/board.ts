@@ -46,9 +46,17 @@ export type WorkItem = {
   quarter: string;
   is_public: boolean;
   points: number | null;
+  rank: number | null; // initiative priority, lower comes first
   created_at: string;
   updated_at: string;
 };
+
+// Initiatives in priority order; ones never ranked go last.
+export function byRank(a: WorkItem, b: WorkItem) {
+  const ra = a.rank ?? Number.MAX_SAFE_INTEGER;
+  const rb = b.rank ?? Number.MAX_SAFE_INTEGER;
+  return ra - rb || byKey(a, b);
+}
 
 export type Sprint = {
   id: string;
@@ -243,7 +251,15 @@ export function useWork() {
   async function create(type: ItemType, title: string, parentId: string | null = null, quarter = "") {
     const { data, error: err } = await supabase
       .from("work_items")
-      .insert({ type, title, parent_id: parentId, quarter, status: columns[0] })
+      .insert({
+        type,
+        title,
+        parent_id: parentId,
+        quarter,
+        status: columns[0],
+        // New initiatives go to the bottom of the priority list.
+        ...(type === "initiative" ? { rank: Math.max(0, ...items.filter((i) => i.type === "initiative").map((i) => i.rank ?? 0)) + 1000 } : {}),
+      })
       .select("id")
       .single();
     if (err) setError(err.message);

@@ -247,7 +247,7 @@ function RequestView({
   return (
     <article className="doc">
       <h2 className="doc-title">
-        <span className="key key-title">{row.key}</span>
+        <span className="key-sup">{row.key}</span>
         {row.title}
       </h2>
       <p className="subtle doc-byline">
