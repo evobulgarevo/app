@@ -1,0 +1,111 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import type { Build } from "./types";
+import { errorText } from "./format";
+
+export type FeedSort = "top" | "new" | "mine";
+
+/** A page-by-page list of builds from the feed, with the signed-in player's votes. */
+export function useBuilds(opts: { sort: FeedSort; pageSize: number; meId: string | null }) {
+  const { sort, pageSize, meId } = opts;
+  const [builds, setBuilds] = useState<Build[]>([]);
+  const [voted, setVoted] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState("");
+
+  const fetchPage = useCallback(
+    async (offset: number) => {
+      let q = supabase.from("hx_builds").select("*");
+      if (sort === "mine") {
+        if (!meId) return [] as Build[];
+        q = q.eq("user_id", meId).order("created_at", { ascending: false });
+      } else {
+        q = q.eq("hidden", false);
+        q = sort === "top"
+          ? q.order("likes", { ascending: false }).order("created_at", { ascending: false })
+          : q.order("created_at", { ascending: false });
+      }
+      const { data, error: err } = await q.range(offset, offset + pageSize - 1);
+      if (err) throw err;
+      return (data ?? []) as Build[];
+    },
+    [sort, pageSize, meId],
+  );
+
+  const addVotes = useCallback(
+    async (list: Build[]) => {
+      if (!meId || !list.length) return;
+      const { data } = await supabase
+        .from("hx_build_votes")
+        .select("build_id")
+        .in("build_id", list.map((b) => b.id));
+      setVoted((prev) => {
+        const next = new Set(prev);
+        for (const v of (data ?? []) as { build_id: string }[]) next.add(v.build_id);
+        return next;
+      });
+    },
+    [meId],
+  );
+
+  useEffect(() => {
+    let stop = false;
+    setLoading(true);
+    setError("");
+    fetchPage(0)
+      .then(async (list) => {
+        if (stop) return;
+        setBuilds(list);
+        setHasMore(list.length === pageSize);
+        await addVotes(list);
+      })
+      .catch((e) => !stop && setError(errorText(e)))
+      .finally(() => !stop && setLoading(false));
+    return () => {
+      stop = true;
+    };
+  }, [fetchPage, addVotes, pageSize]);
+
+  async function loadMore() {
+    setLoading(true);
+    try {
+      const list = await fetchPage(builds.length);
+      setBuilds((prev) => [...prev, ...list.filter((b) => !prev.some((p) => p.id === b.id))]);
+      setHasMore(list.length === pageSize);
+      await addVotes(list);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function toggleVote(b: Build) {
+    setError("");
+    const { data, error: err } = await supabase.rpc("hx_toggle_build_vote", { p_build: b.id });
+    if (err) {
+      setError(errorText(err));
+      return;
+    }
+    const row = (Array.isArray(data) ? data[0] : data) as { voted: boolean; likes: number };
+    setBuilds((prev) => prev.map((x) => (x.id === b.id ? { ...x, likes: row.likes } : x)));
+    setVoted((prev) => {
+      const next = new Set(prev);
+      if (row.voted) next.add(b.id);
+      else next.delete(b.id);
+      return next;
+    });
+  }
+
+  async function setHidden(b: Build, hidden: boolean) {
+    setError("");
+    const { error: err } = await supabase.rpc("hx_set_build_hidden", { p_build: b.id, p_hidden: hidden });
+    if (err) setError(errorText(err));
+    else setBuilds((prev) => prev.map((x) => (x.id === b.id ? { ...x, hidden } : x)));
+  }
+
+  return { builds, voted, loading, hasMore, error, loadMore, toggleVote, setHidden };
+}

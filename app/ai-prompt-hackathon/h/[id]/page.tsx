@@ -179,13 +179,12 @@ export default function Room() {
       <Header me={me} />
       <div className="hx-room-meta">
         <Link href={BASE} className="muted">
-          ← Lobby
+          ← Back
         </Link>
-        <span className="hx-chip">{paceName(h.prompt_limit)}</span>
-        <span className="hx-chip">{promptsLabel(h.prompt_limit)}</span>
-        <span className="hx-chip">{minutesLabel(h.time_limit_seconds)}</span>
-        <span className="hx-chip">{h.max_players === 1 ? "Solo practice" : `${h.max_players} players`}</span>
-        <span className="muted small">room {h.code}</span>
+        <span className="muted">
+          {h.max_players === 1 ? "Practice" : `${h.max_players} players`} · {promptsLabel(h.prompt_limit)} ·{" "}
+          {minutesLabel(h.time_limit_seconds)}
+        </span>
       </div>
       {error && <p className="hx-err hx-error">{error}</p>}
 
@@ -360,6 +359,7 @@ function Live(props: {
   const left = h.prompt_limit - used;
   const latest = [...mine].reverse().find((p) => p.status === "done")?.output_html ?? null;
   const timeUp = !!h.ends_at && now >= new Date(h.ends_at).getTime();
+  const solo = h.max_players === 1;
 
   const [text, setText] = useState("");
   const [building, setBuilding] = useState(false);
@@ -404,101 +404,74 @@ function Live(props: {
     }
   }
 
+  const ms = h.ends_at ? new Date(h.ends_at).getTime() - now : 0;
+
   return (
-    <div className="hx-live">
-      <div className="hx-live-top">
-        <Objective h={h} />
-        <Timer until={h.ends_at} now={now} label={timeUp ? "Time is up" : "Time left"} />
-      </div>
+    <div className="hx-builder">
+      <aside className="hx-side">
+        <div className="hx-side-top">
+          <span className="hx-chip hx-chip-accent">{KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}</span>
+          <span className={`hx-clock ${ms < 30000 ? "low" : ""}`} aria-label="Time left">
+            {timeUp ? "Time's up" : clock(ms)}
+          </span>
+        </div>
+        <p className="hx-challenge">{h.objective}</p>
 
-      <div className="hx-live-grid">
-        <section className="hx-work">
-          {isPlayer ? (
-            <>
-              <div className="hx-prompt-box">
-                <div className="hx-prompt-head">
-                  <strong>
-                    {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
-                  </strong>
-                  <span className="dots" aria-label={`${left} prompts left`}>
-                    {Array.from({ length: h.prompt_limit }, (_, i) => (
-                      <i key={i} className={i < used ? "used" : ""} />
-                    ))}
-                  </span>
-                </div>
-                <textarea
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={
-                    used === 0
-                      ? "Describe what to build. Be specific: this prompt has to count."
-                      : "Describe what to change in your current build."
-                  }
-                  maxLength={4000}
-                  rows={5}
-                  disabled={building || left <= 0 || timeUp}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-                  }}
-                />
-                <div className="hx-prompt-foot">
-                  <span className="muted small">
-                    {left > 0 ? `${left} left · Ctrl+Enter to build` : "Wait for the clock or the others to finish."}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={building || !text.trim() || left <= 0 || timeUp}
-                    onClick={submit}
-                  >
-                    {building ? "Building…" : "Build"}
-                  </button>
-                </div>
-                {err && <p className="hx-err">{err}</p>}
-              </div>
-
-              <div className="hx-tabs">
-                <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
-                  Preview
-                </button>
-                <button type="button" aria-pressed={view === "code"} onClick={() => setView("code")}>
-                  Code
-                </button>
-                {building && <span className="muted small">Building… {streamed.length.toLocaleString()} characters</span>}
-              </div>
-              {building && view === "preview" ? (
-                <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
-              ) : view === "code" ? (
-                <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
-              ) : (
-                <Preview html={latest} title="Your build" />
-              )}
-
-              {mine.length > 0 && (
-                <ol className="hx-history">
-                  {mine.map((p) => (
-                    <li key={p.id}>
-                      <span className="hx-chip">#{p.n}</span>
-                      <span>{p.prompt}</span>
-                      <span className="muted small">{p.status === "building" ? "building" : "built"}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </>
-          ) : (
-            <div className="hx-spectate">
-              <h2>You are watching</h2>
-              <p className="muted">
-                Builds stay hidden until the clock stops, so nobody can copy. Come back for the vote.
-              </p>
+        {isPlayer ? (
+          <div className="hx-prompt">
+            <div className="hx-prompt-head">
+              <strong>{left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}</strong>
+              <span className="dots" aria-label={`${left} prompts left`}>
+                {Array.from({ length: h.prompt_limit }, (_, i) => (
+                  <i key={i} className={i < used ? "used" : ""} />
+                ))}
+              </span>
             </div>
-          )}
-        </section>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={
+                used === 0
+                  ? "Describe what to build. Be specific: every prompt counts."
+                  : "What should change in your build?"
+              }
+              maxLength={4000}
+              rows={6}
+              disabled={building || left <= 0 || timeUp}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-big"
+              disabled={building || !text.trim() || left <= 0 || timeUp}
+              onClick={submit}
+            >
+              {building ? "Building…" : "Build"}
+            </button>
+            {err && <p className="hx-err">{err}</p>}
+            {left <= 0 && !building && (
+              <p className="muted small">
+                {solo ? "Wrapping up…" : "Done. The vote starts when the clock runs out or everyone is done."}
+              </p>
+            )}
+            {mine.length > 0 && (
+              <ol className="hx-history">
+                {mine.map((p) => (
+                  <li key={p.id}>
+                    <span className="muted small">{p.n}.</span> <span>{p.prompt}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        ) : (
+          <p className="muted">You are watching. Builds stay hidden until the clock stops, then the players vote.</p>
+        )}
 
-        <aside className="hx-players">
-          <h3>Players</h3>
-          <ul>
+        {!solo && (
+          <ul className="hx-people">
             {players.map((p) => (
               <li key={p.user_id}>
                 <span className="hx-avatar">{p.display_name.slice(0, 1).toUpperCase()}</span>
@@ -514,11 +487,33 @@ function Live(props: {
               </li>
             ))}
           </ul>
-          <p className="muted small">
-            Ends when the clock runs out, or early once everyone has used every prompt.
-          </p>
-        </aside>
-      </div>
+        )}
+      </aside>
+
+      <section className="hx-stage">
+        {isPlayer ? (
+          <>
+            <div className="hx-tabs">
+              <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
+                Preview
+              </button>
+              <button type="button" aria-pressed={view === "code"} onClick={() => setView("code")}>
+                Code
+              </button>
+              {building && <span className="muted small">Building… {streamed.length.toLocaleString()} characters</span>}
+            </div>
+            {building && view === "preview" ? (
+              <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
+            ) : view === "code" ? (
+              <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
+            ) : (
+              <Preview html={latest} title="Your build" />
+            )}
+          </>
+        ) : (
+          <div className="hx-preview empty muted">Builds appear here when the clock stops.</div>
+        )}
+      </section>
     </div>
   );
 }
@@ -670,9 +665,16 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
               : `${winners.map((w) => w.display_name).join(" and ")} tie for first!`}
         </h1>
         <p className="muted">{h.objective}</p>
-        <Link className="btn btn-primary" href={BASE}>
-          {solo ? "Practice again" : "Play again"}
-        </Link>
+        <div className="hx-actions">
+          <Link className="btn btn-primary" href={BASE}>
+            {solo ? "Practice again" : "Play again"}
+          </Link>
+          {winners.length > 0 && (
+            <Link className="btn" href={`${BASE}/feed?tab=mine`}>
+              See it in the feed
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="hx-entries">

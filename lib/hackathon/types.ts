@@ -58,3 +58,20 @@ export const KIND_LABEL: Record<string, string> = {
   game: "Game",
   landing: "Landing page",
 };
+
+export type Build = {
+  id: string;
+  hackathon_id: string;
+  user_id: string;
+  display_name: string;
+  objective: string | null;
+  objective_kind: string | null;
+  prompts: string[];
+  html: string;
+  practice: boolean;
+  place: number | null;
+  players: number;
+  likes: number;
+  hidden: boolean;
+  created_at: string;
+};
