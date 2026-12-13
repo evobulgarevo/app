@@ -13,3 +13,11 @@ begin
 end $$;
 drop trigger if exists touch_work_items on public.work_items;
 create trigger touch_work_items before update on public.work_items for each row execute function public.touch_work_item();
+
+-- Client requests can sit on the roadmap too, ranked alongside initiatives.
+alter table public.requests add column if not exists quarter text not null default '';
+alter table public.requests add column if not exists rank double precision;
+drop trigger if exists touch_requests on public.requests;
+create trigger touch_requests before update on public.requests for each row execute function public.touch_work_item();
+-- guard_request_insert also clears quarter and rank for clients, and
+-- log_request_update tells the client 'On the roadmap for <quarter>' (applied in the database).

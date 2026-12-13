@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { initiativePoints, WorkItem, byRank, quarterLabel, statusClass, useWork } from "@/lib/board";
+import { initiativePoints, quarterLabel, statusClass, useRequests, useWork } from "@/lib/board";
 import { QuickAdd } from "@/components/ui";
 
 // This quarter and the next.
@@ -23,169 +23,225 @@ function nextQuarters(n: number) {
 }
 
 const POOL = "pool";
+const CLOSED = ["Done", "Declined"];
+
+// One row on the roadmap: an initiative (our own work) or a client request.
+type Entry = {
+  kind: "initiative" | "request";
+  id: string;
+  key: string;
+  title: string;
+  status: string;
+  quarter: string;
+  rank: number | null;
+  href: string;
+  shared: boolean;
+  progress: string;
+  points: number;
+};
 type Drop = { list: string; index: number };
 
-// Roadmap: every initiative not planned for the next two quarters sits on the left,
-// in priority order. Drag one into a quarter, or up and down to change its priority.
-// The order is saved, so everyone sees the same plan after a refresh.
+const byRank = (a: Entry, b: Entry) =>
+  (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.key.localeCompare(b.key, undefined, { numeric: true });
+
+// Roadmap: everything not planned for the next two quarters waits on the left,
+// in priority order. Drag into a quarter, or up and down to set priority.
+// The order is saved, so everyone sees the same plan.
 export default function RoadmapPage() {
   const work = useWork();
+  const reqs = useRequests();
   const quarters = useMemo(() => nextQuarters(2), []);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
 
-  const initiatives = useMemo(() => work.items.filter((i) => i.type === "initiative").sort(byRank), [work.items]);
-  const listOf = (list: string) =>
-    list === POOL ? initiatives.filter((i) => !quarters.includes(i.quarter)) : initiatives.filter((i) => i.quarter === list);
+  const entries = useMemo(() => {
+    const out: Entry[] = [];
+    for (const i of work.items) {
+      if (i.type !== "initiative") continue;
+      const tasks = work.items.filter((t) => t.parent_id === i.id && t.type === "issue");
+      out.push({
+        kind: "initiative",
+        id: i.id,
+        key: i.key,
+        title: i.title,
+        status: i.status,
+        quarter: i.quarter,
+        rank: i.rank,
+        href: `/work?item=${i.id}`,
+        shared: i.is_public,
+        progress: `${tasks.filter((t) => t.status === "Done").length}/${tasks.length}`,
+        points: initiativePoints(i.id, work.items).total,
+      });
+    }
+    // Client requests that are still open and not already covered by an initiative.
+    for (const r of reqs.rows) {
+      if (r.origin !== "client" || r.initiative_id || CLOSED.includes(r.status)) continue;
+      out.push({
+        kind: "request",
+        id: r.id,
+        key: r.key,
+        title: r.title,
+        status: r.status,
+        quarter: r.quarter ?? "",
+        rank: r.rank,
+        href: `/requests?id=${r.id}`,
+        shared: true,
+        progress: r.status,
+        points: r.points ?? 0,
+      });
+    }
+    return out.sort(byRank);
+  }, [work.items, reqs.rows]);
 
-  function progress(item: WorkItem) {
-    const tasks = work.items.filter((i) => i.parent_id === item.id && i.type === "issue");
-    const done = tasks.filter((i) => i.status === "Done").length;
-    return { done, total: tasks.length, pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0 };
+  const listOf = (list: string) => (list === POOL ? entries.filter((e) => !quarters.includes(e.quarter)) : entries.filter((e) => e.quarter === list));
+
+  function save(e: Entry, patch: { rank?: number; quarter?: string }) {
+    if (e.kind === "initiative") work.update(e.id, patch);
+    else reqs.update(e.id, patch);
   }
 
-  // Where the pointer is: before or after the card under it.
-  function overCard(e: React.DragEvent, list: string, index: number) {
-    e.preventDefault();
-    e.stopPropagation();
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const at = e.clientY > r.top + r.height / 2 ? index + 1 : index;
+  function overRow(ev: React.DragEvent, list: string, index: number) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const at = ev.clientY > r.top + r.height / 2 ? index + 1 : index;
     if (drop?.list !== list || drop.index !== at) setDrop({ list, index: at });
   }
 
-  function overList(e: React.DragEvent, list: string, length: number) {
-    e.preventDefault();
+  function overList(ev: React.DragEvent, list: string, length: number) {
+    ev.preventDefault();
     if (drop?.list !== list) setDrop({ list, index: length });
   }
 
-  function finish(e: React.DragEvent) {
-    e.preventDefault();
-    const id = dragId ?? e.dataTransfer.getData("text/plain");
+  function finish(ev: React.DragEvent) {
+    ev.preventDefault();
+    const id = dragId ?? ev.dataTransfer.getData("text/plain");
     const target = drop;
     setDragId(null);
     setDrop(null);
-    const item = initiatives.find((x) => x.id === id);
-    if (!item || !target) return;
+    const moved = entries.find((x) => x.id === id);
+    if (!moved || !target) return;
 
-    // Neighbours in the target list, without the card being moved.
-    const rest = listOf(target.list).filter((x) => x.id !== id);
     const original = listOf(target.list);
+    const rest = original.filter((x) => x.id !== id);
     const from = original.findIndex((x) => x.id === id);
     const index = from >= 0 && from < target.index ? target.index - 1 : target.index;
     const before = rest[index - 1];
     const after = rest[index];
     const lo = before?.rank ?? (after?.rank != null ? after.rank - 2000 : 0);
     const hi = after?.rank ?? lo + 2000;
-    const rank = (lo + hi) / 2;
-
-    const patch: Partial<WorkItem> = { rank };
+    const patch: { rank?: number; quarter?: string } = { rank: (lo + hi) / 2 };
     if (target.list !== POOL) patch.quarter = target.list;
-    else if (quarters.includes(item.quarter)) patch.quarter = "";
-    if (patch.quarter === item.quarter) delete patch.quarter;
-    if (item.rank === rank && !("quarter" in patch)) return;
-    work.update(item.id, patch);
+    else if (quarters.includes(moved.quarter)) patch.quarter = "";
+    if (patch.quarter === moved.quarter) delete patch.quarter;
+    save(moved, patch);
   }
 
-  function card(item: WorkItem, list: string, index: number, compact: boolean) {
-    const p = progress(item);
-    const pts = initiativePoints(item.id, work.items).total;
+  function row(e: Entry, list: string, index: number, wide: boolean) {
     const marker = drop?.list === list ? drop.index : -1;
+    const last = index === listOf(list).length - 1;
     return (
       <li
-        key={item.id}
-        className={`rcard ${compact ? "rcard-compact" : ""} ${item.status === "Done" ? "is-done" : ""} ${dragId === item.id ? "dragging" : ""} ${
-          marker === index ? "drop-before" : ""
-        } ${marker === index + 1 && index === listOf(list).length - 1 ? "drop-after" : ""}`}
+        key={e.id}
+        className={`rm-row ${dragId === e.id ? "dragging" : ""} ${marker === index ? "drop-before" : ""} ${marker === index + 1 && last ? "drop-after" : ""} ${
+          e.status === "Done" ? "is-done" : ""
+        }`}
         draggable
         onDragStart={(ev) => {
-          ev.dataTransfer.setData("text/plain", item.id);
+          ev.dataTransfer.setData("text/plain", e.id);
           ev.dataTransfer.effectAllowed = "move";
-          setDragId(item.id);
+          setDragId(e.id);
         }}
         onDragEnd={() => {
           setDragId(null);
           setDrop(null);
         }}
-        onDragOver={(e) => overCard(e, list, index)}
+        onDragOver={(ev) => overRow(ev, list, index)}
         onDrop={finish}
       >
-        <span className="rcard-rank" aria-label={`Priority ${index + 1}`}>
-          {index + 1}
-        </span>
-        <div className="rcard-body">
-          <Link href={`/work?item=${item.id}`} className="rcard-link" draggable={false}>
-            <span className="key-sup">{item.key}</span>
-            <span className="rcard-title">{item.title}</span>
-          </Link>
-          <span className="rcard-meta">
-            <span className={`dot status-${statusClass(item.status)}`} title={item.status} />
-            {item.status}
-            {compact && item.quarter && !quarters.includes(item.quarter) && <> · {quarterLabel(item.quarter)}</>}
-            {!compact && (
-              <>
-                {" "}
-                · {p.done}/{p.total} tasks{pts ? ` · ${pts} pts` : ""}
-              </>
-            )}
-            {item.is_public && <span className="text-client"> · Shared</span>}
-          </span>
-          {!compact && (
-            <span className="bar bar-thin">
-              <span style={{ width: `${p.pct}%` }} />
+        <Link href={e.href} className="slim-item rm-item" draggable={false}>
+          <span className="rm-rank">{index + 1}</span>
+          <Kind kind={e.kind} />
+          <span className="key">{e.key}</span>
+          <span className="slim-title">{e.title}</span>
+          {wide ? (
+            <span className="rm-meta">
+              {e.points > 0 && <span>{e.points} pts</span>}
+              <span className="rm-status">
+                <span className={`dot status-${statusClass(e.status)}`} />
+                {e.kind === "initiative" ? `${e.progress} tasks` : e.status}
+              </span>
             </span>
+          ) : (
+            <span className="slim-count">{e.quarter && !quarters.includes(e.quarter) ? quarterLabel(e.quarter) : e.kind === "initiative" ? e.progress : ""}</span>
           )}
-        </div>
-        <span className="rcard-grip" aria-hidden="true">
-          ⋮⋮
-        </span>
+        </Link>
       </li>
     );
   }
 
-  function column(list: string, title: string, sub: string, compact: boolean) {
-    const items = listOf(list);
+  function list(id: string, wide: boolean) {
+    const items = listOf(id);
     return (
-      <section
-        key={list}
-        aria-label={title}
-        className={`rlane ${list === POOL ? "rlane-pool" : ""} ${drop?.list === list ? "drop" : ""}`}
-        onDragOver={(e) => overList(e, list, items.length)}
-        onDrop={finish}
-      >
-        <header className="rlane-head">
-          <h2>{title}</h2>
-          <span className="count">{items.length}</span>
-          <span className="rlane-sub">{sub}</span>
-        </header>
-        <ol className="rlane-cards">
-          {items.map((item, i) => card(item, list, i, compact))}
-          {items.length === 0 && <li className={`rlane-empty ${drop?.list === list ? "drop-before" : ""}`}>Drag initiatives here</li>}
-        </ol>
-        <QuickAdd
-          placeholder="Add initiative"
-          label={`New initiative in ${title}`}
-          className="quick-add-small"
-          onAdd={(t) => work.create("initiative", t, null, list === POOL ? "" : list)}
-        />
-      </section>
+      <ol className={`slim-list rm-list ${drop?.list === id ? "drop" : ""}`} onDragOver={(ev) => overList(ev, id, items.length)} onDrop={finish}>
+        {items.map((e, i) => row(e, id, i, wide))}
+        {items.length === 0 && <li className={`rm-empty ${drop?.list === id ? "drop-before" : ""}`}>Drag initiatives or requests here</li>}
+      </ol>
     );
   }
 
   return (
-    <div className="page page-wide">
-      <header className="page-header">
-        <h1>Roadmap</h1>
-        <p className="subtle">
-          Drag initiatives into a quarter, and up or down to set priority. The order is saved for everyone. Clients see the quarter of initiatives you share.
-        </p>
-      </header>
+    <div className="ini">
+      <aside className="ini-side" aria-label="Not planned yet">
+        <div className="ini-side-head">
+          <h1>Roadmap</h1>
+          <p className="rm-side-sub">Not planned yet, by priority</p>
+        </div>
+        <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={(t) => work.create("initiative", t, null, "")} />
+        {list(POOL, false)}
+        <div className="legend">
+          <span>
+            <Kind kind="initiative" /> Initiative
+          </span>
+          <span>
+            <Kind kind="request" /> Client request
+          </span>
+        </div>
+      </aside>
 
-      {work.error && <p className="error">{work.error}</p>}
-
-      <div className="rmap">
-        {column(POOL, "Initiatives", "Not planned yet, by priority", true)}
-        {quarters.map((q, i) => column(q, quarterLabel(q), i === 0 ? "This quarter" : "Next quarter", false))}
-      </div>
+      <section className="ini-main rm-main">
+        {(work.error || reqs.error) && <p className="error">{work.error || reqs.error}</p>}
+        <p className="subtle rm-hint">Drag from the left into a quarter, and up or down to set priority. The order is saved for everyone.</p>
+        <div className="rm-quarters">
+          {quarters.map((q, i) => {
+            const items = listOf(q);
+            const pts = items.reduce((s, e) => s + e.points, 0);
+            return (
+              <section key={q} className="rm-quarter" aria-label={quarterLabel(q)}>
+                <header className="rm-quarter-head">
+                  <h2>{quarterLabel(q)}</h2>
+                  <span className="rm-when">{i === 0 ? "This quarter" : "Next quarter"}</span>
+                  <span className="spacer" />
+                  <span className="count">
+                    {items.length} {items.length === 1 ? "item" : "items"}
+                    {pts ? ` · ${pts} points` : ""}
+                  </span>
+                </header>
+                {list(q, true)}
+              </section>
+            );
+          })}
+        </div>
+      </section>
     </div>
+  );
+}
+
+// Initiatives get a small diamond, client requests the client dot.
+function Kind({ kind }: { kind: "initiative" | "request" }) {
+  return kind === "initiative" ? (
+    <span className="kind-ini" title="Initiative" aria-label="Initiative" />
+  ) : (
+    <span className="origin-dot is-client" title="Client request" aria-label="Client request" />
   );
 }

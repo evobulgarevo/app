@@ -78,6 +78,8 @@ export type RequestRow = {
   sprint_id: string | null;
   origin: "client" | "internal";
   points: number | null;
+  quarter: string; // roadmap quarter, "" when not planned
+  rank: number | null; // roadmap priority, shared with initiatives
   created_at: string;
   updated_at: string;
   profiles: { name: string; email: string; role: string } | null;
