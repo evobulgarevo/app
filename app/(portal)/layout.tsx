@@ -14,19 +14,13 @@ function Footer() {
   return (
     <>
       {me.role === "internal" && (
-        <Link href="/activity" className="side-link">
-          ← Back to workspace
+        <Link href="/activity" className="top-menu-link">
+          Back to workspace
         </Link>
       )}
-      <div className="side-user">
-        <span className="avatar" aria-hidden="true">
-          {(me.name || me.email || "?").slice(0, 1).toUpperCase()}
-        </span>
-        <span className="side-user-name">{me.name || me.email}</span>
-        <button type="button" className="side-link" onClick={signOut}>
-          Sign out
-        </button>
-      </div>
+      <button type="button" className="top-menu-link" onClick={signOut}>
+        Sign out
+      </button>
     </>
   );
 }
@@ -51,10 +45,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     <RequireRole allow={ALL}>
       <div className="layout">
         <Sidebar items={items} footer={<Footer />} />
-        <main className="content">
-          <PreviewBanner />
-          {children}
-        </main>
+        <div className="layout-body">
+          <main className="content">
+            <PreviewBanner />
+            {children}
+          </main>
+        </div>
       </div>
     </RequireRole>
   );

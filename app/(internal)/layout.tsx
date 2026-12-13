@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { RequireRole, signOut, useMe } from "@/lib/auth";
+import { RequireRole, signOut } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
 import CommandPalette from "@/components/CommandPalette";
@@ -18,21 +18,14 @@ const items: NavItem[] = [
 ];
 
 function Footer() {
-  const me = useMe();
   return (
     <>
-      <Link href="/portal" className="side-link">
+      <Link href="/portal" className="top-menu-link">
         See the client view
       </Link>
-      <div className="side-user">
-        <span className="avatar" aria-hidden="true">
-          {(me.name || me.email || "?").slice(0, 1).toUpperCase()}
-        </span>
-        <span className="side-user-name">{me.name || me.email}</span>
-        <button type="button" className="side-link" onClick={signOut}>
-          Sign out
-        </button>
-      </div>
+      <button type="button" className="top-menu-link" onClick={signOut}>
+        Sign out
+      </button>
     </>
   );
 }
@@ -43,11 +36,13 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="layout">
       <Sidebar items={navItems} footer={<Footer />} search />
-      <main className="content">
-        <NewRequestAlerts onNew={refresh} />
-        {children}
-      </main>
-      <Assistant />
+      <div className="layout-body">
+        <main className="content">
+          <NewRequestAlerts onNew={refresh} />
+          {children}
+        </main>
+        <Assistant />
+      </div>
       <CommandPalette />
     </div>
   );
