@@ -30,7 +30,7 @@ function burst(n: number, upTo: number): Particle[] {
     e: EMOJI[Math.floor(Math.random() * EMOJI.length)],
     x: Math.max(1, upTo - rand(0, 6)),
     y: 50,
-    dx: rand(60, 280),
+    dx: -rand(60, 280), // negative: they drift left, trailing the bar as it moves right
     dy: rand(-46, 46),
     rot: rand(-60, 60),
     size: rand(14, 24),
