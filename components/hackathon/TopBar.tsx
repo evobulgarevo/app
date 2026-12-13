@@ -112,6 +112,7 @@ const KIND_TEXT: Record<Activity["kind"], string> = {
   comment: "commented on",
   interest: "would pay $1 for",
   pump: "max-pumped",
+  paid: "paid $1 for",
 };
 
 function Bell() {
@@ -220,7 +221,9 @@ function Bell() {
                           ? "“"
                           : a.kind === "pump"
                             ? "🔥"
-                            : "✓"}
+                            : a.kind === "paid"
+                              ? "$"
+                              : "✓"}
                     </span>
                     <span className="grow">
                       <span>

@@ -37,6 +37,18 @@ const NAV: {
     match: (p) => p.startsWith(`${BASE}/builds`) || p.startsWith(`${BASE}/b/`),
   },
   {
+    href: `${BASE}/upload`,
+    label: "Upload",
+    icon: (
+      <>
+        <path d="M12 16V4" />
+        <path d="m7 9 5-5 5 5" />
+        <path d="M4 15v4h16v-4" />
+      </>
+    ),
+    match: (p) => p.startsWith(`${BASE}/upload`),
+  },
+  {
     href: `${BASE}/leaderboard`,
     label: "Leaderboard",
     icon: (
@@ -70,6 +82,18 @@ const NAV: {
       </>
     ),
     match: (p) => p.startsWith(`${BASE}/prompts`),
+  },
+  {
+    href: `${BASE}/company`,
+    label: "For companies",
+    icon: (
+      <>
+        <rect x="3.5" y="7.5" width="17" height="12" rx="1.5" />
+        <path d="M9 7.5V5.5h6v2M3.5 12.5h17" />
+      </>
+    ),
+    match: (p) =>
+      p.startsWith(`${BASE}/company`) || p.startsWith(`${BASE}/hire`),
   },
 ];
 

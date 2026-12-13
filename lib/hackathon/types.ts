@@ -81,6 +81,12 @@ export type Build = {
   interest: number;
   comments: number;
   pumps?: number;
+  tagline?: string | null;
+  story?: Story | null;
+  source?: "hackathon" | "upload";
+  external_url?: string | null;
+  paid?: number;
+  hiring_id?: string | null;
   parent_id: string | null;
 };
 
@@ -96,7 +102,7 @@ export type Comment = {
 export type Activity = {
   id: string;
   actor_name: string;
-  kind: "vote" | "comment" | "interest" | "pump";
+  kind: "vote" | "comment" | "interest" | "pump" | "paid";
   build_id: string | null;
   build_title: string | null;
   body: string | null;
@@ -113,3 +119,36 @@ export type Leader = {
   interest: number;
   rank: number;
 };
+
+// A builder's own words for their build's landing page.
+export type StoryFeature = { title: string; body: string };
+export type Story = {
+  problem?: string;
+  solution?: string;
+  audience?: string;
+  features?: StoryFeature[];
+  cta_label?: string;
+  cta_url?: string;
+};
+
+export type Profile = {
+  user_id: string;
+  headline: string | null;
+  bio: string | null;
+  location: string | null;
+  links: { website?: string; linkedin?: string; github?: string; x?: string };
+  roles: string[];
+  open_to_work: boolean;
+  pinned: string[];
+};
+
+export const ROLE_OPTIONS = [
+  "Product manager",
+  "Developer",
+  "Designer",
+  "Founder",
+  "Prompt engineer",
+  "Marketer",
+  "Data / AI",
+  "Student",
+];

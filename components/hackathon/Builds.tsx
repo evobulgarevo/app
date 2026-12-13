@@ -155,7 +155,14 @@ export function BuildCard(props: {
         className="hx-card-open"
         aria-label={`Open ${b.display_name}'s build`}
       >
-        <Thumb html={b.html} title={`${b.display_name}'s build`} />
+        {b.html ? (
+          <Thumb html={b.html} title={`${b.display_name}'s build`} />
+        ) : (
+          <span className="hx-thumb hx-thumb-link">
+            <span aria-hidden>↗</span>
+            {(b.external_url ?? "").replace(/^https?:\/\//, "").replace(/\/.*$/, "")}
+          </span>
+        )}
         <span className="hx-card-chip">
           {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
         </span>
