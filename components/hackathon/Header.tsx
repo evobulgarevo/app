@@ -26,15 +26,15 @@ export default function Header({ me }: { me: Me }) {
           <Link href={BASE} className="hx-top-title">
             Prompt Hackathon
           </Link>
-          <nav className="hx-nav" aria-label="Hackathon">
-            <Link href={BASE} aria-current={!onFeed ? "page" : undefined}>
-              Play
-            </Link>
-            <Link href={`${BASE}/feed`} aria-current={onFeed ? "page" : undefined}>
-              Builds
-            </Link>
-          </nav>
         </div>
+        <nav className="hx-nav" aria-label="Hackathon">
+          <Link href={BASE} aria-current={!onFeed ? "page" : undefined}>
+            Play
+          </Link>
+          <Link href={`${BASE}/feed`} aria-current={onFeed ? "page" : undefined}>
+            Builds
+          </Link>
+        </nav>
         <div className="hx-top-right">
           {me.loading ? null : me.signedIn ? (
             <>
