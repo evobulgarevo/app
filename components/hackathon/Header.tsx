@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import ThemeSwitch from "@/components/ThemeSwitch";
 import { BASE } from "@/lib/hackathon/base";
 import { supabase } from "@/lib/supabase";
 import type { Me } from "@/lib/hackathon/useMe";
+import { LogoMark } from "./Shapes";
 
 export default function Header({ me }: { me: Me }) {
   const path = usePathname();
@@ -15,7 +15,8 @@ export default function Header({ me }: { me: Me }) {
       <div className="hx-top-left">
         {/* Plain link: the BOFFO_ home is the main app, outside this product. */}
         <a className="brand" href="/">
-          BOFFO_
+          <LogoMark />
+          <span>BOFFO_</span>
         </a>
         <span className="hx-top-sep">/</span>
         <Link href={BASE} className="hx-top-title">
@@ -31,7 +32,6 @@ export default function Header({ me }: { me: Me }) {
         </nav>
       </div>
       <div className="hx-top-right">
-        <ThemeSwitch />
         {me.signedIn && (
           <>
             <span className="hx-me">{me.name}</span>

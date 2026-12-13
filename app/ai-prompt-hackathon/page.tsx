@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
 import { BuildGrid } from "@/components/hackathon/Builds";
+import { HeroShapes } from "@/components/hackathon/Shapes";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
@@ -155,7 +156,15 @@ export default function Lobby() {
       <Header me={me} />
 
       <section className="hx-intro">
-        <h1>Build something in 3 minutes.</h1>
+        <div className="hx-watermark" aria-hidden>
+          HACKATHON
+        </div>
+        <HeroShapes className="hx-intro-shapes" />
+        <span className="hx-kicker">01 · Prompt hackathon</span>
+        <h1>
+          Build something.
+          <span className="dim">In 3 minutes.</span>
+        </h1>
         <p>
           You get a random challenge, a few prompts and a clock. Prompt AI to build it, then put it in the feed for
           everyone to vote on.
@@ -183,7 +192,7 @@ export default function Lobby() {
           )}
 
           <div className="hx-start-head">
-            <span className="muted">3 minutes ·</span>
+            <span className="hx-kicker">02 · Start · 3 min ·</span>
             <div className="hx-seg" role="group" aria-label="Prompts">
               {QUICK_PROMPTS.map((n) => (
                 <button key={n} type="button" aria-pressed={prompts === n} onClick={() => setPrompts(n)}>
@@ -195,23 +204,25 @@ export default function Lobby() {
 
           <div className="hx-modes">
             <button type="button" className="hx-mode" disabled={locked} onClick={practice}>
-              <span className="hx-mode-kicker">Solo</span>
+              <span className="hx-mode-kicker">A / Solo</span>
               <strong>{busy === "practice" ? "Starting…" : "Practice"}</strong>
               <span className="hx-mode-sub">Starts right away. Just you and the clock.</span>
+              <span className="hx-mode-go" aria-hidden>→</span>
             </button>
             <button type="button" className="hx-mode hx-mode-main" disabled={locked} onClick={versus}>
-              <span className="hx-mode-kicker">1 vs 1</span>
+              <span className="hx-mode-kicker">B / 1 vs 1</span>
               <strong>{busy === "versus" ? "Finding a player…" : "Play someone"}</strong>
               <span className="hx-mode-sub">
                 {waiting ? "Someone is waiting: you start right away." : "You get paired with the next player."}
               </span>
+              <span className="hx-mode-go" aria-hidden>→</span>
             </button>
           </div>
           {error && <p className="hx-err">{error}</p>}
 
           {others.length > 0 && (
             <div className="hx-open">
-              <h2>Open games</h2>
+              <h2 className="hx-kicker">Open games</h2>
               <ul>
                 {others.slice(0, 5).map((r) => (
                   <li key={r.id}>
@@ -237,7 +248,7 @@ export default function Lobby() {
           )}
 
           <details className="hx-custom">
-            <summary>Create a custom game</summary>
+            <summary className="hx-kicker">+ Create a custom game</summary>
             <div className="hx-form">
               <Field label="Prompts each">
                 {PROMPT_CHOICES.map((n) => (
@@ -294,7 +305,10 @@ export default function Lobby() {
 
       <section className="hx-feed-section">
         <div className="hx-feed-head">
-          <h2>Latest builds</h2>
+          <div>
+            <span className="hx-kicker">03 · Feed</span>
+            <h2>Latest builds</h2>
+          </div>
           <Link href={`${BASE}/feed`} className="btn btn-ghost btn-small">
             See all builds →
           </Link>

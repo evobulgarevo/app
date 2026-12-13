@@ -36,6 +36,7 @@ export default function Feed() {
     <main className="hx-page">
       <Header me={me} />
       <section className="hx-intro hx-intro-small">
+        <span className="hx-kicker">Feed</span>
         <h1>Builds</h1>
         <p>Everything made in a game, in a few minutes and a few prompts. Open one to try it, and vote for the best.</p>
       </section>
