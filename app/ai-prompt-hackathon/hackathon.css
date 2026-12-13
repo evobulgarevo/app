@@ -2351,3 +2351,8 @@
 .hx-app .hx-paybox-text { justify-items: start; gap: 7px; }
 .hx-app .hx-paybox { gap: 20px; padding: 14px 18px 14px 20px; }
 @media (max-width: 760px) { .hx-app .hx-paybox { flex-wrap: nowrap; } .hx-app .hx-paybtn { width: auto; } }
+/* Perf: the shadowed face is drawn once; only the wrapper moves (GPU transform). */
+.hx-app .hx-dollar-face { animation: none; will-change: auto; }
+.hx-app .hx-dollar { animation: hx-dollar-float 4.2s var(--ease) infinite; will-change: transform; }
+@keyframes hx-dollar-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .hx-app .hx-dollar { animation: none; } }
