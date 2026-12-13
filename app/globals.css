@@ -4094,3 +4094,45 @@ select {
   .rm-quarters { grid-template-columns: 1fr; gap: 28px; }
   .rm-quarter, .rm-quarter + .rm-quarter { padding: 0; border-left: 0; }
 }
+/* Initiative marker: a round dot like the request dots, in the accent colour. */
+.kind-ini { width: 7px; height: 7px; border-radius: 50%; transform: none; background: var(--accent); }
+.legend .kind-ini { width: 7px; height: 7px; }
+/* Quarter columns reach the bottom of the page, so you can drop anywhere in them. */
+.ini:has(.rm-main) { min-height: 100vh; }
+.rm-main { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 32px; }
+.rm-quarters { flex: 1; align-items: stretch; }
+.rm-quarter { display: flex; flex-direction: column; border-radius: 0; transition: background-color var(--fast); }
+.rm-quarter.drop { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.rm-quarter .rm-list { min-height: 0; }
+.rm-drop-space { flex: 1; min-height: 120px; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; font-size: 12px; color: var(--faint); }
+.rm-pool { flex: 1; display: flex; flex-direction: column; min-height: 160px; }
+.rm-pool .rm-list { flex: 0 0 auto; }
+.rm-pool::after { content: ""; flex: 1; }
+.ini-side:has(.rm-pool) { min-height: 100vh; }
+/* Editable quarter name */
+.rm-q-name { display: inline-flex; align-items: baseline; gap: 6px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.rm-q-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-q-edit { font-size: 12px; color: var(--faint); opacity: 0; transition: opacity var(--fast); }
+.rm-q-name:hover .rm-q-edit, .rm-q-name:focus-visible .rm-q-edit { opacity: 1; }
+.rm-q-name:hover h2 { color: var(--accent); }
+/* ---------- detail pages: one labelled row of fields ---------- */
+.doc-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; margin: 16px 0 14px; padding: 14px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.doc-fields .field-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.doc-fields .field-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.doc-fields select { width: 100%; max-width: 100%; }
+.doc-fields .seg { flex-wrap: nowrap; }
+.field-value { display: flex; align-items: center; height: 30px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.field-value strong { color: var(--fg); font-weight: 600; margin-right: 3px; }
+.doc-progress { display: block; margin: -8px 0 18px; }
+.doc-foot { display: flex; align-items: center; gap: 10px; }
+.section-link { font-size: 12.5px; margin-right: 10px; }
+@media (max-width: 900px) { .doc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Side lists grouped under small headings */
+.slim-group { display: flex; flex-direction: column; gap: 2px; }
+.slim-group + .slim-group { margin-top: 8px; }
+.slim-group-title { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.slim-group-title span { font-weight: 500; color: var(--faint); }
+
+/* Task rows: an eye means clients can see the task */
+.seen-by-clients { display: inline-flex; color: var(--client); }

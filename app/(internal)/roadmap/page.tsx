@@ -2,25 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { initiativePoints, quarterLabel, statusClass, useRequests, useWork } from "@/lib/board";
-import { QuickAdd } from "@/components/ui";
-
-// This quarter and the next.
-function nextQuarters(n: number) {
-  const d = new Date();
-  let y = d.getFullYear();
-  let q = Math.floor(d.getMonth() / 3) + 1;
-  const out: string[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push(`${y}-Q${q}`);
-    q += 1;
-    if (q > 4) {
-      q = 1;
-      y += 1;
-    }
-  }
-  return out;
-}
+import { initiativePoints, nextQuarters, quarterLabel, statusClass, useQuarterNames, useRequests, useWork } from "@/lib/board";
+import { QuickAdd, TitleDialog } from "@/components/ui";
 
 const POOL = "pool";
 const CLOSED = ["Done", "Declined"];
@@ -53,6 +36,8 @@ export default function RoadmapPage() {
   const quarters = useMemo(() => nextQuarters(2), []);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const qn = useQuarterNames();
+  const [renamingQ, setRenamingQ] = useState<string | null>(null);
 
   const entries = useMemo(() => {
     const out: Entry[] = [];
@@ -186,7 +171,7 @@ export default function RoadmapPage() {
               </span>
             </span>
           ) : (
-            <span className="slim-count">{e.quarter && !quarters.includes(e.quarter) ? quarterLabel(e.quarter) : e.kind === "initiative" ? e.progress : ""}</span>
+            <span className="slim-count">{e.quarter && !quarters.includes(e.quarter) ? qn.label(e.quarter) : e.kind === "initiative" ? e.progress : ""}</span>
           )}
         </Link>
       </li>
@@ -196,7 +181,7 @@ export default function RoadmapPage() {
   function list(id: string, wide: boolean) {
     const items = listOf(id);
     return (
-      <ol className={`slim-list rm-list ${drop?.list === id ? "drop" : ""}`} onDragOver={(ev) => overList(ev, id, items.length)} onDrop={finish}>
+      <ol className={`slim-list rm-list ${drop?.list === id ? "drop" : ""}`}>
         {items.map((e, i) => row(e, id, i, wide))}
         {items.length === 0 && <li className={`rm-empty ${drop?.list === id ? "drop-before" : ""}`}>Drag initiatives or requests here</li>}
       </ol>
@@ -211,7 +196,9 @@ export default function RoadmapPage() {
           <p className="rm-side-sub">Not planned yet, by priority</p>
         </div>
         <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={(t) => work.create("initiative", t, null, "")} />
-        {list(POOL, false)}
+        <div className="rm-pool" onDragOver={(ev) => overList(ev, POOL, listOf(POOL).length)} onDrop={finish}>
+          {list(POOL, false)}
+        </div>
         <div className="legend">
           <span>
             <Kind kind="initiative" /> Initiative
@@ -230,10 +217,22 @@ export default function RoadmapPage() {
             const items = listOf(q);
             const pts = items.reduce((s, e) => s + e.points, 0);
             return (
-              <section key={q} className="rm-quarter" aria-label={quarterLabel(q)}>
+              <section
+                key={q}
+                className={`rm-quarter ${drop?.list === q ? "drop" : ""}`}
+                aria-label={qn.label(q)}
+                onDragOver={(ev) => overList(ev, q, items.length)}
+                onDrop={finish}
+              >
                 <header className="rm-quarter-head">
-                  <h2>{quarterLabel(q)}</h2>
-                  <span className="rm-when">{i === 0 ? "This quarter" : "Next quarter"}</span>
+                  <button type="button" className="rm-q-name" title="Rename this quarter" onClick={() => setRenamingQ(q)}>
+                    <h2>{qn.label(q)}</h2>
+                    <span className="rm-q-edit" aria-hidden="true">✎</span>
+                  </button>
+                  <span className="rm-when">
+                    {i === 0 ? "This quarter" : "Next quarter"}
+                    {qn.names[q] ? ` · ${quarterLabel(q)}` : ""}
+                  </span>
                   <span className="spacer" />
                   <span className="count">
                     {items.length} {items.length === 1 ? "item" : "items"}
@@ -241,16 +240,23 @@ export default function RoadmapPage() {
                   </span>
                 </header>
                 {list(q, true)}
+                <div className="rm-drop-space" aria-hidden="true">
+                  {dragId && items.length > 0 ? "Drop anywhere in this column" : ""}
+                </div>
               </section>
             );
           })}
         </div>
       </section>
+
+      {renamingQ && (
+        <TitleDialog title={qn.label(renamingQ)} onSave={(t) => qn.rename(renamingQ, t)} onClose={() => setRenamingQ(null)} />
+      )}
     </div>
   );
 }
 
-// Initiatives get a small diamond, client requests the client dot.
+// Same round dot for both: purple for an initiative, green for a client request.
 function Kind({ kind }: { kind: "initiative" | "request" }) {
   return kind === "initiative" ? (
     <span className="kind-ini" title="Initiative" aria-label="Initiative" />

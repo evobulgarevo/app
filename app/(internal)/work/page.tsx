@@ -8,9 +8,11 @@ import {
   RequestRow,
   WorkItem,
   byKey, byRank,
+  nextQuarters,
   quarterLabel,
   quarterOptions,
   statusClass,
+  useQuarterNames,
   useRequests,
   useSprints,
   useWork,
@@ -23,7 +25,6 @@ import { TEMPLATES, useDocs, useDocsFor } from "@/lib/docs";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
 
 const LOOSE = "__loose";
-const LIST_LIMIT = 8;
 
 // Initiatives: a slim list on the left, the chosen initiative in the middle,
 // and a drawer on the right for the task you open.
@@ -35,7 +36,9 @@ export default function InitiativesPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const qn = useQuarterNames();
+  const [nowQ, nextQ] = useMemo(() => nextQuarters(2), []);
   const [renaming, setRenaming] = useState<WorkItem | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
 
@@ -71,11 +74,14 @@ export default function InitiativesPage() {
   const selected = sel && sel !== LOOSE ? byId.get(sel) ?? null : null;
   const task = taskId ? byId.get(taskId) ?? null : null;
 
-  // Keep the chosen initiative visible even when the list is shortened.
-  const selIndex = initiatives.findIndex((i) => i.id === sel);
-  const shown = showAll || initiatives.length <= LIST_LIMIT ? initiatives : initiatives.slice(0, LIST_LIMIT);
-  if (!showAll && selIndex >= LIST_LIMIT) shown.push(initiatives[selIndex]);
-  const hidden = initiatives.length - shown.length;
+  // The list is grouped the way the roadmap is planned: this quarter, next, later.
+  const open = initiatives.filter((i) => i.status !== "Done");
+  const groups = [
+    { id: "now", title: `This quarter · ${qn.label(nowQ)}`, list: open.filter((i) => i.quarter === nowQ) },
+    { id: "next", title: `Next quarter · ${qn.label(nextQ)}`, list: open.filter((i) => i.quarter === nextQ) },
+    { id: "later", title: "Later", list: open.filter((i) => i.quarter !== nowQ && i.quarter !== nextQ) },
+  ].filter((g) => g.list.length > 0);
+  const doneList = initiatives.filter((i) => i.status === "Done");
 
   function pick(id: string) {
     setSelectedId(id);
@@ -99,6 +105,23 @@ export default function InitiativesPage() {
 
   const patch = (id: string, p: Partial<WorkItem>) => work.update(id, p);
 
+  function InitiativeLink({ i }: { i: WorkItem }) {
+    const tasks = kidsOf(i.id).filter((t) => t.type === "issue");
+    const done = tasks.filter((t) => t.status === "Done").length;
+    return (
+      <li>
+        <button type="button" className={`slim-item ${sel === i.id ? "active" : ""}`} onClick={() => pick(i.id)}>
+          <span className={`dot status-${statusClass(i.status)}`} title={i.status} />
+          <span className="key">{i.key}</span>
+          <span className="slim-title">{i.title}</span>
+          <span className="slim-count" title={`${done} of ${tasks.length} tasks done`}>
+            {done}/{tasks.length}
+          </span>
+        </button>
+      </li>
+    );
+  }
+
   return (
     <div className="ini">
       <aside className="ini-side" aria-label="Initiatives">
@@ -107,22 +130,34 @@ export default function InitiativesPage() {
         </div>
         <QuickAdd placeholder="New initiative" label="New initiative title" onAdd={addInitiative} />
 
+        {groups.map((g) => (
+          <div key={g.id} className="slim-group">
+            <h2 className="slim-group-title">
+              {g.title}
+              <span>{g.list.length}</span>
+            </h2>
+            <ul className="slim-list">
+              {g.list.map((i) => (
+                <InitiativeLink key={i.id} i={i} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        {doneList.length > 0 && (
+          <div className="slim-group">
+            <button type="button" className="slim-more" onClick={() => setShowDone(!showDone)}>
+              {showDone || doneList.some((i) => i.id === sel) ? "Hide done" : `Show ${doneList.length} done`}
+            </button>
+            {(showDone || doneList.some((i) => i.id === sel)) && (
+              <ul className="slim-list slim-closed">
+                {doneList.map((i) => (
+                  <InitiativeLink key={i.id} i={i} />
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <ul className="slim-list">
-          {shown.map((i) => {
-            const tasks = kidsOf(i.id).filter((t) => t.type === "issue");
-            const done = tasks.filter((t) => t.status === "Done").length;
-            return (
-              <li key={i.id}>
-                <button type="button" className={`slim-item ${sel === i.id ? "active" : ""}`} onClick={() => pick(i.id)}>
-                  <span className="key">{i.key}</span>
-                  <span className="slim-title">{i.title}</span>
-                  <span className="slim-count">
-                    {done}/{tasks.length}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
           {loose.length > 0 && (
             <li>
               <button type="button" className={`slim-item slim-loose ${sel === LOOSE ? "active" : ""}`} onClick={() => pick(LOOSE)}>
@@ -132,11 +167,6 @@ export default function InitiativesPage() {
             </li>
           )}
         </ul>
-        {initiatives.length > LIST_LIMIT && (
-          <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
-            {showAll ? "Show fewer" : `Show ${hidden} more`}
-          </button>
-        )}
       </aside>
 
       <section className="ini-main">
@@ -226,6 +256,8 @@ function InitiativeView({
   const pts = initiativePoints(item.id, items);
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const shared = tasks.filter((t) => t.is_public).length;
+  const qn = useQuarterNames();
+  const quarterName = (q: string) => (qn.names[q] ? `${qn.label(q)} (${quarterLabel(q)})` : quarterLabel(q));
 
   return (
     <article className="doc">
@@ -233,32 +265,51 @@ function InitiativeView({
         <span className="key-sup">{item.key}</span>
         {item.title}
       </h2>
-      <div className="doc-bar">
-        <select
-          className={`chip-select ${item.quarter ? "has-value" : ""}`}
-          value={item.quarter}
-          onChange={(e) => onPatch(item.id, { quarter: e.target.value })}
-          aria-label="Planned quarter"
-        >
-          <option value="">No quarter</option>
-          {quarterOptions().map((q) => (
-            <option key={q} value={q}>
-              {quarterLabel(q)}
-            </option>
-          ))}
-        </select>
-        <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch(item.id, { status: s })} />
-        {item.is_public && <span className="pill pill-client">Shared</span>}
-        {pts.total > 0 && (
-          <span className="pts-total" title="Story points from its tasks and subtasks">
-            <strong>{pts.total}</strong> points · {pts.done} done
+      <div className="doc-fields">
+        <div className="field-cell">
+          <span className="field-label">Status</span>
+          <StatusSelect value={item.status} options={columns} label="Status" onChange={(s) => onPatch(item.id, { status: s })} />
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Quarter</span>
+          <select
+            className={`chip-select ${item.quarter ? "has-value" : ""}`}
+            value={item.quarter}
+            onChange={(e) => onPatch(item.id, { quarter: e.target.value })}
+            aria-label="Planned quarter"
+          >
+            <option value="">Not planned</option>
+            {quarterOptions().map((q) => (
+              <option key={q} value={q}>
+                {quarterName(q)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Progress</span>
+          <span className="field-value">
+            <strong>{done}</strong> of {tasks.length} tasks
           </span>
-        )}
-        <span className="spacer" />
-        <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(item)}>
-          Rename
-        </button>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Story points</span>
+          <span className="field-value" title="Added up from its tasks and subtasks">
+            {pts.total ? (
+              <>
+                <strong>{pts.total}</strong> · {pts.done} done
+              </>
+            ) : (
+              "None yet"
+            )}
+          </span>
+        </div>
       </div>
+      {tasks.length > 0 && (
+        <span className="bar bar-thin doc-progress">
+          <span style={{ width: `${pct}%` }} />
+        </span>
+      )}
 
       <PrdSection key={item.id} value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
 
@@ -267,15 +318,8 @@ function InitiativeView({
       <section className="section">
         <div className="section-head">
           <h3>Tasks</h3>
-          <span className="count">
-            {done} of {tasks.length} done{pts.total ? ` · ${pts.total} points` : ""}
-          </span>
+          <span className="count">{tasks.length}</span>
         </div>
-        {tasks.length > 0 && (
-          <span className="bar bar-thin">
-            <span style={{ width: `${pct}%` }} />
-          </span>
-        )}
         <TaskRows tasks={tasks} items={items} columns={columns} openTaskId={openTaskId} onOpenTask={onOpenTask} onPatch={onPatch} />
         <QuickAdd placeholder="Add a task" label="New task title" onAdd={onAddTask} />
       </section>
@@ -319,6 +363,10 @@ function InitiativeView({
       </details>
 
       <div className="doc-foot">
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => onRename(item)}>
+          Rename
+        </button>
+        <span className="spacer" />
         <button type="button" className="link-danger" onClick={() => onRemove(item)}>
           Delete initiative
         </button>

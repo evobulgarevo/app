@@ -131,6 +131,49 @@ export function quarterLabel(q: string) {
   return q ? q.replace("-", " ") : "Unscheduled";
 }
 
+// This quarter and the next few, as "2026-Q4".
+export function nextQuarters(n: number) {
+  const d = new Date();
+  let y = d.getFullYear();
+  let q = Math.floor(d.getMonth() / 3) + 1;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(`${y}-Q${q}`);
+    q += 1;
+    if (q > 4) {
+      q = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+// Quarters can be given a name of their own (for example "2026 Q4 · Launch").
+// Saved for the whole team; an empty name goes back to the default.
+export function useQuarterNames() {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "quarter_names")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value && typeof data.value === "object") setNames(data.value as Record<string, string>);
+      });
+  }, []);
+  const label = (q: string) => (q && names[q]) || quarterLabel(q);
+  async function rename(q: string, name: string) {
+    const next = { ...names };
+    const clean = name.trim();
+    if (!clean || clean === quarterLabel(q)) delete next[q];
+    else next[q] = clean;
+    setNames(next);
+    await supabase.from("app_settings").upsert({ key: "quarter_names", value: next });
+  }
+  return { names, label, rename };
+}
+
 export function byKey(a: { key: string }, b: { key: string }) {
   return a.key.localeCompare(b.key, undefined, { numeric: true });
 }

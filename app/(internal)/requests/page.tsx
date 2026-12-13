@@ -9,7 +9,6 @@ import Drawer from "@/components/Drawer";
 import { Brief } from "@/components/Brief";
 import { TaskPanel, TaskRows } from "@/components/TaskPanel";
 
-const LIST_LIMIT = 8;
 const CLOSED = ["Done", "Declined"];
 
 type Renaming = { kind: "request"; id: string; title: string } | { kind: "item"; item: WorkItem };
@@ -24,7 +23,6 @@ export default function RequestsPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const [renaming, setRenaming] = useState<Renaming | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
@@ -55,10 +53,12 @@ export default function RequestsPage() {
   const selected = reqs.rows.find((r) => r.id === sel) ?? null;
   const task = taskId ? byId.get(taskId) ?? null : null;
 
-  const selIndex = open.findIndex((r) => r.id === sel);
-  const shown = showAll || open.length <= LIST_LIMIT ? open : open.slice(0, LIST_LIMIT);
-  if (!showAll && selIndex >= LIST_LIMIT) shown.push(open[selIndex]);
-  const hidden = open.length - shown.length;
+  // Grouped by what needs doing next.
+  const groups = [
+    { id: "review", title: "Needs review", list: open.filter((r) => r.status === "Submitted" || r.status === "Under review") },
+    { id: "progress", title: "In progress", list: open.filter((r) => r.status === "In progress") },
+    { id: "planned", title: "Planned", list: open.filter((r) => r.status === "Planned") },
+  ].filter((g) => g.list.length > 0);
 
   function pick(id: string) {
     setSelectedId(id);
@@ -120,16 +120,19 @@ export default function RequestsPage() {
         </div>
         <QuickAdd placeholder="New request" label="New request title" onAdd={addRequest} />
 
-        <ul className="slim-list">
-          {shown.map((r) => (
-            <ListItem key={r.id} r={r} />
-          ))}
-        </ul>
-        {open.length > LIST_LIMIT && (
-          <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
-            {showAll ? "Show fewer" : `Show ${hidden} more`}
-          </button>
-        )}
+        {groups.map((g) => (
+          <div key={g.id} className="slim-group">
+            <h2 className="slim-group-title">
+              {g.title}
+              <span>{g.list.length}</span>
+            </h2>
+            <ul className="slim-list">
+              {g.list.map((r) => (
+                <ListItem key={r.id} r={r} />
+              ))}
+            </ul>
+          </div>
+        ))}
         {closed.length > 0 && (
           <>
             <button type="button" className="slim-more" onClick={() => setShowClosed(!showClosed)}>
@@ -254,38 +257,47 @@ function RequestView({
         <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
         {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
       </p>
-      <div className="doc-bar">
-        <select
-          className={`chip-select origin-chip ${client ? "is-client" : "is-internal"}`}
-          value={row.origin}
-          onChange={(e) => onPatch({ origin: e.target.value as RequestRow["origin"] })}
-          aria-label="Source"
-        >
-          <option value="client">Client request</option>
-          <option value="internal">Internal request</option>
-        </select>
-        <select
-          className={`pill-select status-${statusClass(row.status)}`}
-          value={row.status}
-          onChange={(e) => onPatch({ status: e.target.value })}
-          aria-label="Status"
-        >
-          {REQUEST_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <SprintPicker
-          value={row.sprint_id}
-          sprints={sprints}
-          label="Sprint"
-          onChange={(id) => onPatch({ sprint_id: id, status: id && row.status === "Submitted" ? "Planned" : row.status })}
-        />
-        <span className="spacer" />
-        <button type="button" className="btn btn-ghost btn-small" onClick={onRename}>
-          Rename
-        </button>
+      <div className="doc-fields">
+        <div className="field-cell">
+          <span className="field-label">Status</span>
+          <select
+            className={`pill-select status-${statusClass(row.status)}`}
+            value={row.status}
+            onChange={(e) => onPatch({ status: e.target.value })}
+            aria-label="Status"
+          >
+            {REQUEST_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Sprint</span>
+          <SprintPicker
+            value={row.sprint_id}
+            sprints={sprints}
+            label="Sprint"
+            onChange={(id) => onPatch({ sprint_id: id, status: id && row.status === "Submitted" ? "Planned" : row.status })}
+          />
+        </div>
+        <div className="field-cell">
+          <span className="field-label">From</span>
+          <select
+            className={`chip-select origin-chip ${client ? "is-client" : "is-internal"}`}
+            value={row.origin}
+            onChange={(e) => onPatch({ origin: e.target.value as RequestRow["origin"] })}
+            aria-label="Source"
+          >
+            <option value="client">A client</option>
+            <option value="internal">The team</option>
+          </select>
+        </div>
+        <div className="field-cell">
+          <span className="field-label">Story points</span>
+          <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />
+        </div>
       </div>
 
       {(row.status === "Submitted" || row.status === "Under review") && (
@@ -317,10 +329,6 @@ function RequestView({
         </div>
       )}
 
-      <div className="doc-points">
-        <span className="field-label">Story points</span>
-        <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />
-      </div>
       <Brief kind="request" className="doc-brief" value={row.description} onSave={(v) => onPatch({ description: v })} />
 
       <section className="section">
@@ -330,6 +338,11 @@ function RequestView({
             {done} of {tasks.length} done
           </span>
           <span className="spacer" />
+          {linked && (
+            <Link href={`/work?item=${linked.id}`} className="link section-link" title="Open the initiative these tasks belong to">
+              Open initiative
+            </Link>
+          )}
           <select
             className={`chip-select ${linked ? "has-value" : ""}`}
             value={row.initiative_id ?? ""}
@@ -352,15 +365,6 @@ function RequestView({
         )}
         <TaskRows tasks={tasks} items={items} columns={columns} openTaskId={openTaskId} onOpenTask={onOpenTask} onPatch={onItemPatch} />
         <QuickAdd placeholder="Add a task" label="New task title" onAdd={onAddTask} />
-        {linked && (
-          <p className="subtle task-home">
-            Tasks live in{" "}
-            <Link href={`/work?item=${linked.id}`} className="link">
-              {linked.key} {linked.title}
-            </Link>
-            {linked.quarter ? ` · ${quarterLabel(linked.quarter)}` : ""}
-          </p>
-        )}
       </section>
 
       <details className="fold" open={client}>
@@ -394,6 +398,10 @@ function RequestView({
       </details>
 
       <div className="doc-foot">
+        <button type="button" className="btn btn-ghost btn-small" onClick={onRename}>
+          Rename
+        </button>
+        <span className="spacer" />
         <button type="button" className="link-danger" onClick={onRemove}>
           Delete request
         </button>
