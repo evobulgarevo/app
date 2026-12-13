@@ -49,7 +49,7 @@ export default function Pump(props: {
   loading: boolean;
   onTotal: (n: number) => void;
 }) {
-  const { buildId, total, mine, signedIn, loading, onTotal } = props;
+  const { buildId, total, signedIn, loading, onTotal } = props;
   const [n, setN] = useState(0);
   const [parts, setParts] = useState<Particle[]>([]);
   const [error, setError] = useState("");
@@ -58,17 +58,16 @@ export default function Pump(props: {
   const pending = useRef(0);
 
   useEffect(() => {
-    if (!signedIn || mine) return;
+    if (!signedIn) return;
     supabase
       .from("hx_build_pumps")
       .select("count")
       .eq("build_id", buildId)
       .maybeSingle()
       .then(({ data }) => setN((data?.count as number | undefined) ?? 0));
-  }, [buildId, signedIn, mine]);
+  }, [buildId, signedIn]);
 
-  // The builder sees the crowd's heat instead: one notch per 5 pumps.
-  const level = mine ? Math.min(MAX, Math.ceil(total / 5)) : n;
+  const level = n;
   const pct = (level / MAX) * 100;
   const max = level >= MAX;
 
@@ -100,7 +99,6 @@ export default function Pump(props: {
   }
 
   async function pump() {
-    if (mine) return;
     setError("");
     if (!signedIn) {
       blow(8, 2);
@@ -145,13 +143,11 @@ export default function Pump(props: {
         ref={bar}
         className="hx-pump-btn"
         onClick={pump}
-        disabled={mine || loading}
-        aria-label={
-          mine ? `Your build has ${total} pumps` : `Pump it, ${n} of ${MAX}`
-        }
+        disabled={loading}
+        aria-label={`Pump it, ${n} of ${MAX}`}
       >
         <span aria-hidden>{max ? "🔥" : "⚡"}</span>
-        {mine ? "Crowd heat" : max ? "Max pump!" : "Pump it"}
+        {max ? "Max pump!" : "Pump it"}
       </button>
 
       <div className="hx-pump-track" aria-hidden>
@@ -189,16 +185,8 @@ export default function Pump(props: {
       </div>
 
       <span className="hx-pump-count">
-        {mine ? (
-          <>
-            <b>{count(total)}</b> {total === 1 ? "pump" : "pumps"}
-          </>
-        ) : (
-          <>
-            <b>{n}</b>/{MAX}
-            <span className="muted"> · {count(total)} total</span>
-          </>
-        )}
+        <b>{n}</b>/{MAX}
+        <span className="muted"> · {count(total)} total</span>
       </span>
 
       {error && <p className="hx-err">{error}</p>}
