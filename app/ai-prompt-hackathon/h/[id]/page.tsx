@@ -453,117 +453,102 @@ function Live(props: {
   );
 
   return (
-    <div className="hx-game">
-      <div className="hx-game-bar">
-        <div className="hx-game-task">
-          <span className="hx-chip hx-chip-accent">{KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}</span>
-          <p className="hx-game-challenge">{h.objective}</p>
-        </div>
-        <div className="hx-game-stats">
+    <div className="hx-arena">
+      <header className="hx-arena-head">
+        <div className="hx-arena-task">
+          <span className="hx-arena-kind">{KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}</span>
+          <h1 className="hx-arena-challenge">{h.objective}</h1>
           {!solo && (
-            <div className="hx-stat">
-              <span className="hx-stat-label">Players</span>
-              <span className="hx-avatars">
-                {players.map((p) => (
-                  <span
-                    key={p.user_id}
-                    className={`hx-avatar ${p.user_id === meId ? "is-me" : ""}`}
-                    title={`${p.display_name}: ${p.prompts_used} of ${h.prompt_limit} prompts used`}
-                  >
-                    {p.display_name.slice(0, 1).toUpperCase()}
-                  </span>
-                ))}
-              </span>
-            </div>
+            <span className="hx-avatars hx-arena-players" aria-label="Players">
+              {players.map((p) => (
+                <span
+                  key={p.user_id}
+                  className={`hx-avatar ${p.user_id === meId ? "is-me" : ""}`}
+                  title={`${p.display_name}: ${p.prompts_used} of ${h.prompt_limit} prompts used`}
+                >
+                  {p.display_name.slice(0, 1).toUpperCase()}
+                </span>
+              ))}
+            </span>
           )}
-          {isPlayer && (
-            <div className="hx-stat">
-              <span className="hx-stat-label">Prompts</span>
-              <strong>
-                {Math.max(left, 0)}
-                <span className="hx-stat-unit">/{h.prompt_limit} left</span>
-              </strong>
-            </div>
-          )}
-          <div className={`hx-stat hx-stat-clock ${low ? "low" : ""}`}>
-            <span className="hx-stat-label">{building ? "Paused while building" : "Time left"}</span>
-            <strong className="hx-clock">{timeUp ? "0:00" : clock(ms)}</strong>
-          </div>
         </div>
-        <div className={`hx-timebar ${low ? "low" : ""} ${building ? "paused" : ""}`} aria-hidden>
-          <i style={{ width: `${pct}%` }} />
+        <div className={`hx-arena-clock ${low ? "low" : ""} ${building ? "paused" : ""}`}>
+          <strong className="hx-clock">{timeUp ? "0:00" : clock(ms)}</strong>
+          <span>{building ? "Paused while AI builds" : "Time left"}</span>
         </div>
+      </header>
+      <div className={`hx-arena-progress ${low ? "low" : ""} ${building ? "paused" : ""}`} aria-hidden>
+        <i style={{ width: `${pct}%` }} />
       </div>
 
       {isPlayer ? (
-        <div className="hx-composer">
-          {mine.length > 0 && (
-            <ol className="hx-trail" aria-label="Your prompts">
-              {mine.map((p) => (
-                <li key={p.id} title={p.prompt}>
-                  <b>{p.n}</b>
-                  <span>{p.prompt}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className="hx-composer-head">
-            <label htmlFor="hx-prompt-input" className="hx-composer-label">
-              <span className="hx-composer-mark" aria-hidden>
-                ›
-              </span>
-              {used === 0 ? "Your first prompt" : "Your next prompt"}
-            </label>
-            <span className="hx-composer-count">
-              {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
+        <div className={`hx-prompt-card ${building ? "is-building" : ""}`}>
+          <label htmlFor="hx-prompt-input" className="hx-sr">
+            Your prompt
+          </label>
+          <textarea
+            id="hx-prompt-input"
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={
+              left <= 0
+                ? "All prompts used."
+                : used === 0
+                  ? "Describe what to build. Be specific: every prompt counts."
+                  : "What should change in your build?"
+            }
+            maxLength={4000}
+            rows={3}
+            disabled={building || left <= 0 || timeUp}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+            }}
+          />
+          <div className="hx-prompt-bar">
+            <span className="hx-prompt-count">
               <span className="dots" aria-hidden>
                 {Array.from({ length: h.prompt_limit }, (_, i) => (
                   <i key={i} className={i < used ? "used" : ""} />
                 ))}
               </span>
+              {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
             </span>
-          </div>
-          <div className="hx-composer-box">
-            <textarea
-              id="hx-prompt-input"
-              autoFocus
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={
-                left <= 0
-                  ? "All prompts used."
-                  : used === 0
-                    ? "Describe what to build. Be specific: every prompt counts."
-                    : "What should change in your build?"
-              }
-              maxLength={4000}
-              rows={3}
-              disabled={building || left <= 0 || timeUp}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-              }}
-            />
+            <span className="hx-prompt-note">
+              {err ? (
+                <span className="hx-err">{err}</span>
+              ) : left <= 0 && !building ? (
+                solo ? "Wrapping up…" : "Done. The vote starts when the clock runs out or everyone is done."
+              ) : (
+                <>
+                  <kbd className="hx-kbd">Ctrl</kbd>
+                  <kbd className="hx-kbd">Enter</kbd> to build · the clock stops while it builds
+                </>
+              )}
+            </span>
             <button
               type="button"
-              className="btn btn-primary btn-big"
+              className="btn btn-primary"
               disabled={building || !text.trim() || left <= 0 || timeUp}
               onClick={submit}
             >
               {building ? "Building…" : "Build →"}
             </button>
           </div>
-          <div className="hx-composer-foot">
-            {err ? (
-              <span className="hx-err">{err}</span>
-            ) : left <= 0 && !building ? (
-              <span>{solo ? "Wrapping up…" : "Done. The vote starts when the clock runs out or everyone is done."}</span>
-            ) : (
-              <span>Ctrl + Enter to build · the clock stops while it builds</span>
-            )}
-          </div>
         </div>
       ) : (
         <p className="muted hx-watch">You are watching. Builds stay hidden until the clock stops, then the players vote.</p>
+      )}
+
+      {isPlayer && mine.length > 0 && (
+        <ol className="hx-history" aria-label="Your prompts">
+          {mine.map((p) => (
+            <li key={p.id} title={p.prompt}>
+              <b>{p.n}</b>
+              <span>{p.prompt}</span>
+            </li>
+          ))}
+        </ol>
       )}
 
       <section className="hx-stage">
@@ -584,8 +569,13 @@ function Live(props: {
               <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
             ) : view === "code" ? (
               <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
-            ) : (
+            ) : latest ? (
               <Preview html={latest} title="Your build" />
+            ) : (
+              <div className="hx-stage-empty">
+                <span className="hx-kicker">Your build appears here</span>
+                <p className="muted">Write your first prompt above and press Build.</p>
+              </div>
             )}
           </Window>
         ) : (

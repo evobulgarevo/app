@@ -1116,3 +1116,115 @@
   .hx-app .hx-play-page .hx-bento-info { grid-template-columns: 1fr; }
 }
 .hx-app { display: flow-root; } /* stop a first child margin from pulling the page down */
+
+/* ======================================================================
+   Round 4: one column width on Play, one-click launcher, a calmer arena.
+   ====================================================================== */
+.hx-app .hx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Play: everything lines up on one 1040px column */
+.hx-app .hx-play-page { max-width: 1096px; }
+.hx-app .hx-play-page .hx-launcher, .hx-app .hx-play-page .hx-bento-info { max-width: none; margin-left: 0; margin-right: 0; }
+.hx-app .hx-play-page .hx-hub-head { padding: 88px 0 52px; max-width: 640px; }
+.hx-app .hx-play-page .hx-banner-top { margin-top: 32px; }
+.hx-app .hx-play-page .hx-hub-section { margin-top: 104px; }
+.hx-app .hx-play-page .hx-bento-info { margin-top: 24px; gap: 24px; }
+.hx-app .hx-launch-err { text-align: center; }
+
+/* launcher: rows start a game, the stage previews the one pointed at */
+.hx-app .hx-launcher { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+.hx-app .hx-launch-list { display: grid; align-content: start; gap: 6px; padding: 14px; border-right: 1px solid var(--line); }
+.hx-app .hx-launch-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 12px; }
+.hx-app .hx-launch-row {
+  display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px; text-align: left;
+  border: 1px solid transparent; border-radius: var(--r-md); transition: background var(--fast), border-color var(--fast);
+}
+.hx-app .hx-launch-row:hover:not(:disabled), .hx-app .hx-launch-row.is-on { background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+.hx-app .hx-launch-row.is-on { box-shadow: inset 2px 0 0 var(--accent); }
+.hx-app .hx-launch-row:disabled { opacity: 0.45; cursor: not-allowed; }
+.hx-app .hx-launch-row .grow { display: grid; gap: 3px; }
+.hx-app .hx-launch-row strong { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.hx-app .hx-launch-cta {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-size: 13px; font-weight: 500; color: var(--fg-2);
+  transition: background var(--fast), color var(--fast), border-color var(--fast);
+}
+.hx-app .hx-launch-row:hover:not(:disabled) .hx-launch-cta, .hx-app .hx-launch-row:focus-visible .hx-launch-cta {
+  background: #fff; border-color: #fff; color: #08090a; box-shadow: 0 6px 18px -8px rgba(157, 140, 255, 0.8);
+}
+.hx-app .hx-launch-row[aria-expanded="true"] .hx-launch-cta { background: rgba(255, 255, 255, 0.08); color: var(--fg); border-color: var(--line-strong); }
+.hx-app .hx-launch-mini { width: 64px; height: 44px; }
+.hx-app .hx-launch-mini .hx-mode-art { width: 64px; }
+.hx-app .hx-launch-list .hx-launch-row:not(:hover):not(.is-on) .hx-mode-art * { animation: none !important; }
+.hx-app .hx-launch-stage { align-content: center; padding: 40px 48px; }
+.hx-app .hx-launch-art { animation: hx-fade 0.3s ease both; }
+.hx-app .hx-launch-keys { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--faint); }
+.hx-app .hx-launch-keys .hx-kbd { height: 20px; min-width: 20px; font-size: 10.5px; }
+.hx-app .hx-launch-custom { grid-column: 1 / -1; border-top: 1px solid var(--line); background: rgba(255, 255, 255, 0.015); }
+.hx-app .hx-launch-custom .hx-custom-panel { padding: 28px 32px 30px; max-width: none; border: 0; background: none; }
+
+/* the arena: challenge and clock, then the prompt, then the build */
+.hx-app .hx-room-meta { padding-top: 22px; }
+.hx-app .hx-arena { display: grid; padding-bottom: 40px; }
+.hx-app .hx-arena-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 56px; padding: 36px 0 26px; }
+.hx-app .hx-arena-task { min-width: 0; display: grid; gap: 12px; justify-items: start; }
+.hx-app .hx-arena-kind { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-hover); }
+.hx-app .hx-arena-challenge { max-width: 780px; font-size: clamp(22px, 2.2vw, 28px); font-weight: 500; line-height: 1.3; letter-spacing: -0.025em; color: var(--fg); }
+.hx-app .hx-arena-players { margin-top: 4px; }
+.hx-app .hx-arena-clock { flex: none; display: grid; justify-items: end; gap: 4px; }
+.hx-app .hx-arena-clock strong { font-family: var(--sans); font-size: 60px; font-weight: 500; line-height: 0.95; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.hx-app .hx-arena-clock span { font-size: 12.5px; color: var(--muted); }
+.hx-app .hx-arena-clock.low strong { color: var(--danger); }
+.hx-app .hx-arena-clock.paused strong { color: var(--muted); }
+.hx-app .hx-arena-clock.paused span { color: var(--accent-hover); }
+.hx-app .hx-arena-progress { height: 2px; margin-bottom: 32px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.hx-app .hx-arena-progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); transition: width 1s linear; }
+.hx-app .hx-arena-progress.low i { background: var(--danger); }
+.hx-app .hx-arena-progress.paused i { background: var(--muted); }
+
+.hx-app .hx-prompt-card {
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -32px rgba(0, 0, 0, 0.9);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+.hx-app .hx-prompt-card:focus-within { border-color: rgba(157, 140, 255, 0.55); box-shadow: 0 0 0 4px rgba(157, 140, 255, 0.1), 0 24px 48px -32px rgba(0, 0, 0, 0.9); }
+.hx-app .hx-prompt-card.is-building { border-color: rgba(157, 140, 255, 0.4); animation: hx-breathe 1.6s ease-in-out infinite; }
+.hx-app .hx-prompt-card textarea {
+  display: block; width: 100%; min-height: 104px; padding: 20px 22px 6px; resize: none;
+  border: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: transparent; font-size: 17px; line-height: 1.55;
+}
+.hx-app .hx-prompt-card textarea:focus { background: transparent; border: 0; outline: none; }
+.hx-app .hx-prompt-card textarea::placeholder { color: #6b7079; }
+.hx-app .hx-prompt-bar { display: flex; align-items: center; gap: 18px; padding: 10px 12px 12px 22px; }
+.hx-app .hx-prompt-count { flex: none; display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.hx-app .hx-prompt-count .dots i { width: 8px; height: 8px; border-radius: 2px; transform: none; }
+.hx-app .hx-prompt-note { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--faint); }
+.hx-app .hx-prompt-note .hx-err { margin: 0; }
+.hx-app .hx-prompt-note .hx-kbd { height: 20px; min-width: 0; font-size: 10.5px; }
+.hx-app .hx-prompt-bar .btn-primary { min-width: 112px; }
+@keyframes hx-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(157, 140, 255, 0.12); } 50% { box-shadow: 0 0 0 6px rgba(157, 140, 255, 0.12); } }
+
+.hx-app .hx-history { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+.hx-app .hx-history li { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 360px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: 12.5px; color: var(--muted); }
+.hx-app .hx-history li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-app .hx-history b { font-family: var(--mono); font-weight: 500; color: var(--accent-hover); }
+
+.hx-app .hx-arena .hx-stage { margin-top: 32px; }
+.hx-app .hx-arena .hx-stage-window .hx-window-body .hx-preview,
+.hx-app .hx-arena .hx-stage-window .hx-window-body .hx-stream { height: calc(100vh - 220px); min-height: 480px; }
+.hx-app .hx-stage-empty {
+  height: calc(100vh - 220px); min-height: 480px; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center;
+  background:
+    radial-gradient(40% 50% at 50% 50%, rgba(157, 140, 255, 0.08), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+@media (max-width: 900px) {
+  .hx-app .hx-launcher { grid-template-columns: 1fr; }
+  .hx-app .hx-launch-list { border-right: 0; border-bottom: 1px solid var(--line); }
+  .hx-app .hx-launch-stage { display: none; }
+  .hx-app .hx-arena-head { flex-direction: column; align-items: stretch; gap: 20px; }
+  .hx-app .hx-arena-clock { justify-items: start; }
+  .hx-app .hx-prompt-note { display: none; }
+}

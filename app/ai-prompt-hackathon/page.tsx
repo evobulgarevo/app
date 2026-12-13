@@ -344,6 +344,7 @@ function LauncherLayout(
     customOpen: boolean;
   },
 ) {
+  // The picture on the right follows whatever mode is pointed at; a click starts it.
   const [sel, setSel] = useState<ModeKey>("solo");
   const m = MODES.find((x) => x.key === sel)!;
   return (
@@ -351,63 +352,78 @@ function LauncherLayout(
       <div className="hx-launch-head">
         <Head
           title="Ready when you are."
-          line="Choose how you want to play. Every game gets a random challenge and a clock."
+          line="Pick a mode and you're in. Every game gets a random challenge and a clock."
         />
       </div>
       <div className="hx-surface hx-launcher">
-        <div className="hx-launch-tabs" role="tablist" aria-label="Game mode">
-          {MODES.map((x) => (
-            <button
-              key={x.key}
-              type="button"
-              role="tab"
-              aria-selected={sel === x.key}
-              onClick={() => setSel(x.key)}
-            >
-              <span className="hx-launch-mini">
-                <ModeArt mode={x.key} />
-              </span>
-              <span className="grow">
-                <strong>{x.title}</strong>
-                <span className="hx-tag">{x.tag}</span>
-              </span>
-              <kbd className="hx-kbd">{x.hotkey}</kbd>
-            </button>
-          ))}
+        <div className="hx-launch-list">
+          <div className="hx-launch-list-head">
+            <span className="hx-kicker">Quick games · 3 min</span>
+            <PromptsSwitch
+              prompts={props.prompts}
+              setPrompts={props.setPrompts}
+            />
+          </div>
+          {MODES.map((x) => {
+            const open = x.key === "room" && props.customOpen;
+            return (
+              <button
+                key={x.key}
+                type="button"
+                className={`hx-launch-row${sel === x.key ? " is-on" : ""}`}
+                aria-expanded={x.key === "room" ? open : undefined}
+                disabled={props.signedIn && props.disabled(x.key)}
+                onMouseEnter={() => setSel(x.key)}
+                onFocus={() => setSel(x.key)}
+                onClick={() => {
+                  setSel(x.key);
+                  if (props.signedIn) props.start(x.key);
+                }}
+              >
+                <span className="hx-launch-mini">
+                  <ModeArt mode={x.key} />
+                </span>
+                <span className="grow">
+                  <strong>{x.title}</strong>
+                  <span className="hx-tag">{x.tag}</span>
+                </span>
+                {props.signedIn && (
+                  <span className="hx-launch-cta">
+                    {x.key === "room"
+                      ? open
+                        ? "Close"
+                        : "Set up"
+                      : props.label(x.key)}
+                    <span aria-hidden>
+                      {x.key === "room" ? (open ? "×" : "+") : "→"}
+                    </span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        <div className="hx-launch-stage" key={sel}>
-          <div className="hx-launch-art">
+        <div className="hx-launch-stage">
+          <div className="hx-launch-art" key={sel}>
             <ModeArt mode={sel} live />
           </div>
           <h2>{m.title}</h2>
           <p className="muted">{m.line}</p>
-          <div className="hx-launch-go">
-            {!props.signedIn ? (
+          {props.signedIn ? (
+            <p className="hx-launch-keys">
+              Press <kbd className="hx-kbd">S</kbd>{" "}
+              <kbd className="hx-kbd">V</kbd> or <kbd className="hx-kbd">C</kbd>{" "}
+              to start from the keyboard
+            </p>
+          ) : (
+            <div className="hx-launch-go">
               <SignIn label="Sign in with Google to play" />
-            ) : (
-              <>
-                {sel !== "room" && (
-                  <PromptsSwitch
-                    prompts={props.prompts}
-                    setPrompts={props.setPrompts}
-                  />
-                )}
-                <button
-                  type="button"
-                  className={`btn btn-primary${sel === "room" && props.customOpen ? "" : " btn-big"}`}
-                  disabled={props.disabled(sel)}
-                  onClick={() => props.start(sel)}
-                >
-                  {props.label(sel)}{" "}
-                  {sel === "room" ? (props.customOpen ? "×" : "+") : "→"}
-                </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-        {sel === "room" && props.custom}
+        {props.custom && <div className="hx-launch-custom">{props.custom}</div>}
       </div>
-      {props.error && <p className="hx-err">{props.error}</p>}
+      {props.error && <p className="hx-err hx-launch-err">{props.error}</p>}
       <div className="hx-bento hx-bento-info">
         <HowItWorks />
         <LessonCard lesson={props.lesson} />
