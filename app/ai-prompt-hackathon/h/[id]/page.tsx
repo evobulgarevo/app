@@ -133,7 +133,20 @@ export default function Room() {
     };
   }, [overdue, h, load]);
 
-  const isPlayer = players.some((p) => p.user_id === me.id);
+  // Someone who left stays in the list (for the record) but is no longer playing.
+  const mine = players.find((p) => p.user_id === me.id);
+  const isPlayer = !!mine && !mine.left_at;
+  const inPlay = players.filter((p) => !p.left_at);
+
+  function leave() {
+    if (!h) return;
+    const ask =
+      h.max_players === 1
+        ? "Leave this practice game? It ends now and nothing is saved."
+        : "Leave this game? You can't come back, and your build won't be voted on or published.";
+    if (!window.confirm(ask)) return;
+    act(() => supabase.rpc("hx_leave", { p_id: h.id }), () => router.push(BASE));
+  }
 
   async function act(fn: () => PromiseLike<{ error: unknown }>, after?: () => void) {
     setBusy(true);
@@ -186,6 +199,12 @@ export default function Room() {
           {h.max_players === 1 ? "Practice" : `${h.max_players} players`} · {promptsLabel(h.prompt_limit)} ·{" "}
           {minutesLabel(h.time_limit_seconds)}
         </span>
+        {mine?.left_at && <span className="hx-chip">You left</span>}
+        {isPlayer && (h.status === "live" || h.status === "voting") && (
+          <button type="button" className="btn btn-ghost btn-small hx-leave" disabled={busy} onClick={leave}>
+            Leave game
+          </button>
+        )}
       </div>
       {error && <p className="hx-err hx-error">{error}</p>}
 
@@ -203,7 +222,7 @@ export default function Room() {
 
       {h.status === "cancelled" && (
         <section className="hx-hero">
-          <h1>This room closed before it started.</h1>
+          <h1>{h.ends_at ? "This game was closed: everyone left." : "This room closed before it started."}</h1>
           <Link className="btn btn-primary" href={BASE}>
             Find another
           </Link>
@@ -213,7 +232,7 @@ export default function Room() {
       {h.status === "live" && (
         <Live
           h={h}
-          players={players}
+          players={inPlay}
           prompts={prompts}
           meId={me.id}
           isPlayer={isPlayer}
@@ -225,7 +244,7 @@ export default function Room() {
       {h.status === "voting" && (
         <Voting
           h={h}
-          players={players}
+          players={inPlay}
           prompts={prompts}
           meId={me.id}
           isPlayer={isPlayer}

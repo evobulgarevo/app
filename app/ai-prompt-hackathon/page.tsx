@@ -131,6 +131,18 @@ export default function Lobby() {
       }),
     );
 
+  // Walk away from the game in progress, so a new one can start.
+  async function leaveActive() {
+    if (!activeId) return;
+    if (!window.confirm("Leave your game in progress? You can't go back to it.")) return;
+    setBusy("leave");
+    setError("");
+    const { error: err } = await supabase.rpc("hx_leave", { p_id: activeId });
+    setBusy("");
+    if (err) setError(errorText(err));
+    load();
+  }
+
   const join = (id: string) =>
     run(`j-${id}`, async () => {
       const { error: err } = await supabase.rpc("hx_join", { p_id: id });
@@ -167,9 +179,14 @@ export default function Lobby() {
                 <span>
                   <span className="hx-live-dot">Live</span> You have a game in progress.
                 </span>
-                <Link className="btn btn-primary btn-small" href={`${BASE}/h/${activeId}`}>
-                  Back to it
-                </Link>
+                <span className="hx-banner-actions">
+                  <button type="button" className="btn btn-ghost btn-small" disabled={!!busy} onClick={leaveActive}>
+                    Leave it
+                  </button>
+                  <Link className="btn btn-primary btn-small" href={`${BASE}/h/${activeId}`}>
+                    Back to it
+                  </Link>
+                </span>
               </div>
             )}
             <span className="hx-kicker">Prompt hackathon · by BOFFO_</span>

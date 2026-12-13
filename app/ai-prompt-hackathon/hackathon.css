@@ -429,6 +429,10 @@
 .hx-app .hx-stage { display: grid; gap: 12px; min-width: 0; }
 .hx-app .hx-stage .hx-window-body .hx-preview, .hx-app .hx-stage .hx-window-body .hx-stream { border: 0; height: calc(100vh - var(--header) - 150px); min-height: 480px; }
 
+.hx-app .hx-room-meta .hx-leave { margin-left: auto; }
+.hx-app .hx-room-meta .hx-leave:hover:not(:disabled) { color: var(--danger); }
+.hx-app .hx-banner-actions { display: inline-flex; align-items: center; gap: 10px; }
+
 /* ---------- the game screen: task bar, big preview, docked composer ---------- */
 .hx-app .hx-game { display: grid; gap: 20px; padding: 4px 0 28px; }
 .hx-app .hx-game-bar { position: relative; display: flex; align-items: center; gap: 40px; padding: 24px 28px 28px; background: var(--panel); border: 1px solid var(--line-strong); }

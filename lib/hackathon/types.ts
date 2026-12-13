@@ -28,6 +28,7 @@ export type Player = {
   last_output_at: string | null;
   votes: number;
   place: number | null;
+  left_at: string | null;
 };
 
 export type Prompt = {
