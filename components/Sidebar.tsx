@@ -87,13 +87,13 @@ export default function Sidebar({ items, footer, search }: { items: NavItem[]; f
         <span className="brand-short">B</span>
         <span className="brand-cursor">_</span>
       </Link>
-      <nav className="tabs" aria-label="Main">
+      <nav className="navtabs" aria-label="Main">
         {items.map((item) => {
           const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
           return (
-            <Link key={item.href} href={item.href} className={active ? "tab active" : "tab"} aria-current={active ? "page" : undefined} title={item.label}>
+            <Link key={item.href} href={item.href} className={active ? "navtab active" : "navtab"} aria-current={active ? "page" : undefined} title={item.label}>
               {item.icon && <Icon name={item.icon} />}
-              <span className="tab-label">{item.label}</span>
+              <span className="navtab-label">{item.label}</span>
               {item.badge ? (
                 <span className="nav-badge" aria-label={`${item.badge} waiting`}>
                   {item.badge}
