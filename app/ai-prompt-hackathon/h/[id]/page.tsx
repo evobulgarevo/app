@@ -9,15 +9,18 @@ import { supabase } from "@/lib/supabase";
 import { accessToken, useMe } from "@/lib/hackathon/useMe";
 import { useNow } from "@/lib/hackathon/useNow";
 import { BASE } from "@/lib/hackathon/base";
+import { parseRoomRef, roomPath } from "@/lib/hackathon/links";
 import { CATEGORY_LABEL, KIND_LABEL, type Hackathon, type Player, type Prompt } from "@/lib/hackathon/types";
 import { clock, errorText, minutesLabel, paceName, promptsLabel } from "@/lib/hackathon/format";
 
 const ERROR_MARK = "[[HX_ERROR]]";
 
 export default function Room() {
-  const { id } = useParams<{ id: string }>();
+  const { id: ref } = useParams<{ id: string }>();
   const me = useMe();
   const router = useRouter();
+  const target = useMemo(() => parseRoomRef(ref), [ref]);
+  const [id, setId] = useState<string | null>("id" in target ? target.id : null);
 
   const [h, setH] = useState<Hackathon | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -27,7 +30,31 @@ export default function Room() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // A readable link carries the room's code; find the room it belongs to.
+  useEffect(() => {
+    if (!me.signedIn) return;
+    if ("id" in target) {
+      setId(target.id);
+      return;
+    }
+    let stop = false;
+    supabase
+      .from("hx_hackathons")
+      .select("id")
+      .eq("code", target.code)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (stop) return;
+        if (data) setId((data as { id: string }).id);
+        else setMissing(true);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [me.signedIn, target]);
+
   const load = useCallback(async () => {
+    if (!id) return;
     const [{ data: hs }, { data: ps }] = await Promise.all([
       supabase.from("hx_hackathons").select("*").eq("id", id).maybeSingle(),
       supabase.from("hx_players").select("*").eq("hackathon_id", id).order("joined_at"),
@@ -54,7 +81,7 @@ export default function Room() {
 
   const timer = useRef<number | null>(null);
   useEffect(() => {
-    if (!me.signedIn) return;
+    if (!me.signedIn || !id) return;
     load();
     const refresh = () => {
       if (timer.current) window.clearTimeout(timer.current);
@@ -75,6 +102,14 @@ export default function Room() {
       window.clearInterval(poll);
     };
   }, [me.signedIn, id, load]);
+
+  // Show the readable link in the address bar (old links and codes lead here too).
+  const pretty = h ? roomPath(h) : null;
+  useEffect(() => {
+    if (pretty && window.location.pathname !== pretty) {
+      window.history.replaceState(window.history.state, "", pretty + window.location.search);
+    }
+  }, [pretty]);
 
   const now = useNow(!!h && (h.status === "live" || h.status === "voting"));
 
@@ -222,7 +257,7 @@ function Waiting(props: {
   const left = h.max_players - players.length;
 
   function copy() {
-    navigator.clipboard?.writeText(`${window.location.origin}${BASE}/h/${h.id}`).then(() => {
+    navigator.clipboard?.writeText(`${window.location.origin}${roomPath(h)}`).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     });

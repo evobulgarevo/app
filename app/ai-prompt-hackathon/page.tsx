@@ -8,6 +8,7 @@ import SignIn from "@/components/hackathon/SignIn";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
+import { roomPath } from "@/lib/hackathon/links";
 import { CATEGORY_LABEL, KIND_LABEL, type Category, type Hackathon, type Player } from "@/lib/hackathon/types";
 import { errorText, minutesLabel, paceName, promptsLabel } from "@/lib/hackathon/format";
 
@@ -299,7 +300,7 @@ export default function Lobby() {
                         Your practice · {promptsLabel(r.prompt_limit)} · {minutesLabel(r.time_limit_seconds)}
                       </div>
                     </div>
-                    <Link className="btn btn-small" href={`${BASE}/h/${r.id}`}>
+                    <Link className="btn btn-small" href={roomPath(r)}>
                       See build
                     </Link>
                   </li>
@@ -393,7 +394,7 @@ export default function Lobby() {
                         <div className="hx-room-right">
                           <Seats taken={r.players.length} total={r.max_players} />
                           {mine ? (
-                            <Link className="btn btn-small" href={`${BASE}/h/${r.id}`}>
+                            <Link className="btn btn-small" href={roomPath(r)}>
                               Open
                             </Link>
                           ) : (
@@ -431,7 +432,7 @@ export default function Lobby() {
                           {promptsLabel(r.prompt_limit)}
                         </div>
                       </div>
-                      <Link className="btn btn-small" href={`${BASE}/h/${r.id}`}>
+                      <Link className="btn btn-small" href={roomPath(r)}>
                         Watch
                       </Link>
                     </li>
@@ -457,7 +458,7 @@ export default function Lobby() {
                             {winner ? `won by ${winner.display_name}` : "no winner"}
                           </div>
                         </div>
-                        <Link className="btn btn-small" href={`${BASE}/h/${r.id}`}>
+                        <Link className="btn btn-small" href={roomPath(r)}>
                           Results
                         </Link>
                       </li>
