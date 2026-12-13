@@ -534,3 +534,127 @@ export function ModeArt({
     </svg>
   );
 }
+
+const TROPHY_TONES: Record<1 | 2 | 3, [string, string, string]> = {
+  1: ["#fff1b8", "#f5c04a", "#a86a12"],
+  2: ["#ffffff", "#c9cfda", "#7d8594"],
+  3: ["#ffd9b8", "#d68f57", "#87492a"],
+};
+
+/** A trophy cup in a laurel wreath: gold, silver or bronze. */
+export function Trophy({
+  tier,
+  size = 64,
+}: {
+  tier: 1 | 2 | 3;
+  size?: number;
+}) {
+  const [light, mid, dark] = TROPHY_TONES[tier];
+  const g = `hx-trophy-${tier}`;
+  const leaves = [0, 1, 2, 3, 4];
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      width={size}
+      height={size}
+      className={`hx-trophy t${tier}`}
+      aria-hidden
+    >
+      <defs>
+        <linearGradient id={g} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={light} />
+          <stop offset="0.5" stopColor={mid} />
+          <stop offset="1" stopColor={dark} />
+        </linearGradient>
+        <radialGradient id={`${g}-glow`} cx="0.5" cy="0.45" r="0.5">
+          <stop offset="0" stopColor={mid} stopOpacity="0.35" />
+          <stop offset="1" stopColor={mid} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="30" r="30" fill={`url(#${g}-glow)`} />
+      {/* laurel wreath */}
+      <g fill={mid} opacity="0.75">
+        {leaves.map((i) => (
+          <ellipse
+            key={`l${i}`}
+            cx="0"
+            cy="0"
+            rx="2.2"
+            ry="4.6"
+            transform={`translate(${13 - i * 0.4 + (i > 2 ? 1 : 0)} ${44 - i * 6.2}) rotate(${-38 + i * 9})`}
+          />
+        ))}
+        {leaves.map((i) => (
+          <ellipse
+            key={`r${i}`}
+            cx="0"
+            cy="0"
+            rx="2.2"
+            ry="4.6"
+            transform={`translate(${51 + i * 0.4 - (i > 2 ? 1 : 0)} ${44 - i * 6.2}) rotate(${38 - i * 9})`}
+          />
+        ))}
+      </g>
+      {/* cup */}
+      <path d="M22 11h20v11a10 10 0 0 1-20 0z" fill={`url(#${g})`} />
+      <path
+        d="M22.5 14.5H17a5.5 5.5 0 0 0 6.5 8M41.5 14.5H47a5.5 5.5 0 0 1-6.5 8"
+        fill="none"
+        stroke={mid}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path d="M29.5 31.5h5v6h-5z" fill={dark} />
+      <path d="M24 44.5h16l-2.4-7h-11.2z" fill={`url(#${g})`} />
+      <rect x="21" y="44.5" width="22" height="4.5" rx="1.2" fill={dark} />
+      <path
+        d="M25.5 14v7.5a7 7 0 0 0 2.6 5.4"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity="0.55"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <text
+        x="32"
+        y="24.5"
+        textAnchor="middle"
+        fontSize="9.5"
+        fontWeight="700"
+        fontFamily="var(--sans)"
+        fill={dark}
+      >
+        {tier}
+      </text>
+      {tier === 1 && (
+        <g fill="#fff" className="hx-trophy-spark">
+          <path d="M51 7l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" />
+          <path d="M11 12l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+          <path d="M55 29l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/** A small cup for rows and badges. */
+export function Cup({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="hx-cup"
+      aria-hidden
+    >
+      <path d="M7 3.5h10v5a5 5 0 0 1-10 0z" fill="currentColor" />
+      <path
+        d="M7 5H4.5a3 3 0 0 0 3.2 4M17 5h2.5a3 3 0 0 1-3.2 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path d="M10.5 13.5h3V17h-3zM8 21h8l-1-4H9z" fill="currentColor" />
+    </svg>
+  );
+}

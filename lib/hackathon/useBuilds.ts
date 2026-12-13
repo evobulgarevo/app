@@ -8,8 +8,15 @@ import { errorText } from "./format";
 export type FeedSort = "top" | "new" | "mine";
 
 /** A page-by-page list of builds from the feed, with the signed-in player's votes. */
-export function useBuilds(opts: { sort: FeedSort; pageSize: number; meId: string | null }) {
-  const { sort, pageSize, meId } = opts;
+export function useBuilds(opts: {
+  sort: FeedSort;
+  pageSize: number;
+  meId: string | null;
+  kind?: string;
+  q?: string;
+  userId?: string;
+}) {
+  const { sort, pageSize, meId, kind, q: query, userId } = opts;
   const [builds, setBuilds] = useState<Build[]>([]);
   const [voted, setVoted] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -19,7 +26,17 @@ export function useBuilds(opts: { sort: FeedSort; pageSize: number; meId: string
   const fetchPage = useCallback(
     async (offset: number) => {
       let q = supabase.from("hx_builds").select("*");
-      if (sort === "mine") {
+      if (kind) q = q.eq("objective_kind", kind);
+      // Search the challenge and the builder's name. Characters PostgREST treats as syntax are dropped.
+      const term = (query ?? "").replace(/[,()%*\\:]/g, " ").trim();
+      if (term) q = q.or(`objective.ilike.%${term}%,display_name.ilike.%${term}%`);
+      if (userId) {
+        q = q.eq("user_id", userId);
+        if (userId !== meId) q = q.eq("hidden", false);
+        q = sort === "top"
+          ? q.order("likes", { ascending: false }).order("created_at", { ascending: false })
+          : q.order("created_at", { ascending: false });
+      } else if (sort === "mine") {
         if (!meId) return [] as Build[];
         q = q.eq("user_id", meId).order("created_at", { ascending: false });
       } else {
@@ -32,7 +49,7 @@ export function useBuilds(opts: { sort: FeedSort; pageSize: number; meId: string
       if (err) throw err;
       return (data ?? []) as Build[];
     },
-    [sort, pageSize, meId],
+    [sort, pageSize, meId, kind, query, userId],
   );
 
   const addVotes = useCallback(

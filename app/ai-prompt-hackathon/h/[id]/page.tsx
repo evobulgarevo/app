@@ -10,8 +10,19 @@ import { accessToken, useMe } from "@/lib/hackathon/useMe";
 import { useNow } from "@/lib/hackathon/useNow";
 import { BASE } from "@/lib/hackathon/base";
 import { parseRoomRef, roomPath } from "@/lib/hackathon/links";
-import { CATEGORY_LABEL, KIND_LABEL, type Hackathon, type Player, type Prompt } from "@/lib/hackathon/types";
-import { clock, errorText, minutesLabel, promptsLabel } from "@/lib/hackathon/format";
+import {
+  CATEGORY_LABEL,
+  KIND_LABEL,
+  type Hackathon,
+  type Player,
+  type Prompt,
+} from "@/lib/hackathon/types";
+import {
+  clock,
+  errorText,
+  minutesLabel,
+  promptsLabel,
+} from "@/lib/hackathon/format";
 import { Window } from "@/components/hackathon/Chrome";
 import { useConfirm } from "@/components/hackathon/Confirm";
 
@@ -22,7 +33,9 @@ export default function Room() {
   const me = useMe();
   const router = useRouter();
   const target = useMemo(() => parseRoomRef(ref), [ref]);
-  const [id, setId] = useState<string | null>("id" in target ? target.id : null);
+  const [id, setId] = useState<string | null>(
+    "id" in target ? target.id : null,
+  );
 
   const [h, setH] = useState<Hackathon | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -59,7 +72,11 @@ export default function Room() {
     if (!id) return;
     const [{ data: hs }, { data: ps }] = await Promise.all([
       supabase.from("hx_hackathons").select("*").eq("id", id).maybeSingle(),
-      supabase.from("hx_players").select("*").eq("hackathon_id", id).order("joined_at"),
+      supabase
+        .from("hx_players")
+        .select("*")
+        .eq("hackathon_id", id)
+        .order("joined_at"),
     ]);
     if (!hs) {
       setMissing(true);
@@ -74,10 +91,13 @@ export default function Room() {
       .eq("hackathon_id", id)
       .order("n");
     setPrompts((pr ?? []) as Prompt[]);
-    const { data: v } = await supabase.from("hx_votes").select("voter_id,target_id").eq("hackathon_id", id);
-    const mine = (v ?? []).find((x: { voter_id: string }) => x.voter_id === me.id) as
-      | { target_id: string }
-      | undefined;
+    const { data: v } = await supabase
+      .from("hx_votes")
+      .select("voter_id,target_id")
+      .eq("hackathon_id", id);
+    const mine = (v ?? []).find(
+      (x: { voter_id: string }) => x.voter_id === me.id,
+    ) as { target_id: string } | undefined;
     setMyVote(mine?.target_id ?? null);
   }, [id, me.id]);
 
@@ -91,10 +111,24 @@ export default function Room() {
     };
     const ch = supabase
       .channel(`hx-room-${id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hx_hackathons", filter: `id=eq.${id}` }, refresh)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "hx_players", filter: `hackathon_id=eq.${id}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "hx_hackathons",
+          filter: `id=eq.${id}`,
+        },
+        refresh,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "hx_players",
+          filter: `hackathon_id=eq.${id}`,
+        },
         refresh,
       )
       .subscribe();
@@ -109,14 +143,23 @@ export default function Room() {
   const pretty = h ? roomPath(h) : null;
   useEffect(() => {
     if (pretty && window.location.pathname !== pretty) {
-      window.history.replaceState(window.history.state, "", pretty + window.location.search);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        pretty + window.location.search,
+      );
     }
   }, [pretty]);
 
   const now = useNow(!!h && (h.status === "live" || h.status === "voting"));
 
   // When a deadline passes, nudge the database to move the game on.
-  const deadline = h?.status === "live" ? h.ends_at : h?.status === "voting" ? h.voting_ends_at : null;
+  const deadline =
+    h?.status === "live"
+      ? h.ends_at
+      : h?.status === "voting"
+        ? h.voting_ends_at
+        : null;
   const overdue = !!deadline && now >= new Date(deadline).getTime();
   useEffect(() => {
     if (!overdue || !h) return;
@@ -153,10 +196,16 @@ export default function Room() {
       danger: true,
     });
     if (!ok) return;
-    act(() => supabase.rpc("hx_leave", { p_id: h.id }), () => router.push(BASE));
+    act(
+      () => supabase.rpc("hx_leave", { p_id: h.id }),
+      () => router.push(BASE),
+    );
   }
 
-  async function act(fn: () => PromiseLike<{ error: unknown }>, after?: () => void) {
+  async function act(
+    fn: () => PromiseLike<{ error: unknown }>,
+    after?: () => void,
+  ) {
     setBusy(true);
     setError("");
     const { error: err } = await fn();
@@ -194,7 +243,12 @@ export default function Room() {
       </main>
     );
   }
-  if (!h) return <main className="hx-page"><Header me={me} /></main>;
+  if (!h)
+    return (
+      <main className="hx-page">
+        <Header me={me} />
+      </main>
+    );
 
   return (
     <main className="hx-page">
@@ -205,12 +259,17 @@ export default function Room() {
           ← Back
         </Link>
         <span className="muted">
-          {h.max_players === 1 ? "Practice" : `${h.max_players} players`} · {promptsLabel(h.prompt_limit)} ·{" "}
-          {minutesLabel(h.time_limit_seconds)}
+          {h.max_players === 1 ? "Practice" : `${h.max_players} players`} ·{" "}
+          {promptsLabel(h.prompt_limit)} · {minutesLabel(h.time_limit_seconds)}
         </span>
         {mine?.left_at && <span className="hx-chip">You left</span>}
         {isPlayer && (h.status === "live" || h.status === "voting") && (
-          <button type="button" className="btn btn-small hx-leave" disabled={busy} onClick={leave}>
+          <button
+            type="button"
+            className="btn btn-small hx-leave"
+            disabled={busy}
+            onClick={leave}
+          >
             ✕ Leave game
           </button>
         )}
@@ -225,13 +284,22 @@ export default function Room() {
           isPlayer={isPlayer}
           busy={busy}
           onJoin={() => act(() => supabase.rpc("hx_join", { p_id: h.id }))}
-          onLeave={() => act(() => supabase.rpc("hx_leave", { p_id: h.id }), () => router.push(BASE))}
+          onLeave={() =>
+            act(
+              () => supabase.rpc("hx_leave", { p_id: h.id }),
+              () => router.push(BASE),
+            )
+          }
         />
       )}
 
       {h.status === "cancelled" && (
         <section className="hx-hero">
-          <h1>{h.ends_at ? "This game was closed: everyone left." : "This room closed before it started."}</h1>
+          <h1>
+            {h.ends_at
+              ? "This game was closed: everyone left."
+              : "This room closed before it started."}
+          </h1>
           <Link className="btn btn-primary" href={BASE}>
             Find another
           </Link>
@@ -260,11 +328,15 @@ export default function Room() {
           myVote={myVote}
           now={now}
           busy={busy}
-          onVote={(target) => act(() => supabase.rpc("hx_vote", { p_id: h.id, p_target: target }))}
+          onVote={(target) =>
+            act(() => supabase.rpc("hx_vote", { p_id: h.id, p_target: target }))
+          }
         />
       )}
 
-      {h.status === "finished" && <Results h={h} players={players} prompts={prompts} meId={me.id} />}
+      {h.status === "finished" && (
+        <Results h={h} players={players} prompts={prompts} meId={me.id} />
+      )}
     </main>
   );
 }
@@ -285,10 +357,12 @@ function Waiting(props: {
   const left = h.max_players - players.length;
 
   function copy() {
-    navigator.clipboard?.writeText(`${window.location.origin}${roomPath(h)}`).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
+    navigator.clipboard
+      ?.writeText(`${window.location.origin}${roomPath(h)}`)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      });
   }
 
   return (
@@ -299,9 +373,12 @@ function Waiting(props: {
           Waiting for {left} more {left === 1 ? "player" : "players"}
         </h1>
         <p className="muted">
-          The objective stays secret until the room is full. Then everyone gets the same random{" "}
-          {h.category === "any" ? "challenge" : CATEGORY_LABEL[h.category].toLowerCase() + " challenge"}, and the{" "}
-          {minutesLabel(h.time_limit_seconds)} clock starts.
+          The objective stays secret until the room is full. Then everyone gets
+          the same random{" "}
+          {h.category === "any"
+            ? "challenge"
+            : CATEGORY_LABEL[h.category].toLowerCase() + " challenge"}
+          , and the {minutesLabel(h.time_limit_seconds)} clock starts.
         </p>
       </div>
 
@@ -312,11 +389,17 @@ function Waiting(props: {
             <li key={i} className={p ? "taken" : ""}>
               {p ? (
                 <>
-                  <span className="hx-avatar">{p.display_name.slice(0, 1).toUpperCase()}</span>
+                  <span className="hx-avatar">
+                    {p.display_name.slice(0, 1).toUpperCase()}
+                  </span>
                   <span>
                     {p.display_name}
-                    {p.user_id === meId && <span className="muted"> (you)</span>}
-                    {p.user_id === h.creator_id && <span className="muted"> · host</span>}
+                    {p.user_id === meId && (
+                      <span className="muted"> (you)</span>
+                    )}
+                    {p.user_id === h.creator_id && (
+                      <span className="muted"> · host</span>
+                    )}
                   </span>
                 </>
               ) : (
@@ -332,11 +415,21 @@ function Waiting(props: {
           {copied ? "Link copied" : "Copy invite link"}
         </button>
         {isPlayer ? (
-          <button type="button" className="btn btn-ghost" disabled={busy} onClick={props.onLeave}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={props.onLeave}
+          >
             Leave room
           </button>
         ) : (
-          <button type="button" className="btn btn-primary" disabled={busy || left <= 0} onClick={props.onJoin}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || left <= 0}
+            onClick={props.onJoin}
+          >
             Take a seat
           </button>
         )}
@@ -350,13 +443,23 @@ function Waiting(props: {
 function Objective({ h }: { h: Hackathon }) {
   return (
     <div className="hx-objective">
-      <span className="hx-chip hx-chip-accent">{KIND_LABEL[h.objective_kind ?? ""] ?? "Objective"}</span>
+      <span className="hx-chip hx-chip-accent">
+        {KIND_LABEL[h.objective_kind ?? ""] ?? "Objective"}
+      </span>
       <p>{h.objective}</p>
     </div>
   );
 }
 
-function Timer({ until, now, label }: { until: string | null; now: number; label: string }) {
+function Timer({
+  until,
+  now,
+  label,
+}: {
+  until: string | null;
+  now: number;
+  label: string;
+}) {
   const ms = until ? new Date(until).getTime() - now : 0;
   return (
     <div className={`hx-timer ${ms < 30000 ? "low" : ""}`}>
@@ -367,9 +470,17 @@ function Timer({ until, now, label }: { until: string | null; now: number; label
 }
 
 function Preview({ html, title }: { html: string | null; title: string }) {
-  if (!html) return <div className="hx-preview empty muted">Nothing built yet.</div>;
+  if (!html)
+    return <div className="hx-preview empty muted">Nothing built yet.</div>;
   // No allow-same-origin: the page can run scripts but cannot touch BOFFO_ or the player's sign-in.
-  return <iframe className="hx-preview" title={title} sandbox="allow-scripts" srcDoc={html} />;
+  return (
+    <iframe
+      className="hx-preview"
+      title={title}
+      sandbox="allow-scripts"
+      srcDoc={html}
+    />
+  );
 }
 
 function Live(props: {
@@ -386,7 +497,26 @@ function Live(props: {
   const me = players.find((p) => p.user_id === meId);
   const used = me?.prompts_used ?? 0;
   const left = h.prompt_limit - used;
-  const latest = [...mine].reverse().find((p) => p.status === "done")?.output_html ?? null;
+  const ownLatest =
+    [...mine].reverse().find((p) => p.status === "done")?.output_html ?? null;
+  // A continued game starts from the build it continues.
+  const [baseHtml, setBaseHtml] = useState<string | null>(null);
+  useEffect(() => {
+    if (!h.base_build_id) return;
+    supabase
+      .from("hx_builds")
+      .select("html")
+      .eq("id", h.base_build_id)
+      .maybeSingle()
+      .then(({ data }) =>
+        setBaseHtml((data as { html: string } | null)?.html ?? null),
+      );
+  }, [h.base_build_id]);
+  const latest = ownLatest ?? baseHtml;
+  const continuing = !!h.base_build_id;
+  const done = !!me?.done_at;
+  const [dialog, ask] = useConfirm();
+  const [finishing, setFinishing] = useState(false);
   const timeUp = !!h.ends_at && now >= new Date(h.ends_at).getTime();
   const solo = h.max_players === 1;
 
@@ -397,7 +527,8 @@ function Live(props: {
   const [view, setView] = useState<"preview" | "code">("preview");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [task, twist] = splitTwist(h.objective ?? "");
-  const starters = used === 0 ? firstStarters(twist) : FOLLOW_UPS;
+  const starters =
+    used === 0 && !continuing ? firstStarters(twist) : FOLLOW_UPS;
   function applyStarter(s: string) {
     setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${s}` : s));
     window.setTimeout(() => {
@@ -422,11 +553,16 @@ function Live(props: {
     try {
       const res = await fetch(`${BASE}/api/prompt`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await accessToken()}`,
+        },
         body: JSON.stringify({ hackathonId: h.id, prompt: text }),
       });
       if (!res.ok || !res.body) {
-        const j = await res.json().catch(() => ({ error: "The build failed." }));
+        const j = await res
+          .json()
+          .catch(() => ({ error: "The build failed." }));
         throw new Error(j.error ?? "The build failed.");
       }
       setText("");
@@ -452,16 +588,46 @@ function Live(props: {
     }
   }
 
+  async function finish() {
+    const leftLabel = left === 1 ? "1 prompt" : `${left} prompts`;
+    const ok = await ask({
+      title: "Finish now?",
+      body: solo
+        ? `Your latest build is saved and the game ends. You still have ${leftLabel} and ${clock(ms)} left.`
+        : `Your latest build is locked in. The vote starts when everyone is done or the clock runs out.`,
+      confirm: "Finish",
+      cancel: "Keep building",
+    });
+    if (!ok) return;
+    setFinishing(true);
+    setErr("");
+    const { error } = await supabase.rpc("hx_done", { p_id: h.id });
+    setFinishing(false);
+    if (error) setErr(errorText(error));
+    reload();
+  }
+
   const ms = h.ends_at ? new Date(h.ends_at).getTime() - (frozenAt ?? now) : 0;
-  const pct = Math.max(0, Math.min(100, (ms / (h.time_limit_seconds * 1000)) * 100));
+  const pct = Math.max(
+    0,
+    Math.min(100, (ms / (h.time_limit_seconds * 1000)) * 100),
+  );
 
   const low = ms < 30000 && !building;
   const tabs = (
     <span className="hx-win-tabs">
-      <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
+      <button
+        type="button"
+        aria-pressed={view === "preview"}
+        onClick={() => setView("preview")}
+      >
         Preview
       </button>
-      <button type="button" aria-pressed={view === "code"} onClick={() => setView("code")}>
+      <button
+        type="button"
+        aria-pressed={view === "code"}
+        onClick={() => setView("code")}
+      >
         Code
       </button>
     </span>
@@ -469,9 +635,13 @@ function Live(props: {
 
   return (
     <div className="hx-arena">
+      {dialog}
       <header className="hx-arena-head">
         <div className="hx-arena-task">
-          <span className="hx-arena-kind">{KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}</span>
+          <span className="hx-arena-kind">
+            {KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}
+            {continuing ? " · Keep building" : ""}
+          </span>
           <h1 className="hx-arena-challenge">{task}</h1>
           {twist && (
             <p className="hx-arena-twist">
@@ -493,16 +663,35 @@ function Live(props: {
             </span>
           )}
         </div>
-        <div className={`hx-arena-clock ${low ? "low" : ""} ${building ? "paused" : ""}`}>
+        <div
+          className={`hx-arena-clock ${low ? "low" : ""} ${building ? "paused" : ""}`}
+        >
           <strong className="hx-clock">{timeUp ? "0:00" : clock(ms)}</strong>
           <span>{building ? "Paused while AI builds" : "Time left"}</span>
         </div>
       </header>
-      <div className={`hx-arena-progress ${low ? "low" : ""} ${building ? "paused" : ""}`} aria-hidden>
+      <div
+        className={`hx-arena-progress ${low ? "low" : ""} ${building ? "paused" : ""}`}
+        aria-hidden
+      >
         <i style={{ width: `${pct}%` }} />
       </div>
 
-      {isPlayer ? (
+      {isPlayer && done ? (
+        <div className="hx-done-card">
+          <span className="hx-done-mark" aria-hidden>
+            ✓
+          </span>
+          <div>
+            <strong>You finished.</strong>
+            <span className="muted small">
+              {solo
+                ? "Saving your build…"
+                : "Your build is locked in. The vote starts when the others finish or the clock runs out."}
+            </span>
+          </div>
+        </div>
+      ) : isPlayer ? (
         <div className={`hx-prompt-card ${building ? "is-building" : ""}`}>
           <label htmlFor="hx-prompt-input" className="hx-sr">
             Your prompt
@@ -516,7 +705,7 @@ function Live(props: {
             placeholder={
               left <= 0
                 ? "All prompts used."
-                : used === 0
+                : used === 0 && !continuing
                   ? "Describe what to build. Be specific: every prompt counts."
                   : "What should change in your build?"
             }
@@ -534,20 +723,40 @@ function Live(props: {
                   <i key={i} className={i < used ? "used" : ""} />
                 ))}
               </span>
-              {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
+              {left > 0
+                ? `Prompt ${used + 1} of ${h.prompt_limit}`
+                : "All prompts used"}
             </span>
             <span className="hx-prompt-note">
               {err ? (
                 <span className="hx-err">{err}</span>
               ) : left <= 0 && !building ? (
-                solo ? "Wrapping up…" : "Done. The vote starts when the clock runs out or everyone is done."
+                solo ? (
+                  "Wrapping up…"
+                ) : (
+                  "Done. The vote starts when the clock runs out or everyone is done."
+                )
               ) : (
                 <>
                   <kbd className="hx-kbd">Ctrl</kbd>
-                  <kbd className="hx-kbd">Enter</kbd> to build · the clock stops while it builds
+                  <kbd className="hx-kbd">Enter</kbd> to build · the clock stops
+                  while it builds
                 </>
               )}
             </span>
+            <button
+              type="button"
+              className="btn btn-ghost hx-finish-btn"
+              disabled={building || finishing || !ownLatest || timeUp}
+              title={
+                ownLatest
+                  ? "End your game now with the build you have"
+                  : "Build something first"
+              }
+              onClick={finish}
+            >
+              {finishing ? "Finishing…" : "Finish"}
+            </button>
             <button
               type="button"
               className="btn btn-primary"
@@ -559,14 +768,24 @@ function Live(props: {
           </div>
         </div>
       ) : (
-        <p className="muted hx-watch">You are watching. Builds stay hidden until the clock stops, then the players vote.</p>
+        <p className="muted hx-watch">
+          You are watching. Builds stay hidden until the clock stops, then the
+          players vote.
+        </p>
       )}
 
-      {isPlayer && left > 0 && !timeUp && (
+      {isPlayer && !done && left > 0 && !timeUp && (
         <div className="hx-starters" aria-label="Prompt starters">
-          <span className="hx-starters-label">{used === 0 ? "Start from" : "Quick follow-ups"}</span>
+          <span className="hx-starters-label">
+            {used === 0 ? "Start from" : "Quick follow-ups"}
+          </span>
           {starters.map((s) => (
-            <button key={s.label} type="button" disabled={building} onClick={() => applyStarter(s.text)}>
+            <button
+              key={s.label}
+              type="button"
+              disabled={building}
+              onClick={() => applyStarter(s.text)}
+            >
               {s.label}
             </button>
           ))}
@@ -591,28 +810,42 @@ function Live(props: {
             url="your-build.html"
             status={
               <>
-                <span className={`hx-live-dot ${building ? "is-building" : latest ? "" : "is-idle"}`}>
-                  {building ? `Building · ${streamed.length.toLocaleString()} chars` : latest ? "Live" : "Empty"}
+                <span
+                  className={`hx-live-dot ${building ? "is-building" : latest ? "" : "is-idle"}`}
+                >
+                  {building
+                    ? `Building · ${streamed.length.toLocaleString()} chars`
+                    : latest
+                      ? "Live"
+                      : "Empty"}
                 </span>
                 {tabs}
               </>
             }
           >
             {building && view === "preview" ? (
-              <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
+              <pre className="hx-stream">
+                {streamed.slice(-3000) || "Starting the build…"}
+              </pre>
             ) : view === "code" ? (
-              <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
+              <pre className="hx-stream">
+                {building ? streamed : (latest ?? "Nothing built yet.")}
+              </pre>
             ) : latest ? (
               <Preview html={latest} title="Your build" />
             ) : (
               <div className="hx-stage-empty">
                 <span className="hx-kicker">Your build appears here</span>
-                <p className="muted">Write your first prompt above and press Build.</p>
+                <p className="muted">
+                  Write your first prompt above and press Build.
+                </p>
               </div>
             )}
           </Window>
         ) : (
-          <div className="hx-preview empty muted">Builds appear here when the clock stops.</div>
+          <div className="hx-preview empty muted">
+            Builds appear here when the clock stops.
+          </div>
         )}
       </section>
     </div>
@@ -622,7 +855,9 @@ function Live(props: {
 /* ----------------------------------------------------------------- voting */
 
 function finalBuild(prompts: Prompt[], userId: string): string | null {
-  const done = prompts.filter((p) => p.user_id === userId && p.status === "done");
+  const done = prompts.filter(
+    (p) => p.user_id === userId && p.status === "done",
+  );
   return done.length ? done[done.length - 1].output_html : null;
 }
 
@@ -637,11 +872,15 @@ function Entry(props: {
   const { player, prompts, meId } = props;
   const [open, setOpen] = useState(false);
   const html = finalBuild(prompts, player.user_id);
-  const theirs = prompts.filter((p) => p.user_id === player.user_id && p.status === "done");
+  const theirs = prompts.filter(
+    (p) => p.user_id === player.user_id && p.status === "done",
+  );
   return (
     <article className="hx-entry">
       <header>
-        <span className="hx-avatar">{player.display_name.slice(0, 1).toUpperCase()}</span>
+        <span className="hx-avatar">
+          {player.display_name.slice(0, 1).toUpperCase()}
+        </span>
         <strong className="grow">
           {player.display_name}
           {player.user_id === meId && <span className="muted"> (you)</span>}
@@ -651,7 +890,11 @@ function Entry(props: {
       <div className="hx-entry-frame">
         <Preview html={html} title={`${player.display_name}'s build`} />
         {html && (
-          <button type="button" className="btn btn-small hx-expand" onClick={() => setOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-small hx-expand"
+            onClick={() => setOpen(true)}
+          >
             Full screen
           </button>
         )}
@@ -659,7 +902,9 @@ function Entry(props: {
       {theirs.length > 0 && (
         <details className="hx-prompts">
           <summary>
-            {theirs.length === 1 ? "The prompt" : `The ${theirs.length} prompts`}
+            {theirs.length === 1
+              ? "The prompt"
+              : `The ${theirs.length} prompts`}
           </summary>
           <ol>
             {theirs.map((p) => (
@@ -670,14 +915,25 @@ function Entry(props: {
       )}
       {props.footer}
       {open && html && (
-        <div className="hx-modal" role="dialog" aria-label={`${player.display_name}'s build`}>
+        <div
+          className="hx-modal"
+          role="dialog"
+          aria-label={`${player.display_name}'s build`}
+        >
           <div className="hx-modal-bar">
             <strong>{player.display_name}</strong>
-            <button type="button" className="btn btn-small" onClick={() => setOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => setOpen(false)}
+            >
               Close
             </button>
           </div>
-          <Preview html={html} title={`${player.display_name}'s build, full screen`} />
+          <Preview
+            html={html}
+            title={`${player.display_name}'s build, full screen`}
+          />
         </div>
       )}
     </article>
@@ -695,7 +951,8 @@ function Voting(props: {
   busy: boolean;
   onVote: (target: string) => void;
 }) {
-  const { h, players, prompts, meId, isPlayer, myVote, now, busy, onVote } = props;
+  const { h, players, prompts, meId, isPlayer, myVote, now, busy, onVote } =
+    props;
   const entries = players.filter((p) => p.last_output_at);
   return (
     <div className="hx-live">
@@ -718,7 +975,11 @@ function Voting(props: {
             player={p}
             prompts={prompts}
             meId={meId}
-            badge={myVote === p.user_id ? <span className="hx-chip hx-chip-accent">Your vote</span> : undefined}
+            badge={
+              myVote === p.user_id ? (
+                <span className="hx-chip hx-chip-accent">Your vote</span>
+              ) : undefined
+            }
             footer={
               isPlayer && p.user_id !== meId ? (
                 <button
@@ -727,7 +988,9 @@ function Voting(props: {
                   disabled={busy || myVote === p.user_id}
                   onClick={() => onVote(p.user_id)}
                 >
-                  {myVote === p.user_id ? "Voted" : `Vote for ${p.display_name}`}
+                  {myVote === p.user_id
+                    ? "Voted"
+                    : `Vote for ${p.display_name}`}
                 </button>
               ) : undefined
             }
@@ -740,30 +1003,45 @@ function Voting(props: {
 
 /* ---------------------------------------------------------------- results */
 
-function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[]; prompts: Prompt[]; meId: string }) {
+function Results({
+  h,
+  players,
+  prompts,
+  meId,
+}: {
+  h: Hackathon;
+  players: Player[];
+  prompts: Prompt[];
+  meId: string;
+}) {
   const ranked = useMemo(
     () =>
-      [...players].sort((a, b) => (a.place ?? 999) - (b.place ?? 999) || b.votes - a.votes),
+      [...players].sort(
+        (a, b) => (a.place ?? 999) - (b.place ?? 999) || b.votes - a.votes,
+      ),
     [players],
   );
   const winners = ranked.filter((p) => p.place === 1);
-  const medal = (place: number | null) => (place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : "");
+  const medal = (place: number | null) =>
+    place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : "";
   const solo = h.max_players === 1;
 
   return (
     <div className="hx-live">
       <div className="hx-winner">
-        <span className="muted small">{solo ? "Solo practice" : "Final results"}</span>
+        <span className="muted small">
+          {solo ? "Solo practice" : "Final results"}
+        </span>
         <h1>
           {solo
             ? winners.length
               ? "Practice complete"
               : "No build this time"
             : winners.length === 0
-            ? "Nobody finished a build"
-            : winners.length === 1
-              ? `${winners[0].display_name} wins!`
-              : `${winners.map((w) => w.display_name).join(" and ")} tie for first!`}
+              ? "Nobody finished a build"
+              : winners.length === 1
+                ? `${winners[0].display_name} wins!`
+                : `${winners.map((w) => w.display_name).join(" and ")} tie for first!`}
         </h1>
         <p className="muted">{h.objective}</p>
         <div className="hx-actions">
@@ -791,7 +1069,8 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
               badge={
                 solo ? undefined : (
                   <span className="hx-chip">
-                    {medal(p.place)} #{p.place} · {p.votes} {p.votes === 1 ? "vote" : "votes"}
+                    {medal(p.place)} #{p.place} · {p.votes}{" "}
+                    {p.votes === 1 ? "vote" : "votes"}
                   </span>
                 )
               }
@@ -800,7 +1079,11 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
       </div>
       {ranked.some((p) => !p.last_output_at) && (
         <p className="muted small">
-          No build: {ranked.filter((p) => !p.last_output_at).map((p) => p.display_name).join(", ")}
+          No build:{" "}
+          {ranked
+            .filter((p) => !p.last_output_at)
+            .map((p) => p.display_name)
+            .join(", ")}
         </p>
       )}
     </div>
@@ -812,7 +1095,13 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
 function splitTwist(objective: string): [string, string] {
   const i = objective.search(/\bTwist:/i);
   if (i < 0) return [objective, ""];
-  return [objective.slice(0, i).trim(), objective.slice(i).replace(/^Twist:\s*/i, "").trim()];
+  return [
+    objective.slice(0, i).trim(),
+    objective
+      .slice(i)
+      .replace(/^Twist:\s*/i, "")
+      .trim(),
+  ];
 }
 
 type Starter = { label: string; text: string };
@@ -824,15 +1113,36 @@ function firstStarters(twist: string): Starter[] {
       label: "Full first build",
       text: `Build a [type of page] for [audience]. Sections, in order: [1], [2], [3]. Style: [mood], [colours].${tw} Make the twist the centrepiece.`,
     },
-    { label: "Dark and sleek", text: `Build it with a near-black background, one bright accent colour, large bold headlines and generous spacing.${tw}` },
-    { label: "Playful and bright", text: `Build it bright and playful: pastel colours, rounded shapes, a friendly font and small hover animations.${tw}` },
-    { label: "Small game", text: `Build it as a small browser game. Controls: [keys or clicks]. Score when [rule], lose when [rule]. Show the score and a Play again button.${tw}` },
+    {
+      label: "Dark and sleek",
+      text: `Build it with a near-black background, one bright accent colour, large bold headlines and generous spacing.${tw}`,
+    },
+    {
+      label: "Playful and bright",
+      text: `Build it bright and playful: pastel colours, rounded shapes, a friendly font and small hover animations.${tw}`,
+    },
+    {
+      label: "Small game",
+      text: `Build it as a small browser game. Controls: [keys or clicks]. Score when [rule], lose when [rule]. Show the score and a Play again button.${tw}`,
+    },
   ];
 }
 
 const FOLLOW_UPS: Starter[] = [
-  { label: "Fix a bug", text: "Something is broken: when I [action], [what happens], but it should [expected]. Fix only this; change nothing else." },
-  { label: "Restyle", text: "Restyle the page: [colours], [font feel], [spacing]. Keep all the content and features the same." },
-  { label: "Stronger twist", text: "Make the twist the most visible part of the page. Keep everything else the same." },
-  { label: "Polish", text: "Finishing touches, keep everything else the same: 1. [change]. 2. [change]. 3. Add one memorable detail." },
+  {
+    label: "Fix a bug",
+    text: "Something is broken: when I [action], [what happens], but it should [expected]. Fix only this; change nothing else.",
+  },
+  {
+    label: "Restyle",
+    text: "Restyle the page: [colours], [font feel], [spacing]. Keep all the content and features the same.",
+  },
+  {
+    label: "Stronger twist",
+    text: "Make the twist the most visible part of the page. Keep everything else the same.",
+  },
+  {
+    label: "Polish",
+    text: "Finishing touches, keep everything else the same: 1. [change]. 2. [change]. 3. Add one memorable detail.",
+  },
 ];

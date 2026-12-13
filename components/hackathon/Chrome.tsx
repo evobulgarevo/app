@@ -18,7 +18,9 @@ export function Window(props: {
           <i />
         </span>
         <span className="hx-window-url">{props.url}</span>
-        {props.status && <span className="hx-window-status">{props.status}</span>}
+        {props.status && (
+          <span className="hx-window-status">{props.status}</span>
+        )}
       </div>
       <div className="hx-window-body">{props.children}</div>
     </div>
@@ -26,7 +28,12 @@ export function Window(props: {
 }
 
 /** A numbered section label with a hairline rule, then the title and an optional action. */
-export function SectionHead(props: { index: string; label: string; title?: string; action?: React.ReactNode }) {
+export function SectionHead(props: {
+  index: string;
+  label: string;
+  title?: string;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="hx-shead">
       <div className="hx-shead-label">
@@ -55,11 +62,14 @@ export function Footer() {
       <nav className="hx-footer-links" aria-label="Footer">
         <Link href={BASE}>Play</Link>
         <Link href={`${BASE}/builds`}>Builds</Link>
+        <Link href={`${BASE}/leaderboard`}>Leaderboard</Link>
         <Link href={`${BASE}/academy`}>Academy</Link>
         <Link href={`${BASE}/prompts`}>Prompts</Link>
         <a href="https://boffo.ai">boffo.ai</a>
       </nav>
-      <span className="hx-footer-note">3 minutes · a few prompts · one build</span>
+      <span className="hx-footer-note">
+        3 minutes · a few prompts · one build
+      </span>
     </footer>
   );
 }

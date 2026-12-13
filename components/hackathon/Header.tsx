@@ -7,10 +7,16 @@ import { supabase } from "@/lib/supabase";
 import type { Me } from "@/lib/hackathon/useMe";
 import { LogoMark } from "./Shapes";
 import SignIn from "./SignIn";
+import TopBar from "./TopBar";
 
 // The hackathon's side rail, like a game site's: the sections on the left,
 // the account at the bottom. On phones it folds into a top bar.
-const NAV: { href: string; label: string; icon: React.ReactNode; match: (p: string) => boolean }[] = [
+const NAV: {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  match: (p: string) => boolean;
+}[] = [
   {
     href: BASE,
     label: "Play",
@@ -28,7 +34,20 @@ const NAV: { href: string; label: string; icon: React.ReactNode; match: (p: stri
         <rect x="13" y="13" width="7" height="7" />
       </>
     ),
-    match: (p) => p.startsWith(`${BASE}/builds`),
+    match: (p) => p.startsWith(`${BASE}/builds`) || p.startsWith(`${BASE}/b/`),
+  },
+  {
+    href: `${BASE}/leaderboard`,
+    label: "Leaderboard",
+    icon: (
+      <>
+        <path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z" />
+        <path d="M7.5 6H4.5a3 3 0 0 0 3 3.5M16.5 6h3a3 3 0 0 1-3 3.5" />
+        <path d="M12 13.5V17M8.5 20h7l-1-3h-5z" />
+      </>
+    ),
+    match: (p) =>
+      p.startsWith(`${BASE}/leaderboard`) || p.startsWith(`${BASE}/u/`),
   },
   {
     href: `${BASE}/academy`,
@@ -57,44 +76,61 @@ const NAV: { href: string; label: string; icon: React.ReactNode; match: (p: stri
 export default function Header({ me }: { me: Me }) {
   const path = usePathname() ?? "";
   return (
-    <aside className="hx-rail">
-      <div className="hx-rail-brand">
-        {/* Plain link: the BOFFO_ home is the main app, outside this product. */}
-        <a className="brand" href="/" aria-label="BOFFO_ home">
-          <LogoMark />
-          <span className="brand-word">BOFFO_</span>
-        </a>
-        <Link href={BASE} className="hx-rail-product">
-          Prompt Hackathon
-        </Link>
-      </div>
-
-      <nav className="hx-rail-nav" aria-label="Hackathon">
-        {NAV.map((n) => (
-          <Link key={n.label} href={n.href} aria-current={n.match(path) ? "page" : undefined}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              {n.icon}
-            </svg>
-            <span>{n.label}</span>
+    <>
+      <aside className="hx-rail">
+        <div className="hx-rail-brand">
+          {/* Plain link: the BOFFO_ home is the main app, outside this product. */}
+          <a className="brand" href="/" aria-label="BOFFO_ home">
+            <LogoMark />
+            <span className="brand-word">BOFFO_</span>
+          </a>
+          <Link href={BASE} className="hx-rail-product">
+            Prompt Hackathon
           </Link>
-        ))}
-      </nav>
+        </div>
 
-      <div className="hx-rail-account">
-        {me.loading ? null : me.signedIn ? (
-          <>
-            <span className="hx-me">
-              <span className="hx-avatar">{me.name.slice(0, 1).toUpperCase()}</span>
-              <span className="hx-me-name">{me.name}</span>
-            </span>
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => supabase.auth.signOut()}>
-              Sign out
-            </button>
-          </>
-        ) : (
-          <SignIn small label="Sign in" />
-        )}
-      </div>
-    </aside>
+        <nav className="hx-rail-nav" aria-label="Hackathon">
+          {NAV.map((n) => (
+            <Link
+              key={n.label}
+              href={n.href}
+              aria-current={n.match(path) ? "page" : undefined}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                {n.icon}
+              </svg>
+              <span>{n.label}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hx-rail-account">
+          {me.loading ? null : me.signedIn ? (
+            <>
+              <Link
+                href={`${BASE}/u/${me.id}`}
+                className="hx-me"
+                title="Your profile"
+              >
+                <span className="hx-avatar">
+                  {me.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="hx-me-name">{me.name}</span>
+              </Link>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => supabase.auth.signOut()}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <SignIn small label="Sign in" />
+          )}
+        </div>
+      </aside>
+      <TopBar me={me} />
+    </>
   );
 }

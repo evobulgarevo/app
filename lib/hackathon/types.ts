@@ -17,6 +17,7 @@ export type Hackathon = {
   voting_ends_at: string | null;
   finished_at: string | null;
   created_at: string;
+  base_build_id?: string | null;
 };
 
 export type Player = {
@@ -29,6 +30,7 @@ export type Player = {
   votes: number;
   place: number | null;
   left_at: string | null;
+  done_at?: string | null;
 };
 
 export type Prompt = {
@@ -75,4 +77,38 @@ export type Build = {
   likes: number;
   hidden: boolean;
   created_at: string;
+  views: number;
+  interest: number;
+  comments: number;
+  parent_id: string | null;
+};
+
+export type Comment = {
+  id: string;
+  build_id: string;
+  user_id: string;
+  display_name: string;
+  body: string;
+  created_at: string;
+};
+
+export type Activity = {
+  id: string;
+  actor_name: string;
+  kind: "vote" | "comment" | "interest";
+  build_id: string | null;
+  build_title: string | null;
+  body: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type Leader = {
+  user_id: string;
+  display_name: string;
+  votes: number;
+  builds: number;
+  wins: number;
+  interest: number;
+  rank: number;
 };
