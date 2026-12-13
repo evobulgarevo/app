@@ -1631,3 +1631,120 @@
 .hx-app .hx-intro-side { position: static; }
 .hx-app .hx-side-card .hx-desc-prompts li { font-size: 13px; line-height: 1.5; color: var(--fg-2); }
 .hx-app .hx-side-card .hx-desc-prompts li span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ======================================================================
+   Round 8: honours, a richer leaderboard, profile cover and tiles,
+   challenge cards, decorated build cards, tidier build intro.
+   ====================================================================== */
+/* honours */
+.hx-app .hx-honours { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.hx-app .hx-honour {
+  --c: var(--accent-hover); display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent);
+  color: var(--c); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.hx-app .hx-honour i { font-style: normal; font-size: 11px; }
+.hx-app .hx-honour.is-compact { width: 22px; height: 22px; padding: 0; justify-content: center; }
+.hx-app .hx-honour.t-gold { --c: #f5c04a; }
+.hx-app .hx-honour.t-silver { --c: #c9cfda; }
+.hx-app .hx-honour.t-bronze { --c: #e09a62; }
+.hx-app .hx-honour.t-violet { --c: #b3a6ff; }
+.hx-app .hx-honour.t-green { --c: #6fdca4; }
+.hx-app .hx-honour.t-flame { --c: #ff8a5b; }
+.hx-app .hx-honour.t-sky { --c: #7fc8ff; }
+
+/* leaderboard */
+.hx-app .hx-board-head { padding-top: 40px; }
+.hx-app .hx-board-totals { display: flex; gap: 28px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.hx-app .hx-board-totals strong { color: var(--fg); font-weight: 600; margin-right: 4px; }
+.hx-app .hx-podium { margin: 36px auto 28px; }
+.hx-app .hx-podium-spot { overflow: hidden; }
+.hx-app .hx-podium-rays {
+  position: absolute; inset: -40% -20% auto; height: 120%; pointer-events: none; opacity: 0.5;
+  background: conic-gradient(from 180deg at 50% 60%, transparent 0deg, rgba(245, 192, 74, 0.16) 12deg, transparent 24deg, transparent 36deg, rgba(245, 192, 74, 0.12) 48deg, transparent 60deg, transparent 300deg, rgba(245, 192, 74, 0.12) 312deg, transparent 324deg, transparent 336deg, rgba(245, 192, 74, 0.16) 348deg, transparent 360deg);
+  animation: hx-spin 30s linear infinite;
+}
+@keyframes hx-spin { to { transform: rotate(360deg); } }
+.hx-app .hx-podium-spot > *:not(.hx-podium-rays) { position: relative; }
+.hx-app .hx-podium-meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.hx-app .hx-podium-meta .hx-cups { gap: 3px; font-size: 12.5px; font-weight: 600; }
+.hx-app .hx-standing {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 18px;
+  border: 1px solid rgba(157, 140, 255, 0.35); border-radius: var(--r-lg); background: linear-gradient(90deg, rgba(157, 140, 255, 0.1), transparent 70%);
+}
+.hx-app .hx-standing-rank { font-size: 26px; font-weight: 600; letter-spacing: -0.04em; min-width: 56px; color: var(--accent-hover); }
+.hx-app .hx-standing .grow { display: grid; gap: 2px; min-width: 200px; }
+.hx-app .hx-board-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-app .hx-board-name .hx-honours { flex-wrap: nowrap; margin-left: 2px; }
+.hx-app .ring-sm-1 { box-shadow: 0 0 0 2px #08090a, 0 0 0 3.5px #f5c04a; }
+.hx-app .ring-sm-2 { box-shadow: 0 0 0 2px #08090a, 0 0 0 3.5px #c9cfda; }
+.hx-app .ring-sm-3 { box-shadow: 0 0 0 2px #08090a, 0 0 0 3.5px #d68f57; }
+.hx-app .hx-board-row.top-2 { background: linear-gradient(90deg, rgba(201, 207, 218, 0.06), transparent 60%); }
+.hx-app .hx-board-row.top-3 { background: linear-gradient(90deg, rgba(214, 143, 87, 0.07), transparent 60%); }
+.hx-app div.hx-board-row { cursor: default; }
+.hx-app .hx-guide { display: grid; gap: 14px; margin: 8px 0 32px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.hx-app .hx-guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.hx-app .hx-guide-item { display: grid; gap: 8px; justify-items: start; }
+
+/* profile: cover, identity, tiles, best build */
+.hx-app .hx-profile-page { padding-top: 20px; }
+.hx-app .hx-profile-cover { position: relative; margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
+.hx-app .hx-profile-cover-art {
+  height: 140px;
+  background:
+    radial-gradient(60% 120% at 85% 0%, rgba(157, 140, 255, 0.35), transparent 60%),
+    radial-gradient(50% 120% at 10% 100%, rgba(94, 196, 255, 0.16), transparent 60%),
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 28px 28px, #0c0d12;
+}
+.hx-app .hx-profile-cover.tier-1 .hx-profile-cover-art { background-color: #120f06; background-image: radial-gradient(60% 120% at 85% 0%, rgba(245, 192, 74, 0.4), transparent 60%), radial-gradient(50% 120% at 10% 100%, rgba(157, 140, 255, 0.2), transparent 60%), linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px); background-size: auto, auto, 28px 28px, 28px 28px; }
+.hx-app .hx-profile-cover.tier-2 .hx-profile-cover-art { background-image: radial-gradient(60% 120% at 85% 0%, rgba(201, 207, 218, 0.3), transparent 60%), linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px); background-size: auto, 28px 28px, 28px 28px; }
+.hx-app .hx-profile-cover.tier-3 .hx-profile-cover-art { background-image: radial-gradient(60% 120% at 85% 0%, rgba(214, 143, 87, 0.32), transparent 60%), linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px); background-size: auto, 28px 28px, 28px 28px; }
+.hx-app .hx-profile-top { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; padding: 0 28px 24px; margin-top: -48px; }
+.hx-app .hx-profile-top .hx-avatar-xl { position: relative; box-shadow: 0 0 0 5px var(--panel); }
+.hx-app .hx-profile-top .hx-avatar-xl.ring-1 { box-shadow: 0 0 0 4px var(--panel), 0 0 0 6px #f5c04a, 0 0 30px 6px rgba(245, 192, 74, 0.35); }
+.hx-app .hx-profile-top .hx-avatar-xl.ring-2 { box-shadow: 0 0 0 4px var(--panel), 0 0 0 6px #c9cfda; }
+.hx-app .hx-profile-top .hx-avatar-xl.ring-3 { box-shadow: 0 0 0 4px var(--panel), 0 0 0 6px #d68f57; }
+.hx-app .hx-profile-id { flex: 1; min-width: 220px; display: grid; gap: 8px; padding-bottom: 2px; }
+.hx-app .hx-profile-id h1 { font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; }
+.hx-app .hx-profile-actions { display: flex; gap: 8px; }
+.hx-app .hx-profile-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.hx-app .hx-tile { display: grid; gap: 4px; align-content: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.hx-app .hx-tile strong { font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hx-app .hx-tile-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.hx-app .hx-tile.tile-1 { border-color: rgba(245, 192, 74, 0.4); background: linear-gradient(160deg, rgba(245, 192, 74, 0.1), transparent 60%), var(--panel); }
+.hx-app .hx-tile.tile-1 strong { color: #f5c04a; }
+.hx-app .hx-tile.tile-2 strong { color: #c9cfda; }
+.hx-app .hx-tile.tile-3 strong { color: #e09a62; }
+.hx-app .hx-shelf-row { display: flex; align-items: center; gap: 4px; min-height: 34px; color: #f5c04a; }
+.hx-app .hx-shelf-row .hx-trophy { margin: -6px 0 -6px -6px; }
+.hx-app .hx-spotlight {
+  display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: center; margin-bottom: 12px; padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); transition: border-color var(--fast), transform 0.3s var(--ease);
+}
+.hx-app .hx-spotlight:hover { border-color: rgba(157, 140, 255, 0.45); transform: translateY(-2px); }
+.hx-app .hx-spotlight-thumb { display: block; overflow: hidden; border-radius: var(--r-md); border: 1px solid var(--line); }
+.hx-app .hx-spotlight-text { display: grid; gap: 8px; justify-items: start; }
+.hx-app .hx-spotlight-text strong { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; }
+.hx-app .hx-profile-page .hx-chips-bar { border-top: 0; margin-top: 12px; }
+
+/* build intro: tidier alignment, challenge card */
+.hx-app .hx-intro { align-items: start; gap: 40px; }
+.hx-app .hx-intro-info { gap: 16px; padding-top: 6px; }
+.hx-app .hx-intro-stats { padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hx-app .hx-challenge-card { border-color: rgba(157, 140, 255, 0.4); background: radial-gradient(120% 90% at 100% 0%, rgba(157, 140, 255, 0.14), transparent 60%), var(--panel); }
+.hx-app .hx-challenge-card strong { font-size: 17px; letter-spacing: -0.02em; }
+.hx-app .hx-challenge-card .btn, .hx-app .hx-challenge-card .hx-signin { justify-self: start; }
+
+/* build cards: winners glow gold, top voted get a violet ribbon */
+.hx-app .hx-card.is-winner .hx-card-open { border-color: rgba(245, 192, 74, 0.55); box-shadow: 0 0 0 1px rgba(245, 192, 74, 0.2), 0 18px 40px -24px rgba(245, 192, 74, 0.55); }
+.hx-app .hx-card.is-winner .hx-card-open::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 64px; height: 64px; pointer-events: none;
+  background: linear-gradient(225deg, rgba(245, 192, 74, 0.9) 0 18%, transparent 18.5%);
+}
+.hx-app .hx-card-open .hx-card-tag.is-hot { color: #d4ccff; background: rgba(60, 46, 140, 0.88); }
+
+@media (max-width: 1000px) {
+  .hx-app .hx-profile-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hx-app .hx-spotlight { grid-template-columns: 1fr; }
+}

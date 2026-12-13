@@ -178,6 +178,20 @@ export default function BuildPage() {
     }
   }
 
+  async function takeChallenge() {
+    if (!b) return;
+    setBusy(true);
+    setError("");
+    const { data, error: err } = await supabase.rpc("hx_take_challenge", {
+      p_build: b.id,
+    });
+    if (err) {
+      setBusy(false);
+      return setError(errorText(err));
+    }
+    router.push(`${BASE}/h/${data as string}`);
+  }
+
   async function keepBuilding() {
     if (!b) return;
     setBusy(true);
@@ -328,6 +342,16 @@ export default function BuildPage() {
                       {busy ? "Starting…" : "Keep building →"}
                     </button>
                   )}
+                  {!mine && me.signedIn && (
+                    <button
+                      type="button"
+                      className="btn hx-intro-open"
+                      disabled={busy}
+                      onClick={takeChallenge}
+                    >
+                      {busy ? "Starting…" : "Take this challenge →"}
+                    </button>
+                  )}
                 </div>
 
                 <div className="hx-watch-actions">
@@ -433,6 +457,29 @@ export default function BuildPage() {
                     </ul>
                   )}
                 </section>
+
+                {!mine && (
+                  <section className="hx-side-card hx-challenge-card">
+                    <span className="hx-kicker">Your turn</span>
+                    <strong>Think you can beat it?</strong>
+                    <span className="small muted">
+                      Same challenge, a blank page, 3 prompts and 3 minutes.
+                      Your build lands next to this one.
+                    </span>
+                    {me.signedIn ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        disabled={busy}
+                        onClick={takeChallenge}
+                      >
+                        {busy ? "Starting…" : "Take this challenge →"}
+                      </button>
+                    ) : (
+                      <SignIn small label="Sign in to play" />
+                    )}
+                  </section>
+                )}
 
                 <section className="hx-demand">
                   <span className="hx-kicker">Demand check</span>

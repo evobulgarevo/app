@@ -117,7 +117,9 @@ export function BuildCard(props: {
   const { b, voted, meId } = props;
   const tag = badge(b);
   return (
-    <article className={`hx-card ${b.hidden ? "is-hidden" : ""}`}>
+    <article
+      className={`hx-card ${b.hidden ? "is-hidden" : ""} ${b.place === 1 && b.players > 1 ? "is-winner" : ""} ${b.likes >= 5 ? "is-hot" : ""}`}
+    >
       <Link
         href={`${BASE}/b/${b.id}`}
         className="hx-card-open"
@@ -127,7 +129,11 @@ export function BuildCard(props: {
         <span className="hx-card-chip">
           {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
         </span>
-        {tag && <span className="hx-card-tag">{tag}</span>}
+        {tag ? (
+          <span className="hx-card-tag">{tag}</span>
+        ) : b.likes >= 5 ? (
+          <span className="hx-card-tag is-hot">▲ Top voted</span>
+        ) : null}
       </Link>
       <div className="hx-card-body">
         <Link
