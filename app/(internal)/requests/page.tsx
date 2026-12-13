@@ -246,6 +246,14 @@ function RequestView({
 
   return (
     <article className="doc">
+      <h2 className="doc-title">
+        <span className="key key-title">{row.key}</span>
+        {row.title}
+      </h2>
+      <p className="subtle doc-byline">
+        <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
+        {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+      </p>
       <div className="doc-bar">
         <select
           className={`chip-select origin-chip ${client ? "is-client" : "is-internal"}`}
@@ -309,14 +317,6 @@ function RequestView({
         </div>
       )}
 
-      <h2 className="doc-title">
-        <span className="key key-title">{row.key}</span>
-        {row.title}
-      </h2>
-      <p className="subtle doc-byline">
-        <span className={client ? "text-client" : "text-internal"}>{client ? "From a client" : "From the team"}</span> · {who} ·{" "}
-        {new Date(row.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-      </p>
       <div className="doc-points">
         <span className="field-label">Story points</span>
         <PointsPicker compact value={row.points} onChange={(v) => onPatch({ points: v })} />

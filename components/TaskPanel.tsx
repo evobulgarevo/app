@@ -114,19 +114,19 @@ export function TaskPanel({
   if (sub) {
     return (
       <div className="panel-view" key={sub.id}>
-        <div className="drawer-head">
-          <button type="button" className="back-link" onClick={() => setSubId(null)}>
+        <div className="drawer-title-row">
+          <StatusToggle status={sub.status} columns={columns} label={sub.title} onChange={(s) => onPatch(sub.id, { status: s })} />
+          <h2 className="drawer-title">{sub.title}</h2>
+          {close}
+        </div>
+        <div className="drawer-meta">
+          <span className="eyebrow">Subtask · {sub.key}</span>
+          <span className="meta-sep">in</span>
+          <button type="button" className="back-link" onClick={() => setSubId(null)} title="Back to the task">
             <span aria-hidden="true">←</span>
             <span className="key">{task.key}</span>
             <span className="crumb-title">{task.title}</span>
           </button>
-          {close}
-        </div>
-
-        <span className="eyebrow">Subtask · {sub.key}</span>
-        <div className="drawer-title-row">
-          <StatusToggle status={sub.status} columns={columns} label={sub.title} onChange={(s) => onPatch(sub.id, { status: s })} />
-          <h2 className="drawer-title">{sub.title}</h2>
         </div>
 
         <div className="fields">
@@ -174,25 +174,23 @@ export function TaskPanel({
   // ---------- the task ----------
   return (
     <div className="panel-view" key={task.id}>
-      <div className="drawer-head">
-        <nav className="drawer-crumb" aria-label="Where this task belongs">
-          {initiative ? (
-            <Link href={`/work?item=${initiative.id}`} className="crumb-link" title={`Open ${initiative.title}`} onClick={onClose}>
-              <span className="key">{initiative.key}</span>
-              <span className="crumb-title">{initiative.title}</span>
-            </Link>
-          ) : (
-            <span className="crumb-title">No initiative</span>
-          )}
-        </nav>
-        {close}
-      </div>
-
-      <span className="eyebrow">Task · {task.key}</span>
       <div className="drawer-title-row">
         <StatusToggle status={task.status} columns={columns} label={task.title} onChange={(s) => onPatch(task.id, { status: s })} />
         <h2 className="drawer-title">{task.title}</h2>
+        {close}
       </div>
+      <nav className="drawer-meta" aria-label="Where this task belongs">
+        <span className="eyebrow">Task · {task.key}</span>
+        <span className="meta-sep">in</span>
+        {initiative ? (
+          <Link href={`/work?item=${initiative.id}`} className="crumb-link" title={`Open ${initiative.title}`} onClick={onClose}>
+            <span className="key">{initiative.key}</span>
+            <span className="crumb-title">{initiative.title}</span>
+          </Link>
+        ) : (
+          <span className="crumb-title">no initiative</span>
+        )}
+      </nav>
 
       <div className="fields">
         <div className="field-cell">

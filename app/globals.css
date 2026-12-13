@@ -3998,3 +3998,13 @@ select {
 .origin-chip { border-radius: 8px; font-weight: 600; }
 .doc-points { display: flex; align-items: center; gap: 10px; margin: -2px 0 14px; }
 .doc-bar { flex-wrap: wrap; row-gap: 8px; }
+/* Title first: the name of the thing sits above every control. */
+.doc > .doc-title:first-child { margin-top: 0; }
+.doc-byline + .doc-bar, .doc-title + .doc-bar { margin-top: 10px; }
+.drawer-title-row .drawer-title { flex: 1; min-width: 0; }
+.drawer-title-row > button:last-child { flex: none; margin-top: 1px; }
+.drawer-meta { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 2px 0 6px 32px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.drawer-meta .eyebrow { display: inline; margin: 0; }
+.drawer-meta .meta-sep { color: var(--faint); }
+.drawer-meta .crumb-link, .drawer-meta .back-link { min-width: 0; overflow: hidden; margin-left: 0; }
+.drawer-meta .crumb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

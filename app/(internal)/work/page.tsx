@@ -228,6 +228,10 @@ function InitiativeView({
 
   return (
     <article className="doc">
+      <h2 className="doc-title">
+        <span className="key key-title">{item.key}</span>
+        {item.title}
+      </h2>
       <div className="doc-bar">
         <select
           className={`chip-select ${item.quarter ? "has-value" : ""}`}
@@ -255,10 +259,6 @@ function InitiativeView({
         </button>
       </div>
 
-      <h2 className="doc-title">
-        <span className="key key-title">{item.key}</span>
-        {item.title}
-      </h2>
       <PrdSection key={item.id} value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
 
       <InitiativeDocs initiative={item} />
