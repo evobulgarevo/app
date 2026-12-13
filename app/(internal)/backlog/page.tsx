@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { WorkItem, byKey, isoDay, laneName, taskPoints, upcomingSprints, useRequests, useSprints, useWork } from "@/lib/board";
+import { WorkItem, byKey, byRank, isoDay, laneName, taskPoints, upcomingSprints, useRequests, useSprints, useWork } from "@/lib/board";
 import { Points, StatusToggle } from "@/components/ui";
 import { TaskDrawer } from "@/components/TaskPanel";
 
@@ -74,16 +74,17 @@ export default function BacklogPage() {
     return it;
   };
 
-  const groups = new Map<string, { title: string; key: string; rows: Row[] }>();
+  // One group per initiative, in roadmap priority order; loose tasks last.
+  const groups = new Map<string, { ini?: WorkItem; title: string; key: string; rows: Row[] }>();
   for (const r of taskRows) {
     const ini = initiativeOf(r);
     const gid = ini?.id ?? "none";
-    if (!groups.has(gid)) groups.set(gid, { key: ini?.key ?? "", title: ini?.title ?? "No initiative", rows: [] });
+    if (!groups.has(gid)) groups.set(gid, { ini, key: ini?.key ?? "", title: ini?.title ?? "No initiative", rows: [] });
     groups.get(gid)!.rows.push(r);
   }
   const taskGroups = [...groups.entries()]
     .map(([id, g]) => ({ id, ...g, rows: g.rows.sort(byKey) }))
-    .sort((a, b) => (a.id === "none" ? 1 : b.id === "none" ? -1 : a.key.localeCompare(b.key, undefined, { numeric: true })));
+    .sort((a, b) => (!a.ini ? 1 : !b.ini ? -1 : byRank(a.ini, b.ini)));
 
   const requestRows: Row[] = reqs.rows
     .filter((r) => !["Done", "Declined"].includes(r.status) && waiting(r.sprint_id))
@@ -121,14 +122,16 @@ export default function BacklogPage() {
 
   const renderRow = (r: Row) => (
     <li key={r.id} className={`bk-row ${openId === r.id ? "selected" : ""}`}>
-      {r.item ? (
-        <StatusToggle status={r.status} columns={work.columns} label={r.title} onChange={(s) => work.update(r.id, { status: s })} />
-      ) : (
-        <span className={`req-tag req-${r.kind}`}>{r.kind === "client" ? "Client" : "Internal"}</span>
-      )}
+      <span className="bl-status">
+        {r.item ? (
+          <StatusToggle status={r.status} columns={work.columns} label={r.title} onChange={(s) => work.update(r.id, { status: s })} />
+        ) : (
+          <span className={`origin-dot ${r.kind === "client" ? "is-client" : "is-internal"}`} title={r.kind === "client" ? "Client request" : "Internal request"} />
+        )}
+      </span>
       <span className="key bk-key">{r.key}</span>
       <span className="bk-main">
-        {r.parentKey && <span className="bl-sub-of">↳ {r.parentKey}</span>}
+        {r.parentKey && <span className="sub-of">Subtask of {r.parentKey}</span>}
         {r.item ? (
           <button type="button" className="bl-title-btn" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
             {r.title}
@@ -193,7 +196,10 @@ export default function BacklogPage() {
         {showRequests && requestRows.length > 0 && (
           <section className="bk-group">
             <header className="bk-group-head">
-              <h2>Requests</h2>
+              <h2>
+                <span className="origin-dot is-client" aria-hidden="true" />
+                Requests
+              </h2>
               <span className="bk-group-meta">
                 {requestRows.length} waiting · {total(requestRows)} points
               </span>
@@ -207,8 +213,15 @@ export default function BacklogPage() {
             <section key={g.id} className="bk-group">
               <header className="bk-group-head">
                 <h2>
-                  {g.key && <span className="key key-title">{g.key}</span>}
-                  {g.title}
+                  {g.ini && <span className="kind-ini" title="Initiative" />}
+                  {g.key && <span className="key">{g.key}</span>}
+                  {g.ini ? (
+                    <Link href={`/work?item=${g.ini.id}`} className="bk-group-link">
+                      {g.title}
+                    </Link>
+                  ) : (
+                    g.title
+                  )}
                 </h2>
                 <span className="bk-group-meta">
                   {g.rows.length} {g.rows.length === 1 ? "item" : "items"} · {total(g.rows)} points

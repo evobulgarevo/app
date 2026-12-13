@@ -7,7 +7,6 @@ import {
   MAX_COLUMNS,
   Sprint,
   WorkItem,
-  isCurrent,
   isoDay,
   laneName,
   leafPoints,
@@ -42,13 +41,6 @@ type Row = {
   subCount?: number;
   subDone?: number;
   leaf: number; // what it adds to a sprint total
-};
-
-const KIND_LABEL: Record<Kind, string> = {
-  task: "Task",
-  subtask: "Subtask",
-  client: "Client",
-  internal: "Internal",
 };
 
 const BACKLOG = "backlog";
@@ -236,14 +228,15 @@ export default function SprintsPage() {
                     <span className={`chev ${isClosed ? "" : "open"}`} aria-hidden="true">
                       ›
                     </span>
-                    <span className="bl-title">{sec.title}</span>
-                    {sec.sprint && (
-                      <span className="bl-dates">
-                        {sec.sprint.name} · {sprintRange(sec.sprint)}
-                      </span>
-                    )}
-                    {sec.sprint && isCurrent(sec.sprint) && <span className="now">Now</span>}
-                    {!sec.missing && <span className="bl-count">{rows.length} items</span>}
+                    <span className="bl-head-text">
+                      <span className="bl-title">{sec.title}</span>
+                      {sec.sprint && (
+                        <span className="bl-dates">
+                          {sec.sprint.name} · {sprintRange(sec.sprint)}
+                          {!sec.missing && ` · ${rows.filter((r) => !r.nested).length} items`}
+                        </span>
+                      )}
+                    </span>
                   </button>
                   {!sec.missing && sum(() => true) > 0 && (
                     <span className="bl-progress" title={`${sum(isTodo)} to do · ${sum(isDoing)} in progress · ${sum(isDone)} done`}>
@@ -286,13 +279,19 @@ export default function SprintsPage() {
                           {r.item ? (
                             <StatusToggle status={r.status} columns={work.columns} label={r.title} onChange={(s) => work.update(r.id, { status: s })} />
                           ) : (
-                            <span className={`dot status-${statusClass(r.status)}`} title={`Request: ${r.status}`} />
+                            <span
+                              className={`origin-dot ${r.kind === "client" ? "is-client" : "is-internal"}`}
+                              title={`${r.kind === "client" ? "Client" : "Internal"} request · ${r.status}`}
+                            />
                           )}
                         </span>
                         <span className="key bl-key">{r.key}</span>
                         <span className="bl-main">
-                          {(r.kind === "client" || r.kind === "internal") && <span className={`req-tag req-${r.kind}`}>{KIND_LABEL[r.kind]}</span>}
-                          {r.kind === "subtask" && !r.nested && <span className="bl-sub-of">↳ {r.context}</span>}
+                          {r.kind === "subtask" && !r.nested && (
+                            <span className="sub-of" title={r.contextTitle}>
+                              Subtask of {r.context}
+                            </span>
+                          )}
                           {r.item ? (
                             <button type="button" className="bl-title-btn" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
                               {r.title}
@@ -319,6 +318,7 @@ export default function SprintsPage() {
                         </span>
                         <span className="bl-meta">
                           {note(r) && <span className="bl-note">{note(r)}</span>}
+                          {!r.item && r.status !== "Planned" && <span className="bl-note">{r.status}</span>}
                           {r.kind === "task" && r.context && (
                             <span className="epic-chip" title={r.contextTitle}>
                               {r.context}
@@ -365,8 +365,10 @@ export default function SprintsPage() {
 
       {view === "plan" && (
         <Link href="/backlog" className="bl-backlog-link">
-          <span className="bl-title">Backlog</span>
-          <span className="bl-dates">{backlogCount} items not planned yet</span>
+          <span className="bl-head-text">
+            <span className="bl-title">Backlog</span>
+            <span className="bl-dates">{backlogCount} items not planned yet</span>
+          </span>
           <span className="bl-open">Open backlog →</span>
         </Link>
       )}

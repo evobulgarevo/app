@@ -4136,3 +4136,31 @@ select {
 
 /* Task rows: an eye means clients can see the task */
 .seen-by-clients { display: inline-flex; color: var(--client); }
+/* ---------- Sprints and Backlog: flat sections, no boxes ---------- */
+.bl-section, .bl-backlog, .bk-group { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.backlog, .bk-groups { gap: 34px; }
+.bl-section.drop { background: color-mix(in srgb, var(--accent) 4%, transparent); border: 0; }
+.bl-head, .bk-group-head { padding: 0 8px 10px; border-bottom: 1px solid var(--line-soft); }
+.bl-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.bl-section .bl-title { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.bl-dates { font-size: 12px; color: var(--faint); }
+.bl-toggle { align-items: flex-start; }
+.bl-toggle .chev { margin-top: 5px; }
+.bl-rows { border-top: 0; }
+.bl-row, .bk-row { padding-left: 8px; padding-right: 8px; border-radius: var(--radius-sm); }
+.bl-row:last-child { border-bottom: 1px solid var(--line-soft); border-radius: var(--radius-sm); }
+.bk-row:last-child { border-bottom: 1px solid var(--line-soft); }
+.bl-row.nested { background: transparent; padding-left: 44px; }
+.bl-status .origin-dot, .bk-row .origin-dot { width: 8px; height: 8px; }
+.sub-of { font-size: 11.5px; color: var(--muted); background: var(--panel); border-radius: 999px; padding: 1px 8px; white-space: nowrap; flex-shrink: 0; }
+.bk-group-head h2 { font-size: 16px; align-items: center; }
+.bk-group-head .key { font-size: 11px; }
+.bk-group-head .kind-ini, .bk-group-head .origin-dot { width: 8px; height: 8px; }
+.bk-group-link { color: inherit; text-decoration: none; }
+.bk-group-link:hover { color: var(--accent); }
+.bk-plan { opacity: 0; }
+.bk-row:hover .bk-plan, .bk-plan:focus-within, .bk-row.selected .bk-plan { opacity: 1; }
+.bl-backlog-link { border: 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); border-radius: 0; margin-top: 34px; padding: 14px 8px; }
+.bl-backlog-link:hover { background: var(--hover); }
+.bl-backlog-link .bl-title { font-size: 18px; font-weight: 650; }
+@media (hover: none) { .bk-plan { opacity: 1; } }
