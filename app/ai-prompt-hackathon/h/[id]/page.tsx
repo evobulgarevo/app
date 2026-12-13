@@ -728,7 +728,7 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
             {solo ? "Practice again" : "Play again"}
           </Link>
           {winners.length > 0 && (
-            <Link className="btn" href={`${BASE}?tab=mine`}>
+            <Link className="btn" href={`${BASE}/builds?tab=mine`}>
               See it in the feed
             </Link>
           )}

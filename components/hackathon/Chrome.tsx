@@ -53,7 +53,10 @@ export function Footer() {
         <span className="muted">Prompt Hackathon</span>
       </div>
       <nav className="hx-footer-links" aria-label="Footer">
-        <Link href={BASE}>Builds</Link>
+        <Link href={BASE}>Play</Link>
+        <Link href={`${BASE}/builds`}>Builds</Link>
+        <Link href={`${BASE}/academy`}>Academy</Link>
+        <Link href={`${BASE}/prompts`}>Prompts</Link>
         <a href="https://boffo.ai">boffo.ai</a>
       </nav>
       <span className="hx-footer-note">3 minutes · a few prompts · one build</span>

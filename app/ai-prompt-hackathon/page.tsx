@@ -7,14 +7,16 @@ import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
 import { BuildGrid } from "@/components/hackathon/Builds";
 import { Footer } from "@/components/hackathon/Chrome";
+import { CopyButton } from "@/components/hackathon/CopyButton";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
 import { CATEGORY_LABEL, type Category } from "@/lib/hackathon/types";
 import { errorText, promptsLabel } from "@/lib/hackathon/format";
-import type { FeedSort } from "@/lib/hackathon/useBuilds";
+import { LESSONS } from "@/lib/hackathon/academy";
+import { promptOfTheDay } from "@/lib/hackathon/prompts";
 
-// The hackathon's home: start a game at the top, everything built below.
+// Play: the hub. Pick a game mode, see what others built, learn on the side.
 const QUICK_SECONDS = 180;
 const QUICK_PLAYERS = 2;
 const QUICK_PROMPTS = [1, 3];
@@ -23,13 +25,7 @@ const PROMPT_CHOICES = [1, 2, 3, 5, 10];
 const MINUTE_CHOICES = [1, 2, 3, 5, 10, 15, 20, 30, 60];
 const CATEGORIES: Category[] = ["any", "website", "app", "mockup", "game", "landing"];
 
-const TABS: { key: FeedSort; label: string }[] = [
-  { key: "top", label: "Top" },
-  { key: "new", label: "New" },
-  { key: "mine", label: "Mine" },
-];
-
-export default function Home() {
+export default function Play() {
   const me = useMe();
   const router = useRouter();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -37,12 +33,15 @@ export default function Home() {
   const [error, setError] = useState("");
   const [prompts, setPrompts] = useState(3);
   const [custom, setCustom] = useState(false);
-  const [tab, setTab] = useState<FeedSort>("top");
+  const [pick, setPick] = useState(() => promptOfTheDay());
 
   const [cPrompts, setCPrompts] = useState(3);
   const [cMinutes, setCMinutes] = useState(5);
   const [cPlayers, setCPlayers] = useState(4);
   const [cCategory, setCCategory] = useState<Category>("any");
+
+  // Avoid a server/client mismatch around midnight: settle the daily pick on the client.
+  useEffect(() => setPick(promptOfTheDay()), []);
 
   // The game this player is still in, if any: it blocks starting another.
   const loadActive = useCallback(async () => {
@@ -56,17 +55,6 @@ export default function Home() {
     const t = window.setInterval(loadActive, 15000);
     return () => window.clearInterval(t);
   }, [loadActive]);
-
-  // ?tab=mine opens a tab directly (the results screen links there).
-  useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "top" || t === "new" || t === "mine") setTab(t);
-  }, []);
-
-  function pick(t: FeedSort) {
-    setTab(t);
-    window.history.replaceState(window.history.state, "", t === "top" ? BASE : `${BASE}?tab=${t}`);
-  }
 
   async function run(key: string, fn: () => Promise<string>) {
     setBusy(key);
@@ -128,6 +116,7 @@ export default function Home() {
   }
 
   const locked = !!busy || !!activeId;
+  const lesson = LESSONS[0];
 
   if (me.loading) return <main className="hx-page" />;
 
@@ -135,13 +124,21 @@ export default function Home() {
     <>
       <Header me={me} />
       <main className="hx-page">
-        <section className="hx-hero2">
-          <div className="hx-hero-bg" aria-hidden />
-          <div className="hx-hero-copy hx-rise">
+        <div className="hx-hub">
+          <div className="hx-hub-main">
+            <header className="hx-hub-head hx-rise">
+              <span className="hx-kicker">Play</span>
+              <h1>Start a hackathon</h1>
+              <p className="muted">
+                Every game gets a random challenge. Prompt AI to build it before the clock runs out, then the builds
+                go to a vote.
+              </p>
+            </header>
+
             {activeId && (
               <div className="hx-banner">
                 <span>
-                  <span className="hx-live-dot">Live</span> You have a game in progress.
+                  <span className="hx-live-dot">Live</span> You have a hackathon in progress.
                 </span>
                 <span className="hx-banner-actions">
                   <button type="button" className="btn btn-ghost btn-small" disabled={!!busy} onClick={leaveActive}>
@@ -153,167 +150,184 @@ export default function Home() {
                 </span>
               </div>
             )}
-            <span className="hx-kicker">Prompt hackathon · by BOFFO_</span>
-            <h1>
-              Build something.
-              <span className="dim">In 3 minutes.</span>
-            </h1>
-            <p className="hx-lead">
-              A random challenge, a few prompts and a clock. Everything built lands in the feed below, and everyone
-              votes.
-            </p>
 
             {me.signedIn ? (
-              <div className="hx-start">
-                <div className="hx-start-head">
-                  <span className="hx-kicker">3 min ·</span>
-                  <div className="hx-seg" role="group" aria-label="Prompts">
-                    {QUICK_PROMPTS.map((n) => (
-                      <button key={n} type="button" aria-pressed={prompts === n} onClick={() => setPrompts(n)}>
-                        {promptsLabel(n)}
-                      </button>
-                    ))}
+              <div className="hx-hub-play hx-rise hx-rise-2">
+                <div className="hx-solo">
+                  <div className="hx-solo-top">
+                    <span className="hx-kicker">Solo · 3 min</span>
+                    <div className="hx-seg" role="group" aria-label="Prompts">
+                      {QUICK_PROMPTS.map((n) => (
+                        <button key={n} type="button" aria-pressed={prompts === n} onClick={() => setPrompts(n)}>
+                          {promptsLabel(n)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  <button type="button" className="hx-key hx-key-xl" disabled={locked} onClick={solo}>
+                    <span className="hx-key-label">{busy === "solo" ? "Starting…" : "Build solo"}</span>
+                    <span className="hx-key-sub">Random challenge · starts now</span>
+                    <span className="hx-key-go" aria-hidden>
+                      →
+                    </span>
+                  </button>
                 </div>
 
-                <div className="hx-keys hx-keys-3">
-                  <button type="button" className="hx-key" disabled={locked} onClick={solo}>
-                    <span className="hx-key-label">{busy === "solo" ? "Starting…" : "Build solo"}</span>
-                    <span className="hx-key-sub">Just you · starts now</span>
-                    <span className="hx-key-go" aria-hidden>
+                <div className="hx-mode-list">
+                  <button type="button" className="hx-mode-row" disabled={locked} onClick={versus}>
+                    <span className="hx-mode-icon" aria-hidden>
+                      VS
+                    </span>
+                    <span className="grow">
+                      <strong>{busy === "versus" ? "Finding a player…" : "1v1"}</strong>
+                      <span className="muted">Same challenge, one opponent, then a vote.</span>
+                    </span>
+                    <span className="hx-mode-meta">3 min · {promptsLabel(prompts)}</span>
+                    <span className="hx-mode-arrow" aria-hidden>
                       →
                     </span>
                   </button>
-                  <button type="button" className="hx-key" disabled={locked} onClick={versus}>
-                    <span className="hx-key-label">{busy === "versus" ? "Finding…" : "Build 1v1"}</span>
-                    <span className="hx-key-sub">Against the next player</span>
-                    <span className="hx-key-go" aria-hidden>
-                      →
-                    </span>
-                  </button>
+
                   <button
                     type="button"
-                    className="hx-key"
+                    className="hx-mode-row"
                     aria-expanded={custom}
                     disabled={!!activeId}
                     onClick={() => setCustom((c) => !c)}
                   >
-                    <span className="hx-key-label">Custom game</span>
-                    <span className="hx-key-sub">Your rules · share it</span>
-                    <span className="hx-key-go" aria-hidden>
-                      {custom ? "×" : "+"}
+                    <span className="hx-mode-icon" aria-hidden>
+                      +
+                    </span>
+                    <span className="grow">
+                      <strong>Custom room</strong>
+                      <span className="muted">Invite up to 20 people with a link. Your rules.</span>
+                    </span>
+                    <span className="hx-mode-meta">Multiplayer</span>
+                    <span className="hx-mode-arrow" aria-hidden>
+                      {custom ? "×" : "→"}
                     </span>
                   </button>
-                </div>
 
-                {custom && !activeId && (
-                  <div className="hx-custom-panel">
-                    <div className="hx-form">
-                      <Field label="Prompts each">
-                        {PROMPT_CHOICES.map((n) => (
-                          <button key={n} type="button" aria-pressed={cPrompts === n} onClick={() => setCPrompts(n)}>
-                            {n}
-                          </button>
-                        ))}
-                      </Field>
-                      <Field label="Time limit">
-                        {MINUTE_CHOICES.map((n) => (
-                          <button key={n} type="button" aria-pressed={cMinutes === n} onClick={() => setCMinutes(n)}>
-                            {n}m
-                          </button>
-                        ))}
-                      </Field>
-                      <div className="hx-field">
-                        <span>Players</span>
-                        <div className="hx-stepper">
-                          <button
-                            type="button"
-                            onClick={() => setCPlayers((n) => Math.max(1, n - 1))}
-                            aria-label="Fewer players"
-                          >
-                            −
-                          </button>
-                          <strong>{cPlayers}</strong>
-                          <button
-                            type="button"
-                            onClick={() => setCPlayers((n) => Math.min(20, n + 1))}
-                            aria-label="More players"
-                          >
-                            +
+                  {custom && !activeId && (
+                    <div className="hx-custom-panel">
+                      <div className="hx-form">
+                        <Field label="Prompts each">
+                          {PROMPT_CHOICES.map((n) => (
+                            <button key={n} type="button" aria-pressed={cPrompts === n} onClick={() => setCPrompts(n)}>
+                              {n}
+                            </button>
+                          ))}
+                        </Field>
+                        <Field label="Time limit">
+                          {MINUTE_CHOICES.map((n) => (
+                            <button key={n} type="button" aria-pressed={cMinutes === n} onClick={() => setCMinutes(n)}>
+                              {n}m
+                            </button>
+                          ))}
+                        </Field>
+                        <div className="hx-field">
+                          <span>Players</span>
+                          <div className="hx-stepper">
+                            <button
+                              type="button"
+                              onClick={() => setCPlayers((n) => Math.max(2, n - 1))}
+                              aria-label="Fewer players"
+                            >
+                              −
+                            </button>
+                            <strong>{cPlayers}</strong>
+                            <button
+                              type="button"
+                              onClick={() => setCPlayers((n) => Math.min(20, n + 1))}
+                              aria-label="More players"
+                            >
+                              +
+                            </button>
+                            <span className="muted small">Starts when every seat is taken</span>
+                          </div>
+                        </div>
+                        <Field label="Challenge">
+                          {CATEGORIES.map((c) => (
+                            <button key={c} type="button" aria-pressed={cCategory === c} onClick={() => setCCategory(c)}>
+                              {CATEGORY_LABEL[c]}
+                            </button>
+                          ))}
+                        </Field>
+                        <div className="hx-form-foot">
+                          <button type="button" className="btn btn-primary" disabled={locked} onClick={create}>
+                            {busy === "create" ? "Creating…" : "Create room"}
                           </button>
                           <span className="muted small">
-                            {cPlayers === 1 ? "Solo: starts right away" : "Starts when the game is full"}
+                            {promptsLabel(cPrompts)} · {cMinutes} min · {cPlayers} players. You get an invite link next.
                           </span>
                         </div>
                       </div>
-                      <Field label="Challenge">
-                        {CATEGORIES.map((c) => (
-                          <button key={c} type="button" aria-pressed={cCategory === c} onClick={() => setCCategory(c)}>
-                            {CATEGORY_LABEL[c]}
-                          </button>
-                        ))}
-                      </Field>
-                      <div className="hx-form-foot">
-                        <button type="button" className="btn btn-primary" disabled={locked} onClick={create}>
-                          {busy === "create" ? "Creating…" : "Create game"}
-                        </button>
-                        <span className="muted small">
-                          {promptsLabel(cPrompts)} · {cMinutes} min ·{" "}
-                          {cPlayers === 1 ? "solo" : `${cPlayers} players, share the link to fill it`}
-                        </span>
-                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
                 {error && <p className="hx-err">{error}</p>}
               </div>
             ) : (
-              <div className="hx-start">
-                <div className="hx-cta-row">
-                  <SignIn label="Sign in with Google to build" />
-                </div>
+              <div className="hx-solo hx-rise hx-rise-2">
+                <p className="hx-signin-note">
+                  Sign in to play solo, take on another player, or open a room for your friends.
+                </p>
+                <SignIn label="Sign in with Google to play" />
               </div>
             )}
-          </div>
-        </section>
 
-        <section className="hx-feed">
-          <div className="hx-toolbar">
-            <div className="hx-toolbar-title">
-              <h2>Builds</h2>
-              <span className="muted small">Open one to try it. Vote for the best.</span>
-            </div>
-            <div className="hx-tabs" role="tablist">
-              {TABS.map((t) => (
-                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => pick(t.key)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <section className="hx-hub-section">
+              <div className="hx-hub-section-head">
+                <h2>Latest builds</h2>
+                <Link href={`${BASE}/builds`} className="btn btn-small">
+                  All builds →
+                </Link>
+              </div>
+              <BuildGrid
+                sort="new"
+                pageSize={6}
+                meId={me.signedIn ? me.id : null}
+                empty={<p className="muted">Nothing here yet. Finish a game and your build shows up here.</p>}
+              />
+            </section>
           </div>
 
-          {tab === "mine" && !me.signedIn ? (
-            <div className="hx-empty">
-              <p className="muted">Sign in to see your builds.</p>
-              <SignIn label="Sign in with Google" />
+          <aside className="hx-hub-side">
+            <div className="hx-card-side">
+              <span className="hx-kicker">How it works</span>
+              <ol className="hx-steps-mini">
+                <li>
+                  <b>01</b> A random challenge with a twist.
+                </li>
+                <li>
+                  <b>02</b> Prompt AI to build it. The clock stops while it builds.
+                </li>
+                <li>
+                  <b>03</b> Everyone votes. Builds land in the feed.
+                </li>
+              </ol>
             </div>
-          ) : (
-            <BuildGrid
-              key={tab}
-              sort={tab}
-              pageSize={18}
-              paged
-              meId={me.signedIn ? me.id : null}
-              empty={
-                tab === "mine" ? (
-                  <p className="muted">You have no builds yet. Start a game above and it shows up here.</p>
-                ) : (
-                  <p className="muted">No builds yet. Be the first.</p>
-                )
-              }
-            />
-          )}
-        </section>
+
+            <Link href={`${BASE}/academy/${lesson.slug}`} className="hx-card-side hx-card-link">
+              <span className="hx-kicker">Academy · lesson 1</span>
+              <strong>{lesson.title}</strong>
+              <span className="muted small">{lesson.summary}</span>
+              <span className="hx-card-cta">Start learning →</span>
+            </Link>
+
+            <div className="hx-card-side">
+              <span className="hx-kicker">Prompt of the day · {pick.kind}</span>
+              <strong>{pick.title}</strong>
+              <p className="hx-prompt-text">{pick.text}</p>
+              <div className="hx-card-actions">
+                <CopyButton text={pick.text} />
+                <Link href={`${BASE}/prompts`} className="hx-card-cta">
+                  Prompt library →
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
 
         <Footer />
       </main>
