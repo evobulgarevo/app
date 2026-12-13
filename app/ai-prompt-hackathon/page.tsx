@@ -249,7 +249,7 @@ export default function Lobby() {
 
         {me.signedIn && (
           <section className="hx-section2 hx-rise hx-rise-3">
-            <SectionHead index="02" label="More ways to play" />
+            <SectionHead index="02" label="Play" title="Open games and custom games" />
             <div className="hx-split">
               <div className="hx-panel">
                 <div className="hx-panel-head">
@@ -285,7 +285,7 @@ export default function Lobby() {
                 <div className="hx-panel-head">
                   <h3>Custom game</h3>
                   {!custom && (
-                    <button type="button" className="btn btn-small" onClick={() => setCustom(true)}>
+                    <button type="button" className="btn btn-primary btn-small" onClick={() => setCustom(true)}>
                       Set up
                     </button>
                   )}
