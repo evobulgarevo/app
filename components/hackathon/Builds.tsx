@@ -31,7 +31,8 @@ export function BuildFrame({
 export function Thumb({ html, title }: { html: string; title: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
-  const [visible, setVisible] = useState(false);
+  const [live, setLive] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const el = box.current;
@@ -39,20 +40,46 @@ export function Thumb({ html, title }: { html: string; title: string }) {
     const ro = new ResizeObserver(([e]) =>
       setScale(e.contentRect.width / 1280),
     );
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), {
-      rootMargin: "200px",
-    });
+    let idle = 0;
+    const later = (cb: () => void) =>
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(cb, { timeout: 400 })
+        : window.setTimeout(cb, 120);
+    const cancel = (n: number) =>
+      typeof window.cancelIdleCallback === "function"
+        ? window.cancelIdleCallback(n)
+        : window.clearTimeout(n);
+    // Start the preview when it nears the screen, once the browser has a spare moment;
+    // stop it only when it is far away, so scrolling back and forth does not reload it.
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return cancel(idle);
+        idle = later(() => setLive(true));
+      },
+      { rootMargin: "300px" },
+    );
+    const far = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) return;
+        setLive(false);
+        setLoaded(false);
+      },
+      { rootMargin: "1600px" },
+    );
     ro.observe(el);
-    io.observe(el);
+    near.observe(el);
+    far.observe(el);
     return () => {
+      cancel(idle);
       ro.disconnect();
-      io.disconnect();
+      near.disconnect();
+      far.disconnect();
     };
   }, []);
 
   return (
-    <div ref={box} className="hx-thumb">
-      {visible && (
+    <div ref={box} className={`hx-thumb ${loaded ? "is-loaded" : ""}`}>
+      {live && (
         <iframe
           title={title}
           sandbox="allow-scripts"
@@ -60,6 +87,8 @@ export function Thumb({ html, title }: { html: string; title: string }) {
           tabIndex={-1}
           aria-hidden
           scrolling="no"
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
           style={{ zoom: scale }}
         />
       )}
@@ -121,6 +150,7 @@ export function BuildCard(props: {
       className={`hx-card ${b.hidden ? "is-hidden" : ""} ${b.place === 1 && b.players > 1 ? "is-winner" : ""} ${b.likes >= 5 ? "is-hot" : ""}`}
     >
       <Link
+        prefetch={false}
         href={`${BASE}/b/${b.id}`}
         className="hx-card-open"
         aria-label={`Open ${b.display_name}'s build`}
@@ -137,6 +167,7 @@ export function BuildCard(props: {
       </Link>
       <div className="hx-card-body">
         <Link
+          prefetch={false}
           href={`${BASE}/u/${b.user_id}`}
           className="hx-avatar"
           title={b.display_name}
@@ -145,6 +176,7 @@ export function BuildCard(props: {
         </Link>
         <div className="hx-card-text">
           <Link
+            prefetch={false}
             href={`${BASE}/b/${b.id}`}
             className="hx-card-title"
             title={b.objective ?? ""}
@@ -152,7 +184,9 @@ export function BuildCard(props: {
             {b.objective ?? "Untitled build"}
           </Link>
           <span className="hx-card-sub">
-            <Link href={`${BASE}/u/${b.user_id}`}>{b.display_name}</Link>
+            <Link prefetch={false} href={`${BASE}/u/${b.user_id}`}>
+              {b.display_name}
+            </Link>
             {b.hidden ? " · hidden" : ""}
           </span>
           <span className="hx-card-sub">

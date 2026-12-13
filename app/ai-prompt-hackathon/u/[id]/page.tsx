@@ -120,7 +120,11 @@ export default function Profile() {
                 {copied ? "Link copied ✓" : "Share profile"}
               </button>
               {mine && (
-                <Link className="btn btn-primary btn-small" href={BASE}>
+                <Link
+                  prefetch={false}
+                  className="btn btn-primary btn-small"
+                  href={BASE}
+                >
                   Play to climb →
                 </Link>
               )}
@@ -171,7 +175,11 @@ export default function Profile() {
         </div>
 
         {stats?.best && (
-          <Link href={`${BASE}/b/${stats.best.id}`} className="hx-spotlight">
+          <Link
+            prefetch={false}
+            href={`${BASE}/b/${stats.best.id}`}
+            className="hx-spotlight"
+          >
             <span className="hx-spotlight-thumb">
               <Thumb
                 html={stats.best.html}
@@ -223,7 +231,11 @@ export default function Profile() {
                   <p className="muted">
                     No builds yet. Finish a game and it shows up here.
                   </p>
-                  <Link className="btn btn-primary" href={BASE}>
+                  <Link
+                    prefetch={false}
+                    className="btn btn-primary"
+                    href={BASE}
+                  >
                     Play now
                   </Link>
                 </>

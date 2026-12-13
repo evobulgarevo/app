@@ -130,6 +130,7 @@ export default function Leaderboard() {
                   </div>
                 ) : (
                   <Link
+                    prefetch={false}
                     key={r.user_id}
                     href={`${BASE}/u/${r.user_id}`}
                     className={`hx-podium-spot p${place}`}
@@ -168,7 +169,11 @@ export default function Leaderboard() {
                     </span>
                   </>
                 )}
-                <Link className="btn btn-primary btn-small" href={BASE}>
+                <Link
+                  prefetch={false}
+                  className="btn btn-primary btn-small"
+                  href={BASE}
+                >
                   Play now →
                 </Link>
               </div>
@@ -226,6 +231,7 @@ export default function Leaderboard() {
                   </div>
                 ) : (
                   <Link
+                    prefetch={false}
                     key={r.user_id}
                     href={`${BASE}/u/${r.user_id}`}
                     className={cls}
