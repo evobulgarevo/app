@@ -25,7 +25,7 @@ function ago(iso: string) {
 }
 
 function setUrl(id: string | null) {
-  window.history.replaceState(null, "", id ? `/docs?page=${id}` : "/docs");
+  window.history.replaceState(null, "", id ? `/product-one/docs?page=${id}` : "/product-one/docs");
 }
 
 type Ini = { id: string; key: string; title: string };
@@ -281,7 +281,7 @@ function DocView({ meta, initiatives, onMeta, onRemove }: { meta: DocMeta; initi
           ))}
         </select>
         {linked && (
-          <Link href={`/work?item=${linked.id}`} className="link field-note">
+          <Link href={`/product-one/work?item=${linked.id}`} className="link field-note">
             Open {linked.key}
           </Link>
         )}

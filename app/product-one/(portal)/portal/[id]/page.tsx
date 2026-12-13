@@ -22,7 +22,7 @@ export default function RequestDetailPage() {
   if (!req) {
     return (
       <div className="page page-narrow">
-        <Link href="/portal" className="back">
+        <Link href="/product-one/portal" className="back">
           ← Your requests
         </Link>
         <p className="empty">This request was not found.</p>
@@ -38,7 +38,7 @@ export default function RequestDetailPage() {
 
   return (
     <div className="page page-narrow">
-      <Link href="/portal" className="back">
+      <Link href="/product-one/portal" className="back">
         ← Your requests
       </Link>
 

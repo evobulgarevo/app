@@ -34,12 +34,12 @@ export default function NewRequestPage() {
       setBusy(false);
       return;
     }
-    router.push("/portal");
+    router.push("/product-one/portal");
   }
 
   return (
     <div className="page page-narrow">
-      <Link href="/portal" className="back">
+      <Link href="/product-one/portal" className="back">
         ← Your requests
       </Link>
       <header className="page-header">

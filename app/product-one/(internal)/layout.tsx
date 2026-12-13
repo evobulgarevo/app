@@ -8,19 +8,19 @@ import CommandPalette from "@/components/CommandPalette";
 import Assistant from "@/components/Assistant";
 
 const items: NavItem[] = [
-  { href: "/activity", label: "Home", icon: "home" },
-  { href: "/requests", label: "Requests", icon: "inbox" },
-  { href: "/work", label: "Initiatives", icon: "layers" },
-  { href: "/backlog", label: "Backlog", icon: "list" },
-  { href: "/sprints", label: "Sprints", icon: "sprint" },
-  { href: "/roadmap", label: "Roadmap", icon: "map" },
-  { href: "/docs", label: "Docs", icon: "doc" },
+  { href: "/product-one/activity", label: "Home", icon: "home" },
+  { href: "/product-one/requests", label: "Requests", icon: "inbox" },
+  { href: "/product-one/work", label: "Initiatives", icon: "layers" },
+  { href: "/product-one/backlog", label: "Backlog", icon: "list" },
+  { href: "/product-one/sprints", label: "Sprints", icon: "sprint" },
+  { href: "/product-one/roadmap", label: "Roadmap", icon: "map" },
+  { href: "/product-one/docs", label: "Docs", icon: "doc" },
 ];
 
 function Footer() {
   return (
     <>
-      <Link href="/portal" className="top-menu-link">
+      <Link href="/product-one/portal" className="top-menu-link">
         See the client view
       </Link>
       <button type="button" className="top-menu-link" onClick={signOut}>
@@ -32,7 +32,7 @@ function Footer() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { count, refresh } = useAwaitingCount();
-  const navItems = items.map((i) => (i.href === "/requests" ? { ...i, badge: count } : i));
+  const navItems = items.map((i) => (i.href === "/product-one/requests" ? { ...i, badge: count } : i));
   return (
     <div className="layout">
       <Sidebar items={navItems} footer={<Footer />} search />

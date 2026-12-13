@@ -336,7 +336,7 @@ function InitiativeView({
           <ul className="list">
             {requests.map((r) => (
               <li key={r.id}>
-                <Link href={`/requests?id=${r.id}`} className="row row-link">
+                <Link href={`/product-one/requests?id=${r.id}`} className="row row-link">
                   <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>{r.origin === "client" ? "Client" : "Internal"}</span>
                   <span className="row-main">
                     <span className="row-title">{r.title}</span>
@@ -408,14 +408,14 @@ function InitiativeDocs({ initiative }: { initiative: WorkItem }) {
     setBusy(true);
     const id = await docsApi.create({ title: `PRD: ${initiative.title}`, content: prd.blocks(), initiative_id: initiative.id });
     setBusy(false);
-    if (id) router.push(`/docs?page=${id}`);
+    if (id) router.push(`/product-one/docs?page=${id}`);
   }
 
   return (
     <div className="ini-docs">
       <span className="label">Related docs</span>
       {linked.map((d) => (
-        <Link key={d.id} href={`/docs?page=${d.id}`} className="doc-chip">
+        <Link key={d.id} href={`/product-one/docs?page=${d.id}`} className="doc-chip">
           {d.title || "Untitled"}
         </Link>
       ))}

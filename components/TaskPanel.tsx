@@ -190,7 +190,7 @@ export function TaskPanel({
         <span className="eyebrow">Task · {task.key}</span>
         <span className="meta-sep">in</span>
         {initiative ? (
-          <Link href={`/work?item=${initiative.id}`} className="crumb-link" title={`Open ${initiative.title}`} onClick={onClose}>
+          <Link href={`/product-one/work?item=${initiative.id}`} className="crumb-link" title={`Open ${initiative.title}`} onClick={onClose}>
             <span className="key">{initiative.key}</span>
             <span className="crumb-title">{initiative.title}</span>
           </Link>

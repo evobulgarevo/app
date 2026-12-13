@@ -61,7 +61,7 @@ export function useMe(): Me {
 }
 
 export function homeFor(role: Role | null) {
-  return role === "internal" ? "/activity" : "/portal";
+  return role === "internal" ? "/product-one/activity" : "/product-one/portal";
 }
 
 // Sends people who are not signed in to /login, and people who are signed
@@ -80,7 +80,7 @@ export function RequireRole({
   useEffect(() => {
     if (me.loading) return;
     if (!me.signedIn) {
-      router.replace("/login");
+      router.replace("/product-one/login");
     } else if (me.role && !allow.includes(me.role)) {
       router.replace(homeFor(me.role));
     }
@@ -94,5 +94,5 @@ export function RequireRole({
 
 export async function signOut() {
   await supabase.auth.signOut();
-  window.location.href = "/login";
+  window.location.href = "/product-one/login";
 }

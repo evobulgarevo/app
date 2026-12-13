@@ -114,7 +114,7 @@ export default function Assistant() {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
-        body: JSON.stringify({ messages: [...before, { role: "user", content: text }], page: window.location.pathname + window.location.search }),
+        body: JSON.stringify({ messages: [...before, { role: "user", content: text }], page: (window.location.pathname + window.location.search).replace(/^\/product-one/, "") }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -139,7 +139,7 @@ export default function Assistant() {
           if (ev.t === "text") patchLast((l) => ({ ...l, text: l.text + (ev.v ?? "") }));
           else if (ev.t === "tool") patchLast((l) => ({ ...l, steps: [...l.steps, ev.v ?? ""] }));
           else if (ev.t === "changed") announceChange();
-          else if (ev.t === "open" && ev.path) router.push(ev.path);
+          else if (ev.t === "open" && ev.path) router.push("/product-one" + ev.path);
           else if (ev.t === "done" && ev.messages) setHistory(ev.messages);
           else if (ev.t === "error") patchLast((l) => ({ ...l, text: (l.text ? l.text + "\n\n" : "") + (ev.v ?? "Something went wrong."), error: true }));
         }

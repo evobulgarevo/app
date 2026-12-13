@@ -10,7 +10,7 @@ export default function AuthCallback() {
   const router = useRouter();
 
   useEffect(() => {
-    supabase.auth.getSession().then(() => router.replace("/"));
+    supabase.auth.getSession().then(() => router.replace("/product-one"));
   }, [router]);
 
   return <p className="muted-line">Signing you in…</p>;

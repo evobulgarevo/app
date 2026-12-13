@@ -339,7 +339,7 @@ function RequestView({
           </span>
           <span className="spacer" />
           {linked && (
-            <Link href={`/work?item=${linked.id}`} className="link section-link" title="Open the initiative these tasks belong to">
+            <Link href={`/product-one/work?item=${linked.id}`} className="link section-link" title="Open the initiative these tasks belong to">
               Open initiative
             </Link>
           )}

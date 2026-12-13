@@ -137,7 +137,7 @@ export default function BacklogPage() {
             {r.title}
           </button>
         ) : (
-          <Link href={`/requests?id=${r.id}`} className="bl-title-btn">
+          <Link href={`/product-one/requests?id=${r.id}`} className="bl-title-btn">
             {r.title}
           </Link>
         )}
@@ -166,7 +166,7 @@ export default function BacklogPage() {
           <h1>Backlog</h1>
           <p className="subtle">Everything not planned yet. Plan an item into a sprint with one click.</p>
         </div>
-        <Link href="/sprints" className="btn btn-small">
+        <Link href="/product-one/sprints" className="btn btn-small">
           Open sprints
         </Link>
       </header>
@@ -216,7 +216,7 @@ export default function BacklogPage() {
                   {g.ini && <span className="kind-ini" title="Initiative" />}
                   {g.key && <span className="key">{g.key}</span>}
                   {g.ini ? (
-                    <Link href={`/work?item=${g.ini.id}`} className="bk-group-link">
+                    <Link href={`/product-one/work?item=${g.ini.id}`} className="bk-group-link">
                       {g.title}
                     </Link>
                   ) : (

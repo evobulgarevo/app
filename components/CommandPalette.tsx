@@ -7,14 +7,14 @@ import { supabase } from "@/lib/supabase";
 type Hit = { id: string; key: string; title: string; kind: string; href: string; tone?: "client" | "internal" };
 
 const PAGES: Hit[] = [
-  { id: "p-home", key: "", title: "Home", kind: "Go to", href: "/activity" },
-  { id: "p-req", key: "", title: "Requests", kind: "Go to", href: "/requests" },
-  { id: "p-ini", key: "", title: "Initiatives", kind: "Go to", href: "/work" },
-  { id: "p-spr", key: "", title: "Sprints", kind: "Go to", href: "/sprints" },
-  { id: "p-board", key: "", title: "Sprint board", kind: "Go to", href: "/sprints?view=board" },
-  { id: "p-road", key: "", title: "Roadmap", kind: "Go to", href: "/roadmap" },
-  { id: "p-docs", key: "", title: "Docs", kind: "Go to", href: "/docs" },
-  { id: "p-client", key: "", title: "Client view", kind: "Go to", href: "/portal" },
+  { id: "p-home", key: "", title: "Home", kind: "Go to", href: "/product-one/activity" },
+  { id: "p-req", key: "", title: "Requests", kind: "Go to", href: "/product-one/requests" },
+  { id: "p-ini", key: "", title: "Initiatives", kind: "Go to", href: "/product-one/work" },
+  { id: "p-spr", key: "", title: "Sprints", kind: "Go to", href: "/product-one/sprints" },
+  { id: "p-board", key: "", title: "Sprint board", kind: "Go to", href: "/product-one/sprints?view=board" },
+  { id: "p-road", key: "", title: "Roadmap", kind: "Go to", href: "/product-one/roadmap" },
+  { id: "p-docs", key: "", title: "Docs", kind: "Go to", href: "/product-one/docs" },
+  { id: "p-client", key: "", title: "Client view", kind: "Go to", href: "/product-one/portal" },
 ];
 
 const KIND = { initiative: "Initiative", issue: "Task", subtask: "Subtask" } as Record<string, string>;
@@ -73,11 +73,11 @@ export default function CommandPalette() {
           key: x.key,
           title: x.title,
           kind: x.origin === "client" ? "Client request" : "Internal request",
-          href: `/requests?id=${x.id}`,
+          href: `/product-one/requests?id=${x.id}`,
           tone: (x.origin === "client" ? "client" : "internal") as Hit["tone"],
         })),
-        ...(w.data ?? []).map((x) => ({ id: x.id, key: x.key, title: x.title, kind: KIND[x.type] ?? "Item", href: `/work?item=${x.id}` })),
-        ...(d.data ?? []).map((x) => ({ id: x.id, key: "", title: x.title || "Untitled", kind: "Doc", href: `/docs?page=${x.id}` })),
+        ...(w.data ?? []).map((x) => ({ id: x.id, key: x.key, title: x.title, kind: KIND[x.type] ?? "Item", href: `/product-one/work?item=${x.id}` })),
+        ...(d.data ?? []).map((x) => ({ id: x.id, key: "", title: x.title || "Untitled", kind: "Doc", href: `/product-one/docs?page=${x.id}` })),
       ];
       setAll(hits);
     });

@@ -13,7 +13,7 @@ export default function MyRequestsPage() {
           <h1>Your requests</h1>
           <p className="subtle">Follow each request from review to delivery.</p>
         </div>
-        <Link href="/portal/new" className="btn btn-primary">
+        <Link href="/product-one/portal/new" className="btn btn-primary">
           New request
         </Link>
       </header>
@@ -23,7 +23,7 @@ export default function MyRequestsPage() {
         <div className="empty-state">
           <h2>Nothing here yet</h2>
           <p>Send your first request and you&rsquo;ll see when it&rsquo;s planned and how it&rsquo;s going.</p>
-          <Link href="/portal/new" className="btn btn-primary">
+          <Link href="/product-one/portal/new" className="btn btn-primary">
             New request
           </Link>
         </div>
@@ -35,7 +35,7 @@ export default function MyRequestsPage() {
           const when = [r.planned_quarter ? quarterLabel(r.planned_quarter) : "", r.planned_sprint].filter(Boolean).join(" · ");
           return (
             <li key={r.id}>
-              <Link href={`/portal/${r.id}`} className="req-card">
+              <Link href={`/product-one/portal/${r.id}`} className="req-card">
                 <div className="req-card-top">
                   <span className="row-title">
                     <span className="key">{r.key}</span> {r.title}

@@ -66,7 +66,7 @@ export function NewRequestAlerts({ onNew }: { onNew: () => void }) {
           <span className="alert-text">
             New request <span className="key">{a.key}</span> {a.title}
           </span>
-          <Link href="/requests" className="link" onClick={() => setAlerts((p) => p.filter((x) => x.id !== a.id))}>
+          <Link href="/product-one/requests" className="link" onClick={() => setAlerts((p) => p.filter((x) => x.id !== a.id))}>
             Review
           </Link>
           <button

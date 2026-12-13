@@ -265,7 +265,7 @@ export default function SprintsPage() {
                               {r.title}
                             </button>
                           ) : (
-                            <Link href={`/requests?id=${r.id}`} className="bl-title-btn">
+                            <Link href={`/product-one/requests?id=${r.id}`} className="bl-title-btn">
                               {r.title}
                             </Link>
                           )}
@@ -432,7 +432,7 @@ export default function SprintsPage() {
       )}
 
       {view === "plan" && (
-        <Link href="/backlog" className="bl-backlog-link">
+        <Link href="/product-one/backlog" className="bl-backlog-link">
           <span className="bl-head-text">
             <span className="bl-title">Backlog</span>
             <span className="bl-dates">{backlogCount} items not planned yet</span>

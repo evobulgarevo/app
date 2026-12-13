@@ -88,7 +88,7 @@ export default function HomePage() {
       client: r.origin === "client",
       status: r.status,
       at: r.updated_at,
-      href: `/requests?id=${r.id}`,
+      href: `/product-one/requests?id=${r.id}`,
     })),
     ...work.items.map((i) => ({
       id: i.id,
@@ -99,7 +99,7 @@ export default function HomePage() {
       client: false,
       status: i.status,
       at: i.updated_at,
-      href: `/work?item=${i.id}`,
+      href: `/product-one/work?item=${i.id}`,
     })),
   ]
     .filter((r) => filter === "all" || (filter === "requests" ? r.kind === "request" : r.kind === "work"))
@@ -118,12 +118,12 @@ export default function HomePage() {
       {(reqs.error || work.error) && <p className="error">{reqs.error || work.error}</p>}
 
       <div className="stats">
-        <Link href="/requests" className={`stat ${waiting.length > 0 ? "stat-attention" : ""}`}>
+        <Link href="/product-one/requests" className={`stat ${waiting.length > 0 ? "stat-attention" : ""}`}>
           <span className="stat-label">Needs review</span>
           <span className="stat-value">{waiting.length}</span>
           <span className="stat-note">{waiting.length === 1 ? "new request" : "new requests"}</span>
         </Link>
-        <Link href="/sprints" className="stat">
+        <Link href="/product-one/sprints" className="stat">
           <span className="stat-label">{first ? laneName(first, 0, first) : "No sprint yet"}</span>
           <span className="stat-value">
             {firstDone}
@@ -134,7 +134,7 @@ export default function HomePage() {
           </span>
           <span className="stat-note">{first ? sprintRange(first) : "Create one on Sprints"}</span>
         </Link>
-        <Link href="/sprints" className="stat">
+        <Link href="/product-one/sprints" className="stat">
           <span className="stat-label">{second ? laneName(second, 1, first) : "Next sprint"}</span>
           <span className="stat-value">
             {secondCount}
@@ -154,7 +154,7 @@ export default function HomePage() {
           {waiting.map((r) => (
             <li key={r.id} className="row">
               <span className={`origin-dot ${r.origin === "client" ? "is-client" : "is-internal"}`} title={r.origin === "client" ? "Client request" : "Internal request"} />
-              <Link href={`/requests?id=${r.id}`} className="row-main">
+              <Link href={`/product-one/requests?id=${r.id}`} className="row-main">
                 <span className="row-title">{r.title}</span>
                 <span className="row-sub">
                   {r.key} · {r.profiles?.name || r.profiles?.email || "Unknown"} · {ago(r.created_at)}
@@ -162,7 +162,7 @@ export default function HomePage() {
               </Link>
               <div className="row-actions">
                 {upcoming.length === 0 && (
-                  <Link href="/sprints" className="btn btn-small btn-ghost">
+                  <Link href="/product-one/sprints" className="btn btn-small btn-ghost">
                     Create a sprint
                   </Link>
                 )}

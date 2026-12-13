@@ -4391,3 +4391,26 @@ select {
   .navtab, .navtab:not(.active) { padding: 0; }
 }
 @media (min-width: 641px) and (max-width: 900px) { .navtab.active { flex: 0 0 auto; } }
+
+/* ---------- landing: the two products, flat rows ---------- */
+.land { min-height: 100vh; display: flex; flex-direction: column; }
+.land-head { height: var(--topbar); display: flex; align-items: center; padding: 0 clamp(18px, 3vw, 44px); border-bottom: 1px solid var(--line-soft); }
+.land-main { width: 100%; max-width: 880px; margin: 0 auto; padding: clamp(40px, 9vh, 96px) clamp(18px, 3vw, 44px) 80px; animation: fade var(--med) var(--ease); }
+.land-title { font-size: clamp(26px, 4vw, 34px); font-weight: 650; letter-spacing: -0.02em; }
+.land-sub { margin-top: 6px; color: var(--muted); font-size: 15px; }
+.land-list { list-style: none; margin: 36px 0 0; padding: 0; border-top: 1px solid var(--line-soft); }
+.land-row { display: flex; align-items: flex-start; gap: 20px; padding: 26px 8px; border-bottom: 1px solid var(--line-soft); color: inherit; text-decoration: none; transition: background var(--fast); }
+.land-row:hover { background: var(--hover); }
+.land-n { font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; padding-top: 4px; width: 22px; flex-shrink: 0; }
+.land-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.land-tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.land-name { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; color: var(--fg); }
+.land-row:hover .land-name { color: var(--accent); }
+.land-text { font-size: 14px; line-height: 1.55; color: var(--muted); max-width: 560px; }
+.land-go { align-self: center; flex-shrink: 0; font-size: 13px; font-weight: 500; color: var(--muted); transition: color var(--fast), transform var(--fast) var(--ease); }
+.land-row:hover .land-go { color: var(--accent); transform: translateX(3px); }
+@media (max-width: 640px) {
+  .land-head { height: 52px; }
+  .land-row { gap: 12px; padding: 20px 4px; }
+  .land-go { display: none; }
+}

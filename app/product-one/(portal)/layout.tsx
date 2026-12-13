@@ -5,8 +5,8 @@ import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 
 const items: NavItem[] = [
-  { href: "/portal", label: "Your requests", icon: "inbox", exact: true },
-  { href: "/portal/new", label: "New request", icon: "plus" },
+  { href: "/product-one/portal", label: "Your requests", icon: "inbox", exact: true },
+  { href: "/product-one/portal/new", label: "New request", icon: "plus" },
 ];
 
 function Footer() {
@@ -14,7 +14,7 @@ function Footer() {
   return (
     <>
       {me.role === "internal" && (
-        <Link href="/activity" className="top-menu-link">
+        <Link href="/product-one/activity" className="top-menu-link">
           Back to workspace
         </Link>
       )}
@@ -31,7 +31,7 @@ function PreviewBanner() {
   return (
     <div className="preview-banner">
       This is what clients see. It lists only requests you sent yourself.{" "}
-      <Link href="/activity" className="link">
+      <Link href="/product-one/activity" className="link">
         Back to workspace
       </Link>
     </div>
