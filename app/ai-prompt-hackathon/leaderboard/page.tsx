@@ -186,7 +186,7 @@ export default function Leaderboard() {
                 <span>Votes</span>
                 <span>Builds</span>
                 <span>Wins</span>
-                <span>Would use</span>
+                <span>Would pay $1</span>
               </div>
               {rows.map((r, i) => {
                 const cells = (

@@ -89,7 +89,7 @@ export function honoursFor(r: Record): Honour[] {
       label: "In demand",
       glyph: "✓",
       tone: "green",
-      hint: "10+ people would use their builds",
+      hint: "10+ people would pay $1 for their builds",
     });
   if (r.builds >= 20)
     out.push({

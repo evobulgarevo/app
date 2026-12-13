@@ -153,7 +153,7 @@ export default function Profile() {
             </span>
           </div>
           <div className="hx-tile">
-            <span className="hx-tile-label">Would use</span>
+            <span className="hx-tile-label">Would pay $1</span>
             <strong>{count(stats?.interest ?? 0)}</strong>
             <span className="muted small">demand signals</span>
           </div>
@@ -191,7 +191,7 @@ export default function Profile() {
               <strong>{stats.best.objective ?? "Untitled build"}</strong>
               <span className="muted small">
                 ▲ {stats.best.likes} votes · {count(stats.best.views)} views ·{" "}
-                {stats.best.interest} would use
+                {stats.best.interest} would pay $1
               </span>
               <span className="hx-card-cta">Open build →</span>
             </span>

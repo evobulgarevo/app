@@ -7,40 +7,22 @@ import { count, errorText } from "@/lib/hackathon/format";
 
 const MAX = 10;
 const EMOJI = ["🔥", "⚡", "🚀", "✨", "💥", "💜", "🎉", "😎", "💪", "🤩"];
+const FILL_MS = 520; // how long the line takes to reach its new length
+const CAP = 48; // most particles alive at once
 
-type Particle = {
-  id: number;
-  e: string;
-  x: number; // start, % of the bar
-  y: number; // start, % of the bar
-  dx: number; // px travelled to the right
-  dy: number; // px of sway
-  rot: number;
-  size: number;
-  dur: number;
-  delay: number;
-};
-
-let seq = 0;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = () => EMOJI[Math.floor(Math.random() * EMOJI.length)];
+const calm = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function burst(n: number, upTo: number): Particle[] {
-  return Array.from({ length: n }, () => ({
-    id: ++seq,
-    e: EMOJI[Math.floor(Math.random() * EMOJI.length)],
-    x: Math.max(1, upTo - rand(0, 6)),
-    y: 50,
-    dx: -rand(60, 280), // negative: they drift left, trailing the bar as it moves right
-    dy: rand(-46, 46),
-    rot: rand(-60, 60),
-    size: rand(14, 24),
-    dur: rand(0.9, 1.6),
-    delay: rand(0, 0.18),
-  }));
-}
-
-// The pump bar: each visitor can pump a build up to 10 times. Every pump
-// pushes the bar right and blows a gust of emoji with it; the tenth is max pump.
+// The pump bar: a thin rainbow line and a Pump it button. Each pump grows the
+// line, and emoji peel off its tip as it moves and drift left, showing the
+// distance covered. At max pump the line stops moving and emoji float up from it.
+//
+// Particles are plain DOM nodes driven by the Web Animations API: they never
+// re-render React, run on the compositor (transform and opacity only), and
+// remove themselves when done.
 export default function Pump(props: {
   buildId: string;
   total: number;
@@ -51,10 +33,10 @@ export default function Pump(props: {
 }) {
   const { buildId, total, signedIn, loading, onTotal } = props;
   const [n, setN] = useState(0);
-  const [parts, setParts] = useState<Particle[]>([]);
   const [error, setError] = useState("");
-  const bar = useRef<HTMLButtonElement>(null);
   const [nudge, setNudge] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const layer = useRef<HTMLSpanElement>(null);
   const pending = useRef(0);
 
   useEffect(() => {
@@ -67,54 +49,160 @@ export default function Pump(props: {
       .then(({ data }) => setN((data?.count as number | undefined) ?? 0));
   }, [buildId, signedIn]);
 
-  const level = n;
-  const pct = (level / MAX) * 100;
-  const max = level >= MAX;
+  const pct = (n / MAX) * 100;
+  const max = n >= MAX;
 
-  // A little punch on every pump, a shake at max. Done with the Web Animations
-  // API so the bar (and the emoji already flying in it) is not re-rendered.
+  function particle(
+    frames: Keyframe[],
+    opts: { duration: number; delay?: number; size: number },
+  ) {
+    const host = layer.current;
+    if (!host || host.childElementCount >= CAP) return;
+    const el = document.createElement("span");
+    el.className = "hx-pump-p";
+    el.textContent = pick();
+    el.style.fontSize = `${opts.size}px`;
+    host.appendChild(el);
+    const a = el.animate(frames, {
+      duration: opts.duration,
+      delay: opts.delay ?? 0,
+      easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
+      fill: "both",
+    });
+    a.onfinish = () => el.remove();
+    a.oncancel = () => el.remove();
+  }
+
+  // Emoji peel off the tip as it travels from `from`% to `to`% and drift left.
+  function trail(from: number, to: number, amount: number) {
+    const host = layer.current;
+    if (!host || calm()) return;
+    const w = host.clientWidth;
+    for (let i = 0; i < amount; i++) {
+      const f = amount === 1 ? 1 : i / (amount - 1);
+      const x = ((from + (to - from) * f) / 100) * w;
+      const dx = -rand(70, 200);
+      const dy = rand(-18, 18);
+      particle(
+        [
+          { transform: `translate3d(${x}px, 0, 0) scale(0.4)`, opacity: 0 },
+          {
+            transform: `translate3d(${x + dx * 0.15}px, ${dy * 0.4}px, 0) scale(1)`,
+            opacity: 1,
+            offset: 0.18,
+          },
+          {
+            transform: `translate3d(${x + dx}px, ${dy}px, 0) scale(0.7)`,
+            opacity: 0,
+          },
+        ],
+        {
+          duration: rand(1100, 1500),
+          delay: f * FILL_MS * 0.85,
+          size: rand(14, 20),
+        },
+      );
+    }
+  }
+
+  // Emoji rise straight up from anywhere along the full line.
+  function rise(amount: number, spread = 0) {
+    const host = layer.current;
+    if (!host || calm()) return;
+    const w = host.clientWidth;
+    for (let i = 0; i < amount; i++) {
+      const x = rand(0.02, 0.98) * w;
+      const up = -rand(36, 70);
+      const sway = rand(-8, 8);
+      particle(
+        [
+          { transform: `translate3d(${x}px, 6px, 0) scale(0.5)`, opacity: 0 },
+          {
+            transform: `translate3d(${x + sway * 0.3}px, ${up * 0.25}px, 0) scale(1)`,
+            opacity: 1,
+            offset: 0.25,
+          },
+          {
+            transform: `translate3d(${x + sway}px, ${up}px, 0) scale(0.85)`,
+            opacity: 0,
+          },
+        ],
+        {
+          duration: rand(1500, 2200),
+          delay: spread ? rand(0, spread) : 0,
+          size: rand(13, 19),
+        },
+      );
+    }
+  }
+
+  // At max pump a slow, steady float of emoji, only while the bar is on screen
+  // and the tab is visible.
+  useEffect(() => {
+    if (!max || calm()) return;
+    const host = layer.current;
+    if (!host) return;
+    let seen = true;
+    let timer = 0;
+    const tick = () => {
+      if (seen && document.visibilityState === "visible") rise(1);
+      timer = window.setTimeout(tick, rand(260, 420));
+    };
+    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
+    io.observe(host);
+    timer = window.setTimeout(tick, 300);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(timer);
+    };
+    // rise only reads refs, so it is safe to leave out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [max]);
+
   function punch(big: boolean) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    bar.current?.animate(
+    if (calm()) return;
+    btn.current?.animate(
       big
         ? [
-            { transform: "translateX(0)" },
-            { transform: "translateX(-5px) scale(1.02)" },
-            { transform: "translateX(5px) scale(1.02)" },
-            { transform: "translateX(-3px)" },
-            { transform: "translateX(0)" },
+            { transform: "scale(1)" },
+            { transform: "scale(1.08)" },
+            { transform: "scale(0.98)" },
+            { transform: "scale(1)" },
           ]
         : [
             { transform: "scale(1)" },
-            { transform: "scale(1.012)" },
+            { transform: "scale(0.95)" },
             { transform: "scale(1)" },
           ],
-      { duration: big ? 420 : 200, easing: "ease-out" },
+      { duration: big ? 460 : 180, easing: "ease-out" },
     );
-  }
-
-  function blow(amount: number, upTo: number) {
-    const fresh = burst(amount, upTo);
-    setParts((p) => [...p.slice(-60), ...fresh]);
   }
 
   async function pump() {
     setError("");
     if (!signedIn) {
-      blow(8, 2);
+      trail(0, 3, 6);
+      punch(false);
       setNudge(true);
       return;
     }
     if (n >= MAX) {
-      blow(14, 100);
+      rise(10, 300);
       punch(true);
       return;
     }
+    const prev = (n / MAX) * 100;
     const next = n + 1;
     setN(next);
     onTotal(total + 1);
-    blow(next === MAX ? 34 : 6 + next, (next / MAX) * 100);
-    punch(next === MAX);
+    if (next === MAX) {
+      trail(prev, 100, 8);
+      rise(18, 700);
+      punch(true);
+    } else {
+      trail(prev, (next / MAX) * 100, 7);
+      punch(false);
+    }
     pending.current += 1;
     const { data, error: err } = await supabase.rpc("hx_pump", {
       p_build: buildId,
@@ -140,7 +228,7 @@ export default function Pump(props: {
     <section className={`hx-pump ${max ? "is-max" : ""}`}>
       <button
         type="button"
-        ref={bar}
+        ref={btn}
         className="hx-pump-btn"
         onClick={pump}
         disabled={loading}
@@ -154,34 +242,10 @@ export default function Pump(props: {
         <span className="hx-pump-line">
           <span
             className="hx-pump-fill"
-            style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}
+            style={{ transform: `scaleX(${pct / 100})` }}
           />
         </span>
-        <span className="hx-pump-sparks">
-          {parts.map((p) => (
-            <span
-              key={p.id}
-              className="hx-pump-p"
-              onAnimationEnd={() =>
-                setParts((cur) => cur.filter((c) => c.id !== p.id))
-              }
-              style={
-                {
-                  left: `${p.x}%`,
-                  top: `${p.y}%`,
-                  fontSize: `${p.size}px`,
-                  "--dx": `${p.dx}px`,
-                  "--dy": `${p.dy}px`,
-                  "--rot": `${p.rot}deg`,
-                  animationDuration: `${p.dur}s`,
-                  animationDelay: `${p.delay}s`,
-                } as React.CSSProperties
-              }
-            >
-              {p.e}
-            </span>
-          ))}
-        </span>
+        <span className="hx-pump-sparks" ref={layer} />
       </div>
 
       <span className="hx-pump-count">

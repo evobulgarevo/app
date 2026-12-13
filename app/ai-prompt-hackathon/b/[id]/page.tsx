@@ -24,11 +24,10 @@ export default function BuildPage() {
   const router = useRouter();
   const [b, setB] = useState<Build | null>(null);
   const [missing, setMissing] = useState(false);
-  const [voted, setVoted] = useState(false);
   const [wanted, setWanted] = useState(false);
   const [voters, setVoters] = useState<Voter[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [more, setMore] = useState<Build[]>([]);
+  const [pop, setPop] = useState(0);
   const [parent, setParent] = useState<Build | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,20 +55,12 @@ export default function BuildPage() {
     }
     const build = data as Build;
     setB(build);
-    const [{ data: cs }, { data: others }, { data: par }] = await Promise.all([
+    const [{ data: cs }, { data: par }] = await Promise.all([
       supabase
         .from("hx_build_comments")
         .select("*")
         .eq("build_id", id)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("hx_builds")
-        .select("*")
-        .eq("user_id", build.user_id)
-        .eq("hidden", false)
-        .neq("id", id)
-        .order("likes", { ascending: false })
-        .limit(4),
       build.parent_id
         ? supabase
             .from("hx_builds")
@@ -80,7 +71,6 @@ export default function BuildPage() {
       loadVoters(),
     ]);
     setComments((cs ?? []) as Comment[]);
-    setMore((others ?? []) as Build[]);
     setParent((par as Build | null) ?? null);
   }, [id, loadVoters]);
 
@@ -102,21 +92,12 @@ export default function BuildPage() {
 
   useEffect(() => {
     if (!me.signedIn) return;
-    Promise.all([
-      supabase
-        .from("hx_build_votes")
-        .select("build_id")
-        .eq("build_id", id)
-        .maybeSingle(),
-      supabase
-        .from("hx_build_interest")
-        .select("build_id")
-        .eq("build_id", id)
-        .maybeSingle(),
-    ]).then(([v, w]) => {
-      setVoted(!!v.data);
-      setWanted(!!w.data);
-    });
+    supabase
+      .from("hx_build_interest")
+      .select("build_id")
+      .eq("build_id", id)
+      .maybeSingle()
+      .then(({ data }) => setWanted(!!data));
   }, [me.signedIn, id]);
 
   // The full view: Escape closes it, and the page behind does not scroll.
@@ -131,25 +112,10 @@ export default function BuildPage() {
     };
   }, [full]);
 
-  async function vote() {
-    if (!b) return;
-    setError("");
-    const { data, error: err } = await supabase.rpc("hx_toggle_build_vote", {
-      p_build: b.id,
-    });
-    if (err) return setError(errorText(err));
-    const row = (Array.isArray(data) ? data[0] : data) as {
-      voted: boolean;
-      likes: number;
-    };
-    setVoted(row.voted);
-    setB({ ...b, likes: row.likes });
-    loadVoters();
-  }
-
   async function want() {
     if (!b) return;
     setError("");
+    if (!me.signedIn) return setError("Sign in to pledge $1 for this build.");
     const { data, error: err } = await supabase.rpc("hx_toggle_interest", {
       p_build: b.id,
     });
@@ -159,6 +125,7 @@ export default function BuildPage() {
       interest: number;
     };
     setWanted(row.wanted);
+    if (row.wanted) setPop((p) => p + 1);
     setB({ ...b, interest: row.interest });
   }
 
@@ -264,33 +231,46 @@ export default function BuildPage() {
 
             <section className="hx-intro">
               <div className="hx-intro-info">
-                <span className="hx-watch-kind">
-                  {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
-                  {tag && <span className="hx-watch-tag">{tag}</span>}
-                  {b.hidden && <span className="hx-watch-tag">Hidden</span>}
-                </span>
-                <h1 className="hx-intro-title">
-                  {b.objective ?? "Untitled build"}
-                </h1>
-
-                <Link
-                  prefetch={false}
-                  href={`${BASE}/u/${b.user_id}`}
-                  className="hx-watch-author"
-                >
-                  <span className="hx-avatar">
-                    {b.display_name.slice(0, 1).toUpperCase()}
+                <div className="hx-intro-head">
+                  <span className="hx-watch-kind">
+                    {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
+                    {tag && <span className="hx-watch-tag">{tag}</span>}
+                    {b.hidden && <span className="hx-watch-tag">Hidden</span>}
+                    {parent && (
+                      <Link
+                        prefetch={false}
+                        href={`${BASE}/b/${parent.id}`}
+                        className="hx-watch-tag"
+                      >
+                        Remix of earlier ↗
+                      </Link>
+                    )}
                   </span>
-                  <span>
-                    <strong>{b.display_name}</strong>
-                    <span className="muted small">
-                      {b.practice
-                        ? "Solo practice"
-                        : `${b.players}-player game`}{" "}
-                      · {ago(b.created_at)}
+                  <h1
+                    className="hx-intro-title"
+                    title={b.objective ?? undefined}
+                  >
+                    {b.objective ?? "Untitled build"}
+                  </h1>
+                  <Link
+                    prefetch={false}
+                    href={`${BASE}/u/${b.user_id}`}
+                    className="hx-watch-author"
+                  >
+                    <span className="hx-avatar">
+                      {b.display_name.slice(0, 1).toUpperCase()}
                     </span>
-                  </span>
-                </Link>
+                    <span>
+                      <strong>{b.display_name}</strong>
+                      <span className="muted small">
+                        {b.practice
+                          ? "Solo practice"
+                          : `${b.players}-player game`}{" "}
+                        · {ago(b.created_at)}
+                      </span>
+                    </span>
+                  </Link>
+                </div>
 
                 <div className="hx-intro-stats">
                   <span>
@@ -303,7 +283,7 @@ export default function BuildPage() {
                   </span>
                   <span>
                     <strong>{count(b.interest)}</strong>
-                    would use
+                    would pay $1
                   </span>
                   <span>
                     <strong>{count(comments.length)}</strong>
@@ -311,103 +291,84 @@ export default function BuildPage() {
                   </span>
                 </div>
 
-                <div className="hx-demand-line">
-                  <span>
-                    <b>Demand</b> · {b.interest} of {count(b.views)}{" "}
-                    {b.views === 1 ? "visitor" : "visitors"} would use it
-                  </span>
-                  <span className="hx-demand-bar" aria-hidden>
-                    <i
-                      style={{
-                        width: `${Math.max(rate, b.interest ? 4 : 0)}%`,
-                      }}
-                    />
-                  </span>
-                </div>
-                <div className="hx-intro-cta">
+                <div className="hx-intro-actions">
                   <button
                     type="button"
-                    className="btn btn-primary hx-intro-open"
-                    onClick={() => setFull(true)}
-                  >
-                    View full build ⤢
-                  </button>
-                  {mine && (
-                    <button
-                      type="button"
-                      className="btn hx-intro-open"
-                      disabled={busy}
-                      onClick={keepBuilding}
-                    >
-                      {busy ? "Starting…" : "Keep building →"}
-                    </button>
-                  )}
-                  {!mine && me.signedIn && (
-                    <button
-                      type="button"
-                      className="btn hx-intro-open"
-                      disabled={busy}
-                      onClick={takeChallenge}
-                    >
-                      {busy ? "Starting…" : "Take this challenge →"}
-                    </button>
-                  )}
-                </div>
-
-                <div className="hx-watch-actions">
-                  <button
-                    type="button"
-                    className={`hx-pill-btn ${voted ? "on" : ""}`}
-                    disabled={mine || !me.signedIn}
-                    title={
-                      mine
-                        ? "Your build"
-                        : me.signedIn
-                          ? "Vote for this build"
-                          : "Sign in to vote"
-                    }
-                    aria-pressed={voted}
-                    onClick={vote}
-                  >
-                    <span aria-hidden>▲</span> {voted ? "Voted" : "Vote"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`hx-pill-btn ${wanted ? "on" : ""}`}
-                    disabled={mine || !me.signedIn}
-                    title={
-                      mine
-                        ? "Your build"
-                        : me.signedIn
-                          ? "Tell the builder you would use this"
-                          : "Sign in first"
-                    }
+                    className={`hx-pay ${wanted ? "on" : ""}`}
+                    disabled={mine}
                     aria-pressed={wanted}
                     onClick={want}
+                    title={
+                      mine
+                        ? "Your build"
+                        : "A pledge, not a payment: it tells the builder you'd pay $1 for this"
+                    }
                   >
-                    <span aria-hidden>{wanted ? "✓" : "+"}</span> I&apos;d use
-                    this
+                    <span className="hx-pay-coin" aria-hidden>
+                      $1
+                    </span>
+                    <span className="hx-pay-text">
+                      <strong>
+                        {mine
+                          ? "People who'd pay $1"
+                          : wanted
+                            ? "You'd pay $1 for this"
+                            : "I'd pay $1 for this"}
+                      </strong>
+                      <small>
+                        {mine
+                          ? "Demand for your build"
+                          : wanted
+                            ? "Pledged · tap to take it back"
+                            : "A pledge, not a payment"}
+                      </small>
+                    </span>
+                    <span className="hx-pay-count">{count(b.interest)}</span>
+                    {pop > 0 && (
+                      <span key={pop} className="hx-pay-pop" aria-hidden>
+                        +$1
+                      </span>
+                    )}
                   </button>
-                  <button type="button" className="hx-pill-btn" onClick={share}>
-                    <span aria-hidden>↗</span>{" "}
-                    {shared ? "Link copied" : "Share"}
-                  </button>
+                  <div className="hx-intro-cta">
+                    <button
+                      type="button"
+                      className="btn btn-primary hx-intro-open"
+                      onClick={() => setFull(true)}
+                    >
+                      View full build ⤢
+                    </button>
+                    {mine ? (
+                      <button
+                        type="button"
+                        className="btn hx-intro-open"
+                        disabled={busy}
+                        onClick={keepBuilding}
+                      >
+                        {busy ? "Starting…" : "Keep building →"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn hx-intro-open"
+                        disabled={busy}
+                        onClick={takeChallenge}
+                      >
+                        {busy ? "Starting…" : "Take this challenge →"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn hx-intro-open hx-intro-share"
+                      onClick={share}
+                      title="Copy the link"
+                      aria-label="Share"
+                    >
+                      {shared ? "✓" : "↗"}
+                    </button>
+                  </div>
+                  {error && <p className="hx-err">{error}</p>}
                 </div>
-                {!me.loading && !me.signedIn && (
-                  <span className="muted small">
-                    Sign in to vote, comment or say you&apos;d use it.
-                  </span>
-                )}
-                {error && <p className="hx-err">{error}</p>}
-                {parent && (
-                  <span className="small muted">
-                    Built on top of{" "}
-                    <Link prefetch={false} href={`${BASE}/b/${parent.id}`}>
-                      an earlier version
-                    </Link>
-                    .
-                  </span>
-                )}
               </div>
 
               <button
@@ -439,7 +400,7 @@ export default function BuildPage() {
               onTotal={(n) => setB((cur) => (cur ? { ...cur, pumps: n } : cur))}
             />
 
-            <div className={`hx-build-body ${more.length ? "" : "solo"}`}>
+            <div className="hx-build-body solo">
               <div className="hx-build-main">
                 <div className="hx-detail">
                   <section className="hx-detail-row">
@@ -453,7 +414,7 @@ export default function BuildPage() {
                           No votes yet.{" "}
                           {mine
                             ? "Share the link to get some."
-                            : "Be the first to vote."}
+                            : "Vote for it from the Builds feed."}
                         </p>
                       ) : (
                         <div className="hx-voter-stack">
@@ -536,39 +497,6 @@ export default function BuildPage() {
                   </div>
                 )}
               </div>
-
-              {more.length > 0 && (
-                <aside className="hx-more-side">
-                  <div className="hx-more-row-head">
-                    <span className="hx-kicker">
-                      More from {b.display_name}
-                    </span>
-                    <Link
-                      prefetch={false}
-                      href={`${BASE}/u/${b.user_id}`}
-                      className="hx-card-cta"
-                    >
-                      See all →
-                    </Link>
-                  </div>
-                  {more.map((m) => (
-                    <Link
-                      prefetch={false}
-                      key={m.id}
-                      href={`${BASE}/b/${m.id}`}
-                      className="hx-more-card"
-                    >
-                      <Thumb html={m.html} title={m.objective ?? "Build"} />
-                      <span className="hx-mini-title">
-                        {m.objective ?? "Untitled build"}
-                      </span>
-                      <span className="muted small">
-                        ▲ {m.likes} · {count(m.views)} views
-                      </span>
-                    </Link>
-                  ))}
-                </aside>
-              )}
             </div>
 
             {full && (
@@ -583,15 +511,6 @@ export default function BuildPage() {
                     <strong>{b.objective ?? "Untitled build"}</strong>
                     <span className="muted small">by {b.display_name}</span>
                   </div>
-                  <button
-                    type="button"
-                    className={`hx-pill-btn ${voted ? "on" : ""}`}
-                    disabled={mine || !me.signedIn}
-                    onClick={vote}
-                    aria-pressed={voted}
-                  >
-                    <span aria-hidden>▲</span> {count(b.likes)}
-                  </button>
                   <button
                     type="button"
                     className="btn btn-small"

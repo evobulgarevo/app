@@ -110,7 +110,7 @@ function SlashToFocus() {
 const KIND_TEXT: Record<Activity["kind"], string> = {
   vote: "voted for",
   comment: "commented on",
-  interest: "would use",
+  interest: "would pay $1 for",
   pump: "max-pumped",
 };
 

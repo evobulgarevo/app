@@ -1931,3 +1931,77 @@
   .hx-app .hx-pump { grid-template-columns: auto minmax(0, 1fr); }
   .hx-app .hx-pump-count { grid-column: 1 / -1; }
 }
+
+/* ======================================================================
+   Round 12: a balanced intro, the $1 pledge, smoother pump particles.
+   ====================================================================== */
+/* intro: the text column is exactly as tall as the preview */
+.hx-app .hx-intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px; align-items: stretch; }
+.hx-app .hx-intro-info { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 0; min-width: 0; }
+.hx-app .hx-intro-head { display: grid; gap: 12px; justify-items: start; }
+.hx-app .hx-intro-title {
+  font-size: clamp(22px, 1.85vw, 27px); line-height: 1.18; letter-spacing: -0.03em;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.hx-app .hx-intro-stats { padding: 12px 0; }
+.hx-app .hx-intro-stats strong { font-size: 22px; }
+.hx-app .hx-intro-actions { display: grid; gap: 10px; }
+.hx-app .hx-intro-cta { display: flex; gap: 8px; flex-wrap: nowrap; }
+.hx-app .hx-intro-cta .hx-intro-open { flex: 1 1 0; height: 42px; padding: 0 14px; font-size: 14px; white-space: nowrap; justify-content: center; }
+.hx-app .hx-intro-cta .hx-intro-share { flex: 0 0 42px; width: 42px; padding: 0; font-size: 16px; }
+.hx-app .hx-intro-actions .hx-err { margin: 0; }
+.hx-app .hx-intro-preview { display: flex; flex-direction: column; height: 100%; }
+.hx-app .hx-intro-preview .hx-thumb { flex: 1 0 auto; }
+
+/* I'd pay $1 for this */
+.hx-app .hx-pay {
+  position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 58px; padding: 0 14px 0 10px;
+  border: 1px solid transparent; border-radius: 12px; cursor: pointer; text-align: left; color: var(--fg); overflow: hidden; isolation: isolate;
+  background: linear-gradient(#0f1112, #0f1112) padding-box, linear-gradient(110deg, rgba(74, 222, 128, 0.6), rgba(250, 204, 21, 0.55), rgba(74, 222, 128, 0.2)) border-box;
+  transition: transform 0.18s var(--ease), box-shadow 0.3s var(--ease), background 0.3s var(--ease);
+}
+.hx-app .hx-pay::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.09) 50%, transparent 65%);
+  transform: translateX(-110%); transition: transform 0.8s var(--ease);
+}
+.hx-app .hx-pay:hover:not(:disabled)::before { transform: translateX(110%); }
+.hx-app .hx-pay:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 34px -14px rgba(74, 222, 128, 0.5); }
+.hx-app .hx-pay:active:not(:disabled) { transform: scale(0.985); }
+.hx-app .hx-pay:disabled { cursor: default; opacity: 1; }
+.hx-app .hx-pay-coin {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  font: 700 13px var(--mono); color: #3b2a00; letter-spacing: -0.02em;
+  background: radial-gradient(circle at 34% 28%, #fff7c7, #facc15 46%, #a87a06 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 3px rgba(250, 204, 21, 0.12), 0 4px 14px -4px rgba(250, 204, 21, 0.5);
+}
+.hx-app .hx-pay:hover:not(:disabled) .hx-pay-coin, .hx-app .hx-pay.on .hx-pay-coin { animation: hx-coin-spin 0.7s var(--ease); }
+@keyframes hx-coin-spin { to { transform: rotateY(360deg); } }
+.hx-app .hx-pay-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.hx-app .hx-pay-text strong { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-app .hx-pay-text small { font-size: 12px; color: var(--muted); }
+.hx-app .hx-pay-count { flex: none; padding: 4px 10px; border-radius: 999px; font: 600 12.5px var(--mono); color: #86efac; background: rgba(74, 222, 128, 0.12); font-variant-numeric: tabular-nums; }
+.hx-app .hx-pay.on {
+  background: linear-gradient(110deg, rgba(20, 83, 45, 0.7), #0f1112 70%) padding-box, linear-gradient(110deg, #4ade80, #facc15) border-box;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.08), 0 14px 34px -16px rgba(74, 222, 128, 0.6);
+}
+.hx-app .hx-pay.on small { color: #86efac; }
+.hx-app .hx-pay-pop { position: absolute; right: 60px; top: 50%; font: 700 14px var(--mono); color: #4ade80; pointer-events: none; animation: hx-pay-pop 0.9s var(--ease) forwards; }
+@keyframes hx-pay-pop { from { transform: translateY(-50%); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-170%); opacity: 0; } }
+
+/* pump: the line grows with a transform, the particles are driven from script */
+.hx-app .hx-pump-line { filter: none; }
+.hx-app .hx-pump-fill {
+  clip-path: none; transform-origin: left center; will-change: transform;
+  transition: transform 0.52s cubic-bezier(0.22, 0.61, 0.36, 1);
+  box-shadow: 0 0 8px rgba(244, 114, 208, 0.45);
+}
+.hx-app .hx-pump-sparks { contain: layout style; }
+.hx-app .hx-pump-p {
+  position: absolute; left: 0; top: 50%; margin-top: -0.5em; line-height: 1; opacity: 0;
+  animation: none; translate: none; pointer-events: none; will-change: transform, opacity; backface-visibility: hidden;
+}
+@media (max-width: 1000px) {
+  .hx-app .hx-intro-info { justify-content: flex-start; }
+  .hx-app .hx-intro-preview { height: auto; }
+}
