@@ -5,6 +5,7 @@ import { RequireRole, signOut, useMe } from "@/lib/auth";
 import Sidebar, { NavItem } from "@/components/Sidebar";
 import { NewRequestAlerts, useAwaitingCount } from "@/components/NewRequests";
 import CommandPalette from "@/components/CommandPalette";
+import Assistant from "@/components/Assistant";
 
 const items: NavItem[] = [
   { href: "/activity", label: "Home", icon: "home" },
@@ -46,6 +47,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <NewRequestAlerts onNew={refresh} />
         {children}
       </main>
+      <Assistant />
       <CommandPalette />
     </div>
   );

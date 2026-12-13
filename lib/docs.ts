@@ -172,6 +172,10 @@ export function useDocs() {
 
   useEffect(() => {
     load();
+    // The assistant announces changes so the page shows them at once.
+    const reload = () => load();
+    window.addEventListener("boffo:changed", reload);
+    return () => window.removeEventListener("boffo:changed", reload);
   }, [load]);
 
   async function create(fields: { title?: string; content?: Block[]; initiative_id?: string | null; position?: number }) {

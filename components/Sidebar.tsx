@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import ThemeSwitch from "@/components/ThemeSwitch";
 
-export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc" | "search" | "list";
+export type NavIcon = "home" | "inbox" | "layers" | "sprint" | "map" | "plus" | "doc" | "search" | "list" | "spark";
 export type NavItem = { href: string; label: string; icon?: NavIcon; badge?: number; exact?: boolean };
 
 // Small line icons, drawn inline so there is nothing to load.
@@ -19,6 +19,7 @@ const PATHS: Record<NavIcon, string> = {
   doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5",
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
 };
 
 function Icon({ name }: { name: NavIcon }) {
@@ -46,6 +47,13 @@ export default function Sidebar({ items, footer, search }: { items: NavItem[]; f
           <Icon name="search" />
           <span className="nav-label">Search</span>
           <kbd className="nav-kbd">{mod}K</kbd>
+        </button>
+      )}
+      {search && (
+        <button type="button" className="nav-search nav-ask" onClick={() => window.dispatchEvent(new Event("boffo:ask"))} title="Ask BOFFO to find or change anything">
+          <Icon name="spark" />
+          <span className="nav-label">Ask BOFFO</span>
+          <kbd className="nav-kbd">{mod}J</kbd>
         </button>
       )}
       <ul className="nav">

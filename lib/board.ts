@@ -281,6 +281,10 @@ export function useWork() {
 
   useEffect(() => {
     load();
+    // The assistant announces changes so the page shows them at once.
+    const reload = () => load();
+    window.addEventListener("boffo:changed", reload);
+    return () => window.removeEventListener("boffo:changed", reload);
   }, [load]);
 
   // Show the change at once; if saving fails, reload the real state.
@@ -343,6 +347,10 @@ export function useSprints() {
 
   useEffect(() => {
     load();
+    // The assistant announces changes so the page shows them at once.
+    const reload = () => load();
+    window.addEventListener("boffo:changed", reload);
+    return () => window.removeEventListener("boffo:changed", reload);
   }, [load]);
 
   async function create() {
@@ -378,6 +386,12 @@ export function useRequests() {
     setRows((data ?? []) as unknown as RequestRow[]);
     setLoaded(true);
   }, []);
+
+  useEffect(() => {
+    const reload = () => load();
+    window.addEventListener("boffo:changed", reload);
+    return () => window.removeEventListener("boffo:changed", reload);
+  }, [load]);
 
   useEffect(() => {
     load();
