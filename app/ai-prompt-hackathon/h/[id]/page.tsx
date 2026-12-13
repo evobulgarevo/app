@@ -351,7 +351,7 @@ function Live(props: {
   meId: string;
   isPlayer: boolean;
   now: number;
-  reload: () => void;
+  reload: () => Promise<unknown> | void;
 }) {
   const { h, players, prompts, meId, isPlayer, now, reload } = props;
   const mine = prompts.filter((p) => p.user_id === meId);
@@ -367,10 +367,13 @@ function Live(props: {
   const [streamed, setStreamed] = useState("");
   const [err, setErr] = useState("");
   const [view, setView] = useState<"preview" | "code">("preview");
+  // While a build runs the countdown holds still; the server moves the end back afterwards.
+  const [frozenAt, setFrozenAt] = useState<number | null>(null);
 
   async function submit() {
     if (!text.trim() || building) return;
     setBuilding(true);
+    setFrozenAt(Date.now());
     setErr("");
     setStreamed("");
     try {
@@ -401,11 +404,12 @@ function Live(props: {
     } finally {
       setBuilding(false);
       setStreamed("");
-      reload();
+      // Unfreeze only once the reload has the extended end time, so the number does not jump.
+      Promise.resolve(reload()).finally(() => setFrozenAt(null));
     }
   }
 
-  const ms = h.ends_at ? new Date(h.ends_at).getTime() - now : 0;
+  const ms = h.ends_at ? new Date(h.ends_at).getTime() - (frozenAt ?? now) : 0;
   const pct = Math.max(0, Math.min(100, (ms / (h.time_limit_seconds * 1000)) * 100));
 
   return (
