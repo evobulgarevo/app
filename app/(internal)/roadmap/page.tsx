@@ -130,11 +130,24 @@ export default function RoadmapPage() {
     const after = rest[index];
     const lo = before?.rank ?? (after?.rank != null ? after.rank - 2000 : 0);
     const hi = after?.rank ?? lo + 2000;
-    const patch: { rank?: number; quarter?: string } = { rank: (lo + hi) / 2 };
+    const mid = (lo + hi) / 2;
+    const patch: { rank?: number; quarter?: string } = { rank: mid };
     if (target.list !== POOL) patch.quarter = target.list;
     else if (quarters.includes(moved.quarter)) patch.quarter = "";
     if (patch.quarter === moved.quarter) delete patch.quarter;
-    save(moved, patch);
+
+    if (lo < mid && mid < hi) {
+      save(moved, patch);
+      return;
+    }
+    // No room between the neighbours: renumber the whole list in its new order.
+    const order = [...rest.slice(0, index), moved, ...rest.slice(index)];
+    const base = Math.min(...order.map((x) => x.rank ?? 0));
+    order.forEach((x, i) => {
+      const rank = base + i * 1000;
+      if (x.id === moved.id) save(x, { ...patch, rank });
+      else if (x.rank !== rank) save(x, { rank });
+    });
   }
 
   function row(e: Entry, list: string, index: number, wide: boolean) {
