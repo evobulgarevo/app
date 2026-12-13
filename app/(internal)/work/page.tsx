@@ -254,7 +254,6 @@ function InitiativeView({
 }) {
   const done = tasks.filter((t) => t.status === "Done").length;
   const pts = initiativePoints(item.id, items);
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const shared = tasks.filter((t) => t.is_public).length;
   const qn = useQuarterNames();
   const quarterName = (q: string) => (qn.names[q] ? `${qn.label(q)} (${quarterLabel(q)})` : quarterLabel(q));
@@ -305,11 +304,6 @@ function InitiativeView({
           </span>
         </div>
       </div>
-      {tasks.length > 0 && (
-        <span className="bar bar-thin doc-progress">
-          <span style={{ width: `${pct}%` }} />
-        </span>
-      )}
 
       <PrdSection key={item.id} value={item.description} onSave={(v) => onPatch(item.id, { description: v })} />
 
