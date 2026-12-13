@@ -11,7 +11,8 @@ import { useNow } from "@/lib/hackathon/useNow";
 import { BASE } from "@/lib/hackathon/base";
 import { parseRoomRef, roomPath } from "@/lib/hackathon/links";
 import { CATEGORY_LABEL, KIND_LABEL, type Hackathon, type Player, type Prompt } from "@/lib/hackathon/types";
-import { clock, errorText, minutesLabel, paceName, promptsLabel } from "@/lib/hackathon/format";
+import { clock, errorText, minutesLabel, promptsLabel } from "@/lib/hackathon/format";
+import { Window } from "@/components/hackathon/Chrome";
 
 const ERROR_MARK = "[[HX_ERROR]]";
 
@@ -405,6 +406,7 @@ function Live(props: {
   }
 
   const ms = h.ends_at ? new Date(h.ends_at).getTime() - now : 0;
+  const pct = Math.max(0, Math.min(100, (ms / (h.time_limit_seconds * 1000)) * 100));
 
   return (
     <div className="hx-builder">
@@ -414,6 +416,9 @@ function Live(props: {
           <span className={`hx-clock ${ms < 30000 ? "low" : ""}`} aria-label="Time left">
             {timeUp ? "Time's up" : clock(ms)}
           </span>
+        </div>
+        <div className={`hx-timebar ${ms < 30000 ? "low" : ""}`} aria-hidden>
+          <i style={{ width: `${pct}%` }} />
         </div>
         <p className="hx-challenge">{h.objective}</p>
 
@@ -500,15 +505,24 @@ function Live(props: {
               <button type="button" aria-pressed={view === "code"} onClick={() => setView("code")}>
                 Code
               </button>
-              {building && <span className="muted small">Building… {streamed.length.toLocaleString()} characters</span>}
+              <span className="hx-tabs-hint">Ctrl + Enter to build</span>
             </div>
-            {building && view === "preview" ? (
-              <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
-            ) : view === "code" ? (
-              <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
-            ) : (
-              <Preview html={latest} title="Your build" />
-            )}
+            <Window
+              url="your-build.html"
+              status={
+                <span className={`hx-live-dot ${building ? "is-building" : latest ? "" : "is-idle"}`}>
+                  {building ? `Building · ${streamed.length.toLocaleString()} chars` : latest ? "Live" : "Empty"}
+                </span>
+              }
+            >
+              {building && view === "preview" ? (
+                <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
+              ) : view === "code" ? (
+                <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
+              ) : (
+                <Preview html={latest} title="Your build" />
+              )}
+            </Window>
           </>
         ) : (
           <div className="hx-preview empty muted">Builds appear here when the clock stops.</div>

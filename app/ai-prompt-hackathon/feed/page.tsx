@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
 import { BuildGrid } from "@/components/hackathon/Builds";
+import { Footer } from "@/components/hackathon/Chrome";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
 import type { FeedSort } from "@/lib/hackathon/useBuilds";
@@ -33,15 +34,19 @@ export default function Feed() {
   if (me.loading) return <main className="hx-page" />;
 
   return (
+    <>
+    <Header me={me} />
     <main className="hx-page">
-      <Header me={me} />
-      <section className="hx-intro hx-intro-small">
-        <span className="hx-kicker">Feed</span>
-        <h1>Builds</h1>
-        <p>Everything made in a game, in a few minutes and a few prompts. Open one to try it, and vote for the best.</p>
+      <section className="hx-pagehead hx-rise">
+        <div className="hx-hero-bg" aria-hidden />
+        <span className="hx-kicker">Feed · every finished game</span>
+        <h1>
+          Builds<span className="dim">.</span>
+        </h1>
+        <p className="hx-lead">Made in minutes, with a few prompts. Open one to try it, and vote for the best.</p>
       </section>
 
-      <div className="hx-feed-head">
+      <div className="hx-toolbar">
         <div className="hx-tabs" role="tablist">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => pick(t.key)}>
@@ -77,6 +82,8 @@ export default function Feed() {
           }
         />
       )}
+      <Footer />
     </main>
+    </>
   );
 }

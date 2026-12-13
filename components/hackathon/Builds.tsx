@@ -90,18 +90,31 @@ export function BuildCard(props: {
   return (
     <article className={`hx-card ${b.hidden ? "is-hidden" : ""}`}>
       <button type="button" className="hx-card-open" onClick={props.onOpen} aria-label={`Open ${b.display_name}'s build`}>
+        <span className="hx-card-bar">
+          <span className="hx-window-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="hx-card-kind">{KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}</span>
+          {tag && <span className="hx-card-tag">{tag}</span>}
+        </span>
         <Thumb html={b.html} title={`${b.display_name}'s build`} />
+        <span className="hx-card-open-hint" aria-hidden>
+          Open ↗
+        </span>
       </button>
       <div className="hx-card-body">
         <p className="hx-card-title" title={b.objective ?? ""}>
           {b.objective ?? "Untitled build"}
         </p>
         <div className="hx-card-meta">
-          <span className="muted small">
-            {b.display_name}
-            {KIND_LABEL[b.objective_kind ?? ""] ? ` · ${KIND_LABEL[b.objective_kind ?? ""]}` : ""}
-            {tag ? ` · ${tag}` : ""}
-            {b.hidden ? " · hidden" : ""}
+          <span className="hx-card-author">
+            <span className="hx-avatar">{b.display_name.slice(0, 1).toUpperCase()}</span>
+            <span>
+              {b.display_name}
+              {b.hidden ? " · hidden" : ""}
+            </span>
           </span>
           <VoteButton b={b} voted={voted} mine={b.user_id === meId} signedIn={!!meId} onVote={props.onVote} />
         </div>

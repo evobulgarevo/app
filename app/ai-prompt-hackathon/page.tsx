@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
+import HeroDemo from "@/components/hackathon/HeroDemo";
 import { BuildGrid } from "@/components/hackathon/Builds";
+import { Footer, SectionHead } from "@/components/hackathon/Chrome";
 import { HeroShapes } from "@/components/hackathon/Shapes";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
@@ -32,13 +34,14 @@ export default function Lobby() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [prompts, setPrompts] = useState(3);
+  const [custom, setCustom] = useState(false);
 
   const [cPrompts, setCPrompts] = useState(3);
   const [cMinutes, setCMinutes] = useState(5);
   const [cPlayers, setCPlayers] = useState(4);
   const [cCategory, setCCategory] = useState<Category>("any");
 
-  // Rooms waiting for players (games with others only; practice never waits).
+  // Games waiting for players (practice never waits).
   const load = useCallback(async () => {
     const since = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
     const { data: hs } = await supabase
@@ -137,7 +140,6 @@ export default function Lobby() {
       return id;
     });
 
-  // Someone already waiting for a 1-vs-1 with these settings?
   const waiting = open.some(
     (r) =>
       r.prompt_limit === prompts &&
@@ -152,175 +154,229 @@ export default function Lobby() {
   if (me.loading) return <main className="hx-page" />;
 
   return (
-    <main className="hx-page">
+    <>
       <Header me={me} />
-
-      <section className="hx-intro">
-        <div className="hx-watermark" aria-hidden>
-          HACKATHON
-        </div>
-        <HeroShapes className="hx-intro-shapes" />
-        <span className="hx-kicker">01 · Prompt hackathon</span>
-        <h1>
-          Build something.
-          <span className="dim">In 3 minutes.</span>
-        </h1>
-        <p>
-          You get a random challenge, a few prompts and a clock. Prompt AI to build it, then put it in the feed for
-          everyone to vote on.
-        </p>
-      </section>
-
-      {!me.signedIn ? (
-        <section className="hx-start">
-          <ol className="hx-steps">
-            <li>Get a random challenge</li>
-            <li>Prompt AI to build it, before time runs out</li>
-            <li>Share it and vote on the best builds</li>
-          </ol>
-          <SignIn />
-        </section>
-      ) : (
-        <section className="hx-start">
-          {activeId && (
-            <div className="hx-banner">
-              <span>You have a game in progress.</span>
-              <Link className="btn btn-primary btn-small" href={`${BASE}/h/${activeId}`}>
-                Back to it
-              </Link>
-            </div>
-          )}
-
-          <div className="hx-start-head">
-            <span className="hx-kicker">02 · Start · 3 min ·</span>
-            <div className="hx-seg" role="group" aria-label="Prompts">
-              {QUICK_PROMPTS.map((n) => (
-                <button key={n} type="button" aria-pressed={prompts === n} onClick={() => setPrompts(n)}>
-                  {promptsLabel(n)}
-                </button>
-              ))}
-            </div>
+      <main className="hx-page">
+        <section className="hx-hero2">
+          <div className="hx-hero-bg" aria-hidden />
+          <div className="hx-watermark" aria-hidden>
+            HACKATHON
           </div>
 
-          <div className="hx-modes">
-            <button type="button" className="hx-mode" disabled={locked} onClick={practice}>
-              <span className="hx-mode-kicker">A / Solo</span>
-              <strong>{busy === "practice" ? "Starting…" : "Practice"}</strong>
-              <span className="hx-mode-sub">Starts right away. Just you and the clock.</span>
-              <span className="hx-mode-go" aria-hidden>→</span>
-            </button>
-            <button type="button" className="hx-mode hx-mode-main" disabled={locked} onClick={versus}>
-              <span className="hx-mode-kicker">B / 1 vs 1</span>
-              <strong>{busy === "versus" ? "Finding a player…" : "Play someone"}</strong>
-              <span className="hx-mode-sub">
-                {waiting ? "Someone is waiting: you start right away." : "You get paired with the next player."}
-              </span>
-              <span className="hx-mode-go" aria-hidden>→</span>
-            </button>
-          </div>
-          {error && <p className="hx-err">{error}</p>}
-
-          {others.length > 0 && (
-            <div className="hx-open">
-              <h2 className="hx-kicker">Open games</h2>
-              <ul>
-                {others.slice(0, 5).map((r) => (
-                  <li key={r.id}>
-                    <span className="grow">
-                      <strong>{promptsLabel(r.prompt_limit)} · {minutesLabel(r.time_limit_seconds)}</strong>
-                      <span className="muted small">
-                        {" "}
-                        · {CATEGORY_LABEL[r.category]} · {r.players.length}/{r.max_players} players
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      disabled={locked}
-                      onClick={() => join(r.id)}
-                    >
-                      {busy === `j-${r.id}` ? "Joining…" : "Join"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <details className="hx-custom">
-            <summary className="hx-kicker">+ Create a custom game</summary>
-            <div className="hx-form">
-              <Field label="Prompts each">
-                {PROMPT_CHOICES.map((n) => (
-                  <button key={n} type="button" aria-pressed={cPrompts === n} onClick={() => setCPrompts(n)}>
-                    {n}
-                  </button>
-                ))}
-              </Field>
-              <Field label="Time limit">
-                {MINUTE_CHOICES.map((n) => (
-                  <button key={n} type="button" aria-pressed={cMinutes === n} onClick={() => setCMinutes(n)}>
-                    {n}m
-                  </button>
-                ))}
-              </Field>
-              <div className="hx-field">
-                <span>Players</span>
-                <div className="hx-stepper">
-                  <button type="button" onClick={() => setCPlayers((n) => Math.max(1, n - 1))} aria-label="Fewer">
-                    −
-                  </button>
-                  <strong>{cPlayers}</strong>
-                  <button type="button" onClick={() => setCPlayers((n) => Math.min(20, n + 1))} aria-label="More">
-                    +
-                  </button>
-                  <span className="muted small">
-                    {cPlayers === 1 ? "Solo: starts right away" : "Starts when the game is full"}
-                  </span>
-                </div>
+          <div className="hx-hero-copy hx-rise">
+            {activeId && (
+              <div className="hx-banner">
+                <span>
+                  <span className="hx-live-dot">Live</span> You have a game in progress.
+                </span>
+                <Link className="btn btn-primary btn-small" href={`${BASE}/h/${activeId}`}>
+                  Back to it
+                </Link>
               </div>
-              <Field label="Challenge">
-                {CATEGORIES.map((c) => (
-                  <button key={c} type="button" aria-pressed={cCategory === c} onClick={() => setCCategory(c)}>
-                    {CATEGORY_LABEL[c]}
+            )}
+            <span className="hx-kicker">Prompt hackathon · by BOFFO_</span>
+            <h1>
+              Build something.
+              <span className="dim">In 3 minutes.</span>
+            </h1>
+            <p className="hx-lead">
+              A random challenge, a few prompts and a clock. Prompt AI to build it, then put it in the feed for everyone
+              to vote on.
+            </p>
+
+            {me.signedIn ? (
+              <div className="hx-start">
+                <div className="hx-start-head">
+                  <span className="hx-kicker">3 min ·</span>
+                  <div className="hx-seg" role="group" aria-label="Prompts">
+                    {QUICK_PROMPTS.map((n) => (
+                      <button key={n} type="button" aria-pressed={prompts === n} onClick={() => setPrompts(n)}>
+                        {promptsLabel(n)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="hx-modes">
+                  <button type="button" className="hx-mode" disabled={locked} onClick={practice}>
+                    <span className="hx-mode-kicker">A / Solo</span>
+                    <strong>{busy === "practice" ? "Starting…" : "Practice"}</strong>
+                    <span className="hx-mode-sub">Starts right away. Just you and the clock.</span>
+                    <span className="hx-mode-go" aria-hidden>
+                      →
+                    </span>
                   </button>
-                ))}
-              </Field>
-              <div>
-                <button type="button" className="btn btn-primary" disabled={locked} onClick={create}>
-                  {busy === "create"
-                    ? "Creating…"
-                    : `Create game · ${promptsLabel(cPrompts)} · ${cMinutes} min · ${
-                        cPlayers === 1 ? "solo" : `${cPlayers} players`
-                      }`}
-                </button>
-                {cPlayers > 1 && (
-                  <p className="muted small hx-hint">You get an invite link to share once it is created.</p>
+                  <button type="button" className="hx-mode hx-mode-main" disabled={locked} onClick={versus}>
+                    <span className="hx-mode-kicker">B / 1 vs 1</span>
+                    <strong>{busy === "versus" ? "Finding a player…" : "Play someone"}</strong>
+                    <span className="hx-mode-sub">
+                      {waiting ? "Someone is waiting. You start right away." : "Paired with the next player."}
+                    </span>
+                    <span className="hx-mode-go" aria-hidden>
+                      →
+                    </span>
+                  </button>
+                </div>
+                {error && <p className="hx-err">{error}</p>}
+              </div>
+            ) : (
+              <div className="hx-start">
+                <div className="hx-cta-row">
+                  <SignIn />
+                  <Link href={`${BASE}/feed`} className="btn btn-big">
+                    See the builds
+                  </Link>
+                </div>
+                <ul className="hx-facts">
+                  <li>
+                    <strong>01</strong> Random challenge
+                  </li>
+                  <li>
+                    <strong>02</strong> 1 or 3 prompts
+                  </li>
+                  <li>
+                    <strong>03</strong> Public vote
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <div className="hx-hero-visual hx-rise hx-rise-2">
+            <HeroShapes className="hx-hero-planes" />
+            <HeroDemo />
+          </div>
+        </section>
+
+        {me.signedIn && (
+          <section className="hx-section2 hx-rise hx-rise-3">
+            <SectionHead index="02" label="More ways to play" />
+            <div className="hx-split">
+              <div className="hx-panel">
+                <div className="hx-panel-head">
+                  <h3>Open games</h3>
+                  <span className="hx-count">{others.length}</span>
+                </div>
+                {others.length === 0 ? (
+                  <p className="muted hx-panel-empty">
+                    No open games right now. Start one and share the invite link, or try <em>Play someone</em>.
+                  </p>
+                ) : (
+                  <ul className="hx-rows">
+                    {others.slice(0, 5).map((r) => (
+                      <li key={r.id}>
+                        <span className="grow">
+                          <strong>
+                            {promptsLabel(r.prompt_limit)} · {minutesLabel(r.time_limit_seconds)}
+                          </strong>
+                          <span className="hx-row-meta">
+                            {CATEGORY_LABEL[r.category]} · {r.players.length}/{r.max_players} players
+                          </span>
+                        </span>
+                        <button type="button" className="btn btn-small" disabled={locked} onClick={() => join(r.id)}>
+                          {busy === `j-${r.id}` ? "Joining…" : "Join"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="hx-panel">
+                <div className="hx-panel-head">
+                  <h3>Custom game</h3>
+                  {!custom && (
+                    <button type="button" className="btn btn-small" onClick={() => setCustom(true)}>
+                      Set up
+                    </button>
+                  )}
+                </div>
+                {!custom ? (
+                  <p className="muted hx-panel-empty">
+                    Choose the prompts, time limit, number of players and kind of challenge. Then share the link.
+                  </p>
+                ) : (
+                  <div className="hx-form">
+                    <Field label="Prompts each">
+                      {PROMPT_CHOICES.map((n) => (
+                        <button key={n} type="button" aria-pressed={cPrompts === n} onClick={() => setCPrompts(n)}>
+                          {n}
+                        </button>
+                      ))}
+                    </Field>
+                    <Field label="Time limit">
+                      {MINUTE_CHOICES.map((n) => (
+                        <button key={n} type="button" aria-pressed={cMinutes === n} onClick={() => setCMinutes(n)}>
+                          {n}m
+                        </button>
+                      ))}
+                    </Field>
+                    <div className="hx-field">
+                      <span>Players</span>
+                      <div className="hx-stepper">
+                        <button
+                          type="button"
+                          onClick={() => setCPlayers((n) => Math.max(1, n - 1))}
+                          aria-label="Fewer players"
+                        >
+                          −
+                        </button>
+                        <strong>{cPlayers}</strong>
+                        <button
+                          type="button"
+                          onClick={() => setCPlayers((n) => Math.min(20, n + 1))}
+                          aria-label="More players"
+                        >
+                          +
+                        </button>
+                        <span className="muted small">
+                          {cPlayers === 1 ? "Solo: starts right away" : "Starts when the game is full"}
+                        </span>
+                      </div>
+                    </div>
+                    <Field label="Challenge">
+                      {CATEGORIES.map((c) => (
+                        <button key={c} type="button" aria-pressed={cCategory === c} onClick={() => setCCategory(c)}>
+                          {CATEGORY_LABEL[c]}
+                        </button>
+                      ))}
+                    </Field>
+                    <div className="hx-form-foot">
+                      <button type="button" className="btn btn-primary" disabled={locked} onClick={create}>
+                        {busy === "create" ? "Creating…" : "Create game"}
+                      </button>
+                      <span className="muted small">
+                        {promptsLabel(cPrompts)} · {cMinutes} min · {cPlayers === 1 ? "solo" : `${cPlayers} players`}
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
-          </details>
-        </section>
-      )}
+          </section>
+        )}
 
-      <section className="hx-feed-section">
-        <div className="hx-feed-head">
-          <div>
-            <span className="hx-kicker">03 · Feed</span>
-            <h2>Latest builds</h2>
-          </div>
-          <Link href={`${BASE}/feed`} className="btn btn-ghost btn-small">
-            See all builds →
-          </Link>
-        </div>
-        <BuildGrid
-          sort="new"
-          pageSize={6}
-          meId={me.signedIn ? me.id : null}
-          empty={<p className="muted">Nothing here yet. Finish a game and your build shows up here.</p>}
-        />
-      </section>
-    </main>
+        <section className="hx-section2">
+          <SectionHead
+            index={me.signedIn ? "03" : "02"}
+            label="Feed"
+            title="Latest builds"
+            action={
+              <Link href={`${BASE}/feed`} className="btn btn-small">
+                See all builds →
+              </Link>
+            }
+          />
+          <BuildGrid
+            sort="new"
+            pageSize={6}
+            meId={me.signedIn ? me.id : null}
+            empty={<p className="muted">Nothing here yet. Finish a game and your build shows up here.</p>}
+          />
+        </section>
+
+        <Footer />
+      </main>
+    </>
   );
 }
 
