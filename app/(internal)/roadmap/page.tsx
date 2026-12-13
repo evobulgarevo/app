@@ -21,6 +21,8 @@ type Entry = {
   shared: boolean;
   progress: string;
   points: number;
+  done: number; // tasks done, for initiatives
+  total: number; // tasks in all, for initiatives
 };
 type Drop = { list: string; index: number };
 
@@ -56,6 +58,8 @@ export default function RoadmapPage() {
         shared: i.is_public,
         progress: `${tasks.filter((t) => t.status === "Done").length}/${tasks.length}`,
         points: initiativePoints(i.id, work.items).total,
+        done: tasks.filter((t) => t.status === "Done").length,
+        total: tasks.length,
       });
     }
     // Client requests that are still open and not already covered by an initiative.
@@ -73,6 +77,8 @@ export default function RoadmapPage() {
         shared: true,
         progress: r.status,
         points: r.points ?? 0,
+        done: r.status === "Done" ? 1 : 0,
+        total: 0,
       });
     }
     return out.sort(byRank);
@@ -157,23 +163,37 @@ export default function RoadmapPage() {
         onDragOver={(ev) => overRow(ev, list, index)}
         onDrop={finish}
       >
-        <Link href={e.href} className="slim-item rm-item" draggable={false}>
-          <span className="rm-rank">{index + 1}</span>
-          <Kind kind={e.kind} />
-          <span className="key">{e.key}</span>
-          <span className="slim-title">{e.title}</span>
-          {wide ? (
-            <span className="rm-meta">
-              {e.points > 0 && <span>{e.points} pts</span>}
-              <span className="rm-status">
-                <span className={`dot status-${statusClass(e.status)}`} />
-                {e.kind === "initiative" ? `${e.progress} tasks` : e.status}
+        {wide ? (
+          // In a quarter: two lines, so the plan reads at a glance.
+          <Link href={e.href} className="rm-card" draggable={false}>
+            <span className="rm-rank">{index + 1}</span>
+            <span className="rm-card-body">
+              <span className="rm-line">
+                <Kind kind={e.kind} />
+                <span className="rm-card-title">{e.title}</span>
+                <span className={`rm-state status-${statusClass(e.status)}`}>{e.status}</span>
+              </span>
+              <span className="rm-sub">
+                <span className="key">{e.key}</span>
+                <span>{e.kind === "initiative" ? `${e.done} of ${e.total} tasks done` : "Client request"}</span>
+                {e.points > 0 && <span>{e.points} pts</span>}
+                {e.kind === "initiative" && e.total > 0 && (
+                  <span className="bar bar-thin rm-bar">
+                    <span style={{ width: `${Math.round((e.done / e.total) * 100)}%` }} />
+                  </span>
+                )}
               </span>
             </span>
-          ) : (
+          </Link>
+        ) : (
+          <Link href={e.href} className="slim-item rm-item" draggable={false}>
+            <span className="rm-rank">{index + 1}</span>
+            <Kind kind={e.kind} />
+            <span className="key">{e.key}</span>
+            <span className="slim-title">{e.title}</span>
             <span className="slim-count">{e.quarter && !quarters.includes(e.quarter) ? qn.label(e.quarter) : e.kind === "initiative" ? e.progress : ""}</span>
-          )}
-        </Link>
+          </Link>
+        )}
       </li>
     );
   }
@@ -216,6 +236,10 @@ export default function RoadmapPage() {
           {quarters.map((q, i) => {
             const items = listOf(q);
             const pts = items.reduce((s, e) => s + e.points, 0);
+            const tasksAll = items.reduce((s, e) => s + e.total, 0);
+            const tasksDone = items.reduce((s, e) => s + (e.kind === "initiative" ? e.done : 0), 0);
+            const nIni = items.filter((e) => e.kind === "initiative").length;
+            const nReq = items.length - nIni;
             return (
               <section
                 key={q}
@@ -233,12 +257,24 @@ export default function RoadmapPage() {
                     {i === 0 ? "This quarter" : "Next quarter"}
                     {qn.names[q] ? ` · ${quarterLabel(q)}` : ""}
                   </span>
-                  <span className="spacer" />
-                  <span className="count">
-                    {items.length} {items.length === 1 ? "item" : "items"}
-                    {pts ? ` · ${pts} points` : ""}
-                  </span>
                 </header>
+                <div className="rm-summary">
+                  <span>
+                    <strong>{nIni}</strong> {nIni === 1 ? "initiative" : "initiatives"}
+                  </span>
+                  <span>
+                    <strong>{nReq}</strong> client {nReq === 1 ? "request" : "requests"}
+                  </span>
+                  <span>
+                    <strong>{pts}</strong> points
+                  </span>
+                  <span className="rm-summary-progress">
+                    <span className="bar bar-thin">
+                      <span style={{ width: `${tasksAll ? Math.round((tasksDone / tasksAll) * 100) : 0}%` }} />
+                    </span>
+                    {tasksDone} of {tasksAll} tasks done
+                  </span>
+                </div>
                 {list(q, true)}
                 <div className="rm-drop-space" aria-hidden="true">
                   {dragId && items.length > 0 ? "Drop anywhere in this column" : ""}

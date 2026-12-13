@@ -57,6 +57,7 @@ export default function SprintsPage() {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [over, setOver] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("view") === "board") setView("board");
@@ -199,73 +200,40 @@ export default function SprintsPage() {
             const isTodo = (r: Row) => !isDone(r) && !isDoing(r);
             const isClosed = !!closed[sec.lane];
             const target = sec.lane === BACKLOG ? null : sec.lane;
-            return (
-              <section
-                key={sec.lane}
-                className={`bl-section ${over === sec.lane ? "drop" : ""} ${sec.lane === BACKLOG ? "bl-backlog" : ""}`}
-                aria-label={sec.title}
-                onDragOver={(e) => {
-                  if (sec.missing) return;
-                  e.preventDefault();
-                  setOver(sec.lane);
-                }}
-                onDragLeave={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setOver(null);
-                  if (!sec.missing) move(e.dataTransfer.getData("text/plain"), target);
-                }}
-              >
-                <header className="bl-head">
-                  <button
-                    type="button"
-                    className="bl-toggle"
-                    aria-expanded={!isClosed}
-                    onClick={() => setClosed({ ...closed, [sec.lane]: !isClosed })}
-                  >
-                    <span className={`chev ${isClosed ? "" : "open"}`} aria-hidden="true">
-                      ›
-                    </span>
-                    <span className="bl-head-text">
-                      <span className="bl-title">{sec.title}</span>
-                      {sec.sprint && (
-                        <span className="bl-dates">
-                          {sec.sprint.name} · {sprintRange(sec.sprint)}
-                          {!sec.missing && ` · ${rows.filter((r) => !r.nested).length} items`}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  {!sec.missing && sum(() => true) > 0 && (
-                    <span className="bl-progress" title={`${sum(isTodo)} to do · ${sum(isDoing)} in progress · ${sum(isDone)} done`}>
-                      {sec.lane !== BACKLOG && (
-                        <span className="bar bar-thin bl-bar">
-                          <span style={{ width: `${Math.round((sum(isDone) / sum(() => true)) * 100)}%` }} />
-                        </span>
-                      )}
-                      <span>
-                        {sec.lane === BACKLOG ? `${sum(() => true)} points` : `${sum(isDone)} of ${sum(() => true)} points done`}
-                      </span>
-                    </span>
-                  )}
-                </header>
-
-                {sec.missing && (
-                  <div className="bl-empty">
-                    <span>No sprint here yet.</span>
-                    {(si === 0 || first) && (
-                      <button type="button" className="btn btn-small" onClick={createSprint} disabled={busy}>
-                        Create {nextSprint(sprintsApi.sprints).name}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {!sec.missing && !isClosed && (
-                  <ul className="bl-rows">
-                    {rows.map((r) => (
+            // Rows grouped by where the work stands. Subtasks stay under their task.
+            const bucketOf = (r: Row) => (isDone(r) ? "done" : isDoing(r) ? "doing" : "todo");
+            const grouped: Record<string, Row[]> = { doing: [], todo: [], done: [] };
+            let lastTop = "todo";
+            for (const r of rows) {
+              if (!r.nested) lastTop = bucketOf(r);
+              grouped[lastTop].push(r);
+            }
+            const buckets = (
+              [
+                ["doing", "In progress", "in-progress"],
+                ["todo", "To do", "to-do"],
+                ["done", "Done", "done"],
+              ] as const
+            ).map(([id, title, cls]) => {
+              const list = grouped[id];
+              const key = `${sec.lane}:${id}`;
+              return {
+                id,
+                title,
+                cls,
+                rows: list,
+                count: list.filter((r) => !r.nested).length,
+                points: list.filter((r) => !r.nested).reduce((n, r) => n + (r.points ?? 0), 0),
+                open: key in folded ? !folded[key] : id !== "done",
+              };
+            });
+            const daysLeft = sec.sprint ? Math.ceil((new Date(sec.sprint.ends_on).getTime() - new Date(today).getTime()) / 86400000) + 1 : 0;
+            const when = !sec.sprint
+              ? ""
+              : sec.sprint.starts_on > today
+                ? `starts ${new Date(sec.sprint.starts_on + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`;
+            const renderRow = (r: Row) => (
                       <li
                         key={r.id}
                         className={`bl-row ${r.nested ? "nested" : ""} ${r.done ? "is-done" : ""} ${openId === r.id ? "selected" : ""}`}
@@ -315,16 +283,20 @@ export default function SprintsPage() {
                               {r.subDone}/{r.subCount}
                             </button>
                           )}
+                          {note(r) && <span className="bl-note">{note(r)}</span>}
                         </span>
                         <span className="bl-meta">
-                          {note(r) && <span className="bl-note">{note(r)}</span>}
-                          {!r.item && r.status !== "Planned" && <span className="bl-note">{r.status}</span>}
-                          {r.kind === "task" && r.context && (
-                            <span className="epic-chip" title={r.contextTitle}>
-                              {r.context}
-                            </span>
-                          )}
-                          <Points value={r.points} />
+                          <span className="sp-ini">
+                            {r.kind === "task" && r.context && (
+                              <span className="epic-chip" title={r.contextTitle}>
+                                {r.context}
+                              </span>
+                            )}
+                            {(r.kind === "client" || r.kind === "internal") && <span className="sp-src">{r.kind === "client" ? "Client" : "Team"}</span>}
+                          </span>
+                          <span className="sp-pts">
+                            <Points value={r.points} />
+                          </span>
                           {r.assignee ? (
                             <span className="avatar avatar-small" title={r.assignee}>
                               {r.assignee.slice(0, 1).toUpperCase()}
@@ -353,9 +325,105 @@ export default function SprintsPage() {
                           </select>
                         </span>
                       </li>
-                    ))}
-                    {rows.length === 0 && <li className="bl-hint">{sec.lane === BACKLOG ? "Nothing waiting." : "Drag tasks or requests here, or use Move."}</li>}
-                  </ul>
+);
+            return (
+              <section
+                key={sec.lane}
+                className={`bl-section ${over === sec.lane ? "drop" : ""} ${sec.lane === BACKLOG ? "bl-backlog" : ""}`}
+                aria-label={sec.title}
+                onDragOver={(e) => {
+                  if (sec.missing) return;
+                  e.preventDefault();
+                  setOver(sec.lane);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOver(null);
+                  if (!sec.missing) move(e.dataTransfer.getData("text/plain"), target);
+                }}
+              >
+                <header className="bl-head">
+                  <button
+                    type="button"
+                    className="bl-toggle"
+                    aria-expanded={!isClosed}
+                    onClick={() => setClosed({ ...closed, [sec.lane]: !isClosed })}
+                  >
+                    <span className={`chev ${isClosed ? "" : "open"}`} aria-hidden="true">
+                      ›
+                    </span>
+                    <span className="bl-head-text">
+                      <span className="bl-title">{sec.title}</span>
+                      {sec.sprint && (
+                        <span className="bl-dates">
+                          {sec.sprint.name} · {sprintRange(sec.sprint)} · {when}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  {!sec.missing && sum(() => true) > 0 && (
+                    <span className="bl-progress" title={`${sum(isTodo)} to do · ${sum(isDoing)} in progress · ${sum(isDone)} done`}>
+                      {sec.lane !== BACKLOG && (
+                        <span className="bar bar-thin bl-bar">
+                          <span style={{ width: `${Math.round((sum(isDone) / sum(() => true)) * 100)}%` }} />
+                        </span>
+                      )}
+                      <span>
+                        {sec.lane === BACKLOG ? `${sum(() => true)} points` : `${sum(isDone)} of ${sum(() => true)} points done`}
+                      </span>
+                    </span>
+                  )}
+                </header>
+
+                {sec.missing && (
+                  <div className="bl-empty">
+                    <span>No sprint here yet.</span>
+                    {(si === 0 || first) && (
+                      <button type="button" className="btn btn-small" onClick={createSprint} disabled={busy}>
+                        Create {nextSprint(sprintsApi.sprints).name}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!sec.missing && !isClosed && (
+                  <div className="sp-body">
+                    {rows.length > 0 && (
+                      <div className="sp-cols" aria-hidden="true">
+                        <span className="sp-col-item">Work item</span>
+                        <span className="sp-ini">Initiative</span>
+                        <span className="sp-pts">Points</span>
+                        <span className="sp-who">Owner</span>
+                        <span className="sp-move-gap" />
+                      </div>
+                    )}
+                    {buckets.map((b) =>
+                      b.rows.length === 0 ? null : (
+                        <div key={b.id} className={`sp-group sp-${b.id}`}>
+                          <button
+                            type="button"
+                            className="sp-group-head"
+                            aria-expanded={b.open}
+                            onClick={() => setFolded({ ...folded, [`${sec.lane}:${b.id}`]: b.open })}
+                          >
+                            <span className={`chev ${b.open ? "open" : ""}`} aria-hidden="true">
+                              ›
+                            </span>
+                            <span className={`dot status-${b.cls}`} aria-hidden="true" />
+                            <span className="sp-group-title">{b.title}</span>
+                            <span className="count">{b.count}</span>
+                            <span className="spacer" />
+                            {b.points > 0 && <span className="sp-group-pts">{b.points} pts</span>}
+                          </button>
+                          {b.open && <ul className="bl-rows">{b.rows.map(renderRow)}</ul>}
+                        </div>
+                      ),
+                    )}
+                    {rows.length === 0 && <p className="bl-hint">Drag tasks or requests here, or plan them from the backlog.</p>}
+                  </div>
                 )}
               </section>
             );
