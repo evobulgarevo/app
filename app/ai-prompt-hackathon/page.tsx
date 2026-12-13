@@ -8,6 +8,8 @@ import SignIn from "@/components/hackathon/SignIn";
 import { BuildGrid } from "@/components/hackathon/Builds";
 import { Footer } from "@/components/hackathon/Chrome";
 import { CopyButton } from "@/components/hackathon/CopyButton";
+import { useConfirm } from "@/components/hackathon/Confirm";
+import { ModeArt } from "@/components/hackathon/Shapes";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
@@ -34,6 +36,7 @@ export default function Play() {
   const [prompts, setPrompts] = useState(3);
   const [custom, setCustom] = useState(false);
   const [pick, setPick] = useState(() => promptOfTheDay());
+  const [dialog, ask] = useConfirm();
 
   const [cPrompts, setCPrompts] = useState(3);
   const [cMinutes, setCMinutes] = useState(5);
@@ -106,7 +109,14 @@ export default function Play() {
   // Walk away from the game in progress, so a new one can start.
   async function leaveActive() {
     if (!activeId) return;
-    if (!window.confirm("Leave your game in progress? You can't go back to it.")) return;
+    const ok = await ask({
+      title: "Leave your game?",
+      body: "You can't go back to it. In a practice game nothing is saved; in a multiplayer game your build won't be voted on.",
+      confirm: "Leave game",
+      cancel: "Stay",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy("leave");
     setError("");
     const { error: err } = await supabase.rpc("hx_leave", { p_id: activeId });
@@ -165,9 +175,10 @@ export default function Play() {
                 </div>
                 <div className="hx-modes">
                   <div className="hx-mode-card">
-                    <span className="hx-mode-icon" aria-hidden>
-                      1P
-                    </span>
+                    <div className="hx-mode-visual">
+                      <ModeArt mode="solo" />
+                    </div>
+                    <span className="hx-mode-tag">Solo · practice</span>
                     <strong>Solo</strong>
                     <span className="muted">Just you and a random challenge. Starts now.</span>
                     <button type="button" className="btn btn-primary" disabled={locked} onClick={solo}>
@@ -175,9 +186,10 @@ export default function Play() {
                     </button>
                   </div>
                   <div className="hx-mode-card">
-                    <span className="hx-mode-icon" aria-hidden>
-                      VS
-                    </span>
+                    <div className="hx-mode-visual">
+                      <ModeArt mode="versus" />
+                    </div>
+                    <span className="hx-mode-tag">2 players · vote</span>
                     <strong>1v1</strong>
                     <span className="muted">Same challenge, one opponent, then a vote.</span>
                     <button type="button" className="btn btn-primary" disabled={locked} onClick={versus}>
@@ -185,9 +197,10 @@ export default function Play() {
                     </button>
                   </div>
                   <div className="hx-mode-card">
-                    <span className="hx-mode-icon" aria-hidden>
-                      +
-                    </span>
+                    <div className="hx-mode-visual">
+                      <ModeArt mode="room" />
+                    </div>
+                    <span className="hx-mode-tag">2–20 players · invite</span>
                     <strong>Custom room</strong>
                     <span className="muted">Your rules. Invite up to 20 people with a link.</span>
                     <button
@@ -324,6 +337,7 @@ export default function Play() {
 
         <Footer />
       </main>
+      {dialog}
     </>
   );
 }

@@ -13,6 +13,7 @@ import { parseRoomRef, roomPath } from "@/lib/hackathon/links";
 import { CATEGORY_LABEL, KIND_LABEL, type Hackathon, type Player, type Prompt } from "@/lib/hackathon/types";
 import { clock, errorText, minutesLabel, promptsLabel } from "@/lib/hackathon/format";
 import { Window } from "@/components/hackathon/Chrome";
+import { useConfirm } from "@/components/hackathon/Confirm";
 
 const ERROR_MARK = "[[HX_ERROR]]";
 
@@ -134,17 +135,24 @@ export default function Room() {
   }, [overdue, h, load]);
 
   // Someone who left stays in the list (for the record) but is no longer playing.
+  const [dialog, ask] = useConfirm();
   const mine = players.find((p) => p.user_id === me.id);
   const isPlayer = !!mine && !mine.left_at;
   const inPlay = players.filter((p) => !p.left_at);
 
-  function leave() {
+  async function leave() {
     if (!h) return;
-    const ask =
-      h.max_players === 1
-        ? "Leave this practice game? It ends now and nothing is saved."
-        : "Leave this game? You can't come back, and your build won't be voted on or published.";
-    if (!window.confirm(ask)) return;
+    const practice = h.max_players === 1;
+    const ok = await ask({
+      title: practice ? "Leave this practice game?" : "Leave this game?",
+      body: practice
+        ? "It ends now and nothing is saved."
+        : "You can't come back, and your build won't be voted on or published.",
+      confirm: "Leave game",
+      cancel: "Keep playing",
+      danger: true,
+    });
+    if (!ok) return;
     act(() => supabase.rpc("hx_leave", { p_id: h.id }), () => router.push(BASE));
   }
 
@@ -191,6 +199,7 @@ export default function Room() {
   return (
     <main className="hx-page">
       <Header me={me} />
+      {dialog}
       <div className="hx-room-meta">
         <Link href={BASE} className="muted">
           ← Back

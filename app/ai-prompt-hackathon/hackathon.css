@@ -733,9 +733,9 @@
 /* Play: three compact mode cards */
 .hx-app .hx-hub-play { gap: 14px; }
 .hx-app .hx-modes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.hx-app .hx-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hx-app .hx-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .hx-app .hx-mode-card {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 20px 22px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 0 28px; overflow: hidden;
   background: var(--panel); border: 1px solid var(--line); transition: border-color var(--fast);
 }
 .hx-app .hx-mode-card:hover { border-color: var(--line-strong); }
@@ -751,4 +751,60 @@
   .hx-app .hx-modes { grid-template-columns: 1fr; }
   .hx-app .hx-composer-box { flex-direction: column; align-items: stretch; }
   .hx-app .hx-composer textarea { min-height: 80px; height: 80px; }
+}
+
+/* mode cards: a glass picture on top, then what it is */
+.hx-app .hx-hub-play { gap: 22px; }
+.hx-app .hx-mode-card > :not(.hx-mode-visual) { margin-left: 26px; margin-right: 26px; }
+.hx-app .hx-mode-card strong { font-size: 20px; }
+.hx-app .hx-mode-card .btn { margin-top: 14px; }
+.hx-app .hx-mode-visual {
+  position: relative; width: 100%; height: 168px; margin-bottom: 14px; display: grid; place-items: center;
+  background:
+    radial-gradient(60% 70% at 50% 60%, rgba(157, 140, 255, 0.14), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 22px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.hx-app .hx-mode-art { width: 86%; max-width: 280px; height: auto; overflow: visible; }
+.hx-app .hx-mode-art path { -webkit-backdrop-filter: blur(6px); }
+.hx-app .hx-art-float { animation: hx-float 6s ease-in-out infinite; transform-box: fill-box; }
+.hx-app .hx-art-float.is-late { animation-delay: -3s; }
+.hx-app .hx-art-caret { animation: hx-blink 1s steps(2, jump-none) infinite; }
+.hx-app .hx-mode-card:hover .hx-mode-visual { background-color: rgba(157, 140, 255, 0.03); }
+.hx-app .hx-mode-tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-hover); }
+@keyframes hx-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .hx-app .hx-art-float, .hx-app .hx-art-caret { animation: none; } }
+
+/* more air on the Play page */
+.hx-app .hx-hub { gap: 56px; }
+.hx-app .hx-hub-head { padding: 64px 0 40px; }
+.hx-app .hx-hub-side { padding-top: 64px; gap: 20px; }
+.hx-app .hx-hub-section { margin-top: 80px; }
+.hx-app .hx-hub-section-head { margin-bottom: 28px; }
+.hx-app .hx-card-side { padding: 24px 26px; gap: 12px; }
+
+/* the site's own confirm dialog */
+.hx-app .hx-dialog-back {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px;
+  background: rgba(3, 3, 4, 0.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: hx-fade 0.18s ease both;
+}
+.hx-app .hx-dialog {
+  width: 100%; max-width: 440px; padding: 30px 30px 26px; display: grid; gap: 12px; justify-items: start;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 40%), var(--panel);
+  border: 1px solid var(--line-strong); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9), 8px 8px 0 rgba(255, 255, 255, 0.04);
+  animation: hx-rise 0.25s var(--ease) both;
+}
+.hx-app .hx-dialog-art { width: 52px; height: 52px; margin-bottom: 6px; }
+.hx-app .hx-dialog h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
+.hx-app .hx-dialog p { font-size: 15px; line-height: 1.55; color: var(--fg-2); }
+.hx-app .hx-dialog-actions { justify-self: stretch; display: flex; justify-content: flex-end; gap: 14px; margin-top: 16px; }
+.hx-app .btn-primary.btn-danger { background: var(--danger); color: #000; border-color: #000; }
+.hx-app .btn-primary.btn-danger:hover:not(:disabled) { background: #ff8f8f; color: #000; }
+@keyframes hx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 1180px) and (min-width: 761px) {
+  .hx-app .hx-modes { gap: 16px; }
+  .hx-app .hx-mode-card > :not(.hx-mode-visual) { margin-left: 18px; margin-right: 18px; }
 }
