@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
 import { BuildFrame, Thumb, badge } from "@/components/hackathon/Builds";
+import Pump from "@/components/hackathon/Pump";
 import { Footer } from "@/components/hackathon/Chrome";
 import { supabase } from "@/lib/supabase";
 import { BASE } from "@/lib/hackathon/base";
@@ -262,25 +263,6 @@ export default function BuildPage() {
             </Link>
 
             <section className="hx-intro">
-              <button
-                type="button"
-                className="hx-intro-preview"
-                onClick={() => setFull(true)}
-                aria-label="View the full build"
-              >
-                <span className="hx-intro-bar" aria-hidden>
-                  <span className="hx-window-dots">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </span>
-                <Thumb html={b.html} title={`${b.display_name}'s build`} />
-                <span className="hx-intro-play" aria-hidden>
-                  <span>⤢</span> View full build
-                </span>
-              </button>
-
               <div className="hx-intro-info">
                 <span className="hx-watch-kind">
                   {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
@@ -427,128 +409,148 @@ export default function BuildPage() {
                   </span>
                 )}
               </div>
+
+              <button
+                type="button"
+                className="hx-intro-preview"
+                onClick={() => setFull(true)}
+                aria-label="View the full build"
+              >
+                <span className="hx-intro-bar" aria-hidden>
+                  <span className="hx-window-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </span>
+                <Thumb html={b.html} title={`${b.display_name}'s build`} />
+                <span className="hx-intro-play" aria-hidden>
+                  <span>⤢</span> View full build
+                </span>
+              </button>
             </section>
 
-            <div className="hx-detail">
-              <section className="hx-detail-row">
-                <div className="hx-detail-label">
-                  <span className="hx-kicker">Votes</span>
-                  <strong>{count(b.likes)}</strong>
-                </div>
-                <div className="hx-detail-body">
-                  {voters.length === 0 ? (
-                    <p className="muted">
-                      No votes yet.{" "}
-                      {mine
-                        ? "Share the link to get some."
-                        : "Be the first to vote."}
-                    </p>
-                  ) : (
-                    <div className="hx-voter-stack">
-                      <span className="hx-stack">
-                        {voters.slice(0, 10).map((v) => (
-                          <Link
-                            prefetch={false}
-                            key={v.user_id}
-                            href={`${BASE}/u/${v.user_id}`}
-                            className="hx-avatar"
-                            title={`${v.display_name} · ${ago(v.created_at)}`}
-                          >
-                            {v.display_name.slice(0, 1).toUpperCase()}
-                          </Link>
-                        ))}
-                      </span>
-                      <span className="muted">
-                        Voted by{" "}
-                        <b>
-                          {voters
-                            .slice(0, 2)
-                            .map((v) =>
-                              v.user_id === me.id ? "you" : v.display_name,
-                            )
-                            .join(" and ")}
-                        </b>
-                        {voters.length > 2
-                          ? ` and ${voters.length - 2} ${voters.length - 2 === 1 ? "other" : "others"}`
-                          : ""}
-                      </span>
+            <Pump
+              buildId={b.id}
+              total={b.pumps ?? 0}
+              mine={mine}
+              signedIn={me.signedIn}
+              loading={me.loading}
+              onTotal={(n) => setB((cur) => (cur ? { ...cur, pumps: n } : cur))}
+            />
+
+            <div className={`hx-build-body ${more.length ? "" : "solo"}`}>
+              <div className="hx-build-main">
+                <div className="hx-detail">
+                  <section className="hx-detail-row">
+                    <div className="hx-detail-label">
+                      <span className="hx-kicker">Votes</span>
+                      <strong>{count(b.likes)}</strong>
                     </div>
+                    <div className="hx-detail-body">
+                      {voters.length === 0 ? (
+                        <p className="muted">
+                          No votes yet.{" "}
+                          {mine
+                            ? "Share the link to get some."
+                            : "Be the first to vote."}
+                        </p>
+                      ) : (
+                        <div className="hx-voter-stack">
+                          <span className="hx-stack">
+                            {voters.slice(0, 10).map((v) => (
+                              <Link
+                                prefetch={false}
+                                key={v.user_id}
+                                href={`${BASE}/u/${v.user_id}`}
+                                className="hx-avatar"
+                                title={`${v.display_name} · ${ago(v.created_at)}`}
+                              >
+                                {v.display_name.slice(0, 1).toUpperCase()}
+                              </Link>
+                            ))}
+                          </span>
+                          <span className="muted">
+                            Voted by{" "}
+                            <b>
+                              {voters
+                                .slice(0, 2)
+                                .map((v) =>
+                                  v.user_id === me.id ? "you" : v.display_name,
+                                )
+                                .join(" and ")}
+                            </b>
+                            {voters.length > 2
+                              ? ` and ${voters.length - 2} ${voters.length - 2 === 1 ? "other" : "others"}`
+                              : ""}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+
+                  {b.prompts.length > 0 && (
+                    <section className="hx-detail-row">
+                      <div className="hx-detail-label">
+                        <span className="hx-kicker">How it was built</span>
+                        <strong>{b.prompts.length}</strong>
+                      </div>
+                      <div className="hx-detail-body">
+                        <ol className="hx-desc-prompts">
+                          {b.prompts.map((p, i) => (
+                            <li key={i}>
+                              <b>{i + 1}</b>
+                              <span>{p}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </section>
                   )}
-                </div>
-              </section>
 
-              {b.prompts.length > 0 && (
-                <section className="hx-detail-row">
-                  <div className="hx-detail-label">
-                    <span className="hx-kicker">How it was built</span>
-                    <strong>{b.prompts.length}</strong>
+                  <section className="hx-detail-row">
+                    <div className="hx-detail-label">
+                      <span className="hx-kicker">Comments</span>
+                      <strong>{count(comments.length)}</strong>
+                    </div>
+                    <div className="hx-detail-body">
+                      <Comments
+                        build={b}
+                        comments={comments}
+                        setComments={setComments}
+                        me={me}
+                        onCount={(n) => setB({ ...b, comments: n })}
+                      />
+                    </div>
+                  </section>
+                </div>
+                {mine && (
+                  <div className="hx-owner-row">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small"
+                      onClick={() => setHidden(!b.hidden)}
+                    >
+                      {b.hidden ? "Show in the feed" : "Hide from the feed"}
+                    </button>
                   </div>
-                  <div className="hx-detail-body">
-                    <ol className="hx-desc-prompts">
-                      {b.prompts.map((p, i) => (
-                        <li key={i}>
-                          <b>{i + 1}</b>
-                          <span>{p}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                </section>
-              )}
-
-              <section className="hx-detail-row">
-                <div className="hx-detail-label">
-                  <span className="hx-kicker">Comments</span>
-                  <strong>{count(comments.length)}</strong>
-                </div>
-                <div className="hx-detail-body">
-                  <Comments
-                    build={b}
-                    comments={comments}
-                    setComments={setComments}
-                    me={me}
-                    onCount={(n) => setB({ ...b, comments: n })}
-                  />
-                </div>
-              </section>
-            </div>
-
-            {!mine && (
-              <section className="hx-challenge-band">
-                <div>
-                  <strong>Think you can beat it?</strong>
-                  <span className="muted">
-                    Same challenge, a blank page, 3 prompts and 3 minutes.
-                  </span>
-                </div>
-                {me.signedIn ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={busy}
-                    onClick={takeChallenge}
-                  >
-                    {busy ? "Starting…" : "Take this challenge →"}
-                  </button>
-                ) : (
-                  <SignIn small label="Sign in to play" />
                 )}
-              </section>
-            )}
+              </div>
 
-            {more.length > 0 && (
-              <section className="hx-more-row">
-                <div className="hx-more-row-head">
-                  <span className="hx-kicker">More from {b.display_name}</span>
-                  <Link
-                    prefetch={false}
-                    href={`${BASE}/u/${b.user_id}`}
-                    className="hx-card-cta"
-                  >
-                    See all →
-                  </Link>
-                </div>
-                <div className="hx-more-grid">
+              {more.length > 0 && (
+                <aside className="hx-more-side">
+                  <div className="hx-more-row-head">
+                    <span className="hx-kicker">
+                      More from {b.display_name}
+                    </span>
+                    <Link
+                      prefetch={false}
+                      href={`${BASE}/u/${b.user_id}`}
+                      className="hx-card-cta"
+                    >
+                      See all →
+                    </Link>
+                  </div>
                   {more.map((m) => (
                     <Link
                       prefetch={false}
@@ -565,21 +567,9 @@ export default function BuildPage() {
                       </span>
                     </Link>
                   ))}
-                </div>
-              </section>
-            )}
-
-            {mine && (
-              <div className="hx-owner-row">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() => setHidden(!b.hidden)}
-                >
-                  {b.hidden ? "Show in the feed" : "Hide from the feed"}
-                </button>
-              </div>
-            )}
+                </aside>
+              )}
+            </div>
 
             {full && (
               <div

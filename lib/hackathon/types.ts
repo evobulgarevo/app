@@ -80,6 +80,7 @@ export type Build = {
   views: number;
   interest: number;
   comments: number;
+  pumps?: number;
   parent_id: string | null;
 };
 
@@ -95,7 +96,7 @@ export type Comment = {
 export type Activity = {
   id: string;
   actor_name: string;
-  kind: "vote" | "comment" | "interest";
+  kind: "vote" | "comment" | "interest" | "pump";
   build_id: string | null;
   build_title: string | null;
   body: string | null;

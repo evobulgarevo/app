@@ -94,7 +94,9 @@ function SlashToFocus() {
           t.isContentEditable)
       )
         return;
-      const box = document.querySelector<HTMLInputElement>(".hx-topsearch input");
+      const box = document.querySelector<HTMLInputElement>(
+        ".hx-topsearch input",
+      );
       if (!box) return;
       e.preventDefault();
       box.focus();
@@ -109,6 +111,7 @@ const KIND_TEXT: Record<Activity["kind"], string> = {
   vote: "voted for",
   comment: "commented on",
   interest: "would use",
+  pump: "max-pumped",
 };
 
 function Bell() {
@@ -215,14 +218,16 @@ function Bell() {
                         ? "▲"
                         : a.kind === "comment"
                           ? "“"
-                          : "✓"}
+                          : a.kind === "pump"
+                            ? "🔥"
+                            : "✓"}
                     </span>
                     <span className="grow">
                       <span>
                         <b>{a.actor_name}</b> {KIND_TEXT[a.kind]}{" "}
                         <em>{a.build_title ?? "your build"}</em>
                       </span>
-                      {a.body && (
+                      {a.body && a.kind !== "pump" && (
                         <span className="hx-bell-quote">{a.body}</span>
                       )}
                       <span className="hx-bell-time">{ago(a.created_at)}</span>

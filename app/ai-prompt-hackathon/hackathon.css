@@ -1815,3 +1815,87 @@
   .hx-app .hx-detail-label strong { font-size: 18px; }
   .hx-app .hx-more-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ======================================================================
+   Round 10: text-left intro, the pump bar, comments beside More from.
+   ====================================================================== */
+.hx-app .hx-intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 56px; align-items: center; padding-bottom: 0; }
+.hx-app .hx-intro-info { padding-top: 0; }
+
+/* the pump bar */
+.hx-app .hx-pump { display: grid; gap: 10px; margin-top: 40px; }
+.hx-app .hx-pump-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hx-app .hx-pump-head b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hx-app .hx-pump-bar {
+  position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 64px; padding: 0 22px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: #0d0e11; cursor: pointer; overflow: hidden;
+  isolation: isolate; user-select: none; -webkit-tap-highlight-color: transparent; transition: border-color var(--fast), box-shadow 0.3s var(--ease);
+}
+.hx-app .hx-pump-bar:hover:not(:disabled) { border-color: rgba(157, 140, 255, 0.55); box-shadow: 0 0 0 4px rgba(157, 140, 255, 0.08); }
+.hx-app .hx-pump-bar:active:not(:disabled) { transform: scale(0.995); }
+.hx-app .hx-pump-bar:disabled { cursor: default; opacity: 1; }
+.hx-app .hx-pump-ticks i { position: absolute; top: 50%; width: 1px; height: 14px; margin-top: -7px; background: rgba(255, 255, 255, 0.07); z-index: 0; }
+.hx-app .hx-pump-fill {
+  position: absolute; inset: 0 auto 0 0; z-index: 1; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, #5b4bd6 0%, #9d8cff 45%, #e879f9 75%, #fb923c 100%) 0 0 / max(100%, 900px) 100%;
+  box-shadow: 0 0 24px -4px rgba(157, 140, 255, 0.6); transition: width 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.hx-app .hx-pump-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 55%); }
+.hx-app .hx-pump-wind { position: absolute; inset: 0; container-type: inline-size; }
+.hx-app .hx-pump-drift, .hx-app .hx-pump-streak {
+  position: absolute; left: 0; top: var(--y); translate: 0 -50%; animation: hx-wind-across var(--d) linear var(--delay) infinite; will-change: transform;
+}
+.hx-app .hx-pump-drift { font-size: 15px; line-height: 1; filter: saturate(1.2); }
+.hx-app .hx-pump-streak { width: 46px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75)); }
+@keyframes hx-wind-across {
+  0% { transform: translateX(-50px) translateY(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  50% { transform: translateX(50cqw) translateY(-5px) rotate(12deg); }
+  88% { opacity: 1; }
+  100% { transform: translateX(calc(100cqw + 10px)) translateY(3px) rotate(-6deg); opacity: 0; }
+}
+.hx-app .hx-pump-label, .hx-app .hx-pump-count { position: relative; z-index: 2; font-weight: 600; color: var(--fg); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.hx-app .hx-pump-label { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; letter-spacing: -0.01em; }
+.hx-app .hx-pump-label span { font-size: 18px; }
+.hx-app .hx-pump-count { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+.hx-app .hx-pump-sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.hx-app .hx-pump-p {
+  position: absolute; line-height: 1; translate: -50% -50%; opacity: 0;
+  animation-name: hx-gust; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: both; will-change: transform, opacity;
+}
+@keyframes hx-gust {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; transform: translate(calc(var(--dx) * 0.08), calc(var(--dy) * -0.6)) scale(1.15) rotate(calc(var(--rot) * 0.2)); }
+  55% { transform: translate(calc(var(--dx) * 0.6), var(--dy)) scale(1) rotate(calc(var(--rot) * 0.7)); opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) * -0.4)) scale(0.7) rotate(var(--rot)); opacity: 0; }
+}
+.hx-app .hx-pump.is-max .hx-pump-bar { border-color: rgba(251, 146, 60, 0.7); animation: hx-max-glow 1.8s ease-in-out infinite; }
+.hx-app .hx-pump.is-max .hx-pump-fill { border-radius: 999px; animation: hx-max-flow 3s linear infinite; }
+@keyframes hx-max-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0); } 50% { box-shadow: 0 0 28px 2px rgba(232, 121, 249, 0.35); } }
+@keyframes hx-max-flow { to { background-position: -900px 0; } }
+.hx-app .hx-pump-nudge { display: flex; align-items: center; gap: 12px; }
+.hx-app .hx-pump .hx-err { margin: 0; }
+
+/* comments left, More from right */
+.hx-app .hx-build-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 64px; align-items: start; margin-top: 48px; }
+.hx-app .hx-build-body.solo { grid-template-columns: minmax(0, 1fr); }
+.hx-app .hx-build-body.solo .hx-build-main { max-width: 860px; }
+.hx-app .hx-build-body .hx-detail { max-width: none; margin: 0; }
+.hx-app .hx-build-body .hx-detail-row { grid-template-columns: 140px minmax(0, 1fr); gap: 28px; }
+.hx-app .hx-build-body .hx-owner-row { max-width: none; }
+.hx-app .hx-more-side { display: grid; gap: 22px; position: sticky; top: calc(var(--header) + 24px); padding-top: 4px; }
+.hx-app .hx-more-side .hx-more-row-head { margin-bottom: 0; }
+.hx-app .hx-more-side .hx-more-card .hx-thumb { aspect-ratio: 16 / 10; }
+@media (max-width: 1000px) {
+  .hx-app .hx-intro { grid-template-columns: 1fr; gap: 28px; }
+  .hx-app .hx-intro-preview { order: -1; }
+  .hx-app .hx-build-body { grid-template-columns: 1fr; gap: 40px; }
+  .hx-app .hx-more-side { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hx-app .hx-more-side .hx-more-row-head { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .hx-app .hx-pump-bar { height: 56px; padding: 0 16px; }
+  .hx-app .hx-build-body .hx-detail-row { grid-template-columns: 1fr; }
+}
+.hx-app .hx-pump-ticks { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.hx-app .hx-pump-label, .hx-app .hx-pump-count { z-index: 4; }
