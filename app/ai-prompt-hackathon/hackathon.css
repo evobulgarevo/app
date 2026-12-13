@@ -131,7 +131,7 @@
   background: rgba(5, 5, 6, 0.72); border-bottom: 1px solid var(--line);
   -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
 }
-.hx-app .hx-top-inner { max-width: 1200px; margin: 0 auto; padding: 0 28px; height: var(--header); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+.hx-app .hx-top-inner { max-width: 1200px; margin: 0 auto; padding: 0 28px; height: var(--header); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .hx-app .hx-page > .hx-top .hx-top-inner { padding: 0; max-width: none; }
 .hx-app .hx-top-left, .hx-app .hx-top-right { display: flex; align-items: center; gap: 12px; }
 .hx-app .hx-top-right { justify-self: end; }
@@ -188,7 +188,7 @@
 }
 
 /* ---------- lobby hero: one centred column ---------- */
-.hx-app .hx-hero2 { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 136px 0 128px; }
+.hx-app .hx-hero2 { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 112px 0 96px; }
 .hx-app .hx-hero2 .hx-watermark { left: 50%; top: 56px; transform: translateX(-50%); }
 .hx-app .hx-hero-copy { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; }
 .hx-app .hx-hero-copy .hx-banner { width: 100%; max-width: 540px; text-align: left; }
@@ -213,6 +213,16 @@
 .hx-app .hx-facts strong { color: var(--accent-hover); font-weight: 500; margin-right: 8px; }
 
 /* The main way in: big 3D keys, the same build as the primary button. */
+.hx-app .hx-keys.hx-keys-3 { grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 840px; }
+.hx-app .hx-key[aria-expanded="true"] { transform: translate(6px, 6px); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.2); background: #efefef; }
+.hx-app .hx-custom-panel {
+  width: 100%; max-width: 840px; padding: 30px 32px 32px; text-align: left;
+  background: var(--panel); border: 1px solid var(--line-strong);
+  animation: hx-rise 0.4s var(--ease) both;
+}
+.hx-app .hx-feed { padding-top: 8px; }
+.hx-app .hx-toolbar-title { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.hx-app .hx-toolbar-title h2 { font-size: 30px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
 .hx-app .hx-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; width: 100%; max-width: 540px; }
 .hx-app .hx-key {
   position: relative; display: grid; gap: 6px; padding: 20px 52px 20px 22px; text-align: left;
@@ -430,7 +440,8 @@
 .hx-app .hx-stage .hx-window-body .hx-preview, .hx-app .hx-stage .hx-window-body .hx-stream { border: 0; height: calc(100vh - var(--header) - 150px); min-height: 480px; }
 
 .hx-app .hx-room-meta .hx-leave { margin-left: auto; }
-.hx-app .hx-room-meta .hx-leave:hover:not(:disabled) { color: var(--danger); }
+.hx-app .hx-room-meta .hx-leave { border-color: rgba(255, 255, 255, 0.35); color: var(--fg); }
+.hx-app .hx-room-meta .hx-leave:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); background: rgba(255, 107, 107, 0.06); }
 .hx-app .hx-banner-actions { display: inline-flex; align-items: center; gap: 10px; }
 
 /* ---------- the game screen: task bar, big preview, docked composer ---------- */
@@ -487,6 +498,7 @@
 .hx-app .hx-trail b { font-family: var(--mono); font-weight: 500; color: var(--accent-hover); }
 .hx-app .hx-watch { padding: 18px 20px; border: 1px dashed var(--line-strong); }
 @media (max-width: 900px) {
+  .hx-app .hx-keys.hx-keys-3 { grid-template-columns: 1fr 1fr; }
   .hx-app .hx-game-bar { flex-direction: column; align-items: stretch; gap: 22px; }
   .hx-app .hx-stat:first-child { padding-left: 0; border-left: 0; }
   .hx-app .hx-stage-window .hx-window-body .hx-preview, .hx-app .hx-stage-window .hx-window-body .hx-stream { height: 60vh; min-height: 0; }
@@ -546,7 +558,7 @@
   .hx-app .hx-nav { justify-self: center; }
   .hx-app .hx-nav a { padding: 0 12px; }
   .hx-app .hx-hero2 { padding: 64px 0 72px; }
-  .hx-app .hx-keys { grid-template-columns: 1fr; gap: 22px; }
+  .hx-app .hx-keys, .hx-app .hx-keys.hx-keys-3 { grid-template-columns: 1fr; gap: 22px; }
   .hx-app .hx-toolbar { flex-wrap: wrap; }
   .hx-app .hx-entries { grid-template-columns: 1fr; }
   .hx-app .hx-preview, .hx-app .hx-stream { height: 440px; }

@@ -201,8 +201,8 @@ export default function Room() {
         </span>
         {mine?.left_at && <span className="hx-chip">You left</span>}
         {isPlayer && (h.status === "live" || h.status === "voting") && (
-          <button type="button" className="btn btn-ghost btn-small hx-leave" disabled={busy} onClick={leave}>
-            Leave game
+          <button type="button" className="btn btn-small hx-leave" disabled={busy} onClick={leave}>
+            ✕ Leave game
           </button>
         )}
       </div>
@@ -728,7 +728,7 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
             {solo ? "Practice again" : "Play again"}
           </Link>
           {winners.length > 0 && (
-            <Link className="btn" href={`${BASE}/feed?tab=mine`}>
+            <Link className="btn" href={`${BASE}?tab=mine`}>
               See it in the feed
             </Link>
           )}

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { BASE } from "@/lib/hackathon/base";
 import { supabase } from "@/lib/supabase";
 import type { Me } from "@/lib/hackathon/useMe";
@@ -9,8 +8,6 @@ import { LogoMark } from "./Shapes";
 import SignIn from "./SignIn";
 
 export default function Header({ me }: { me: Me }) {
-  const path = usePathname();
-  const onFeed = path?.startsWith(`${BASE}/feed`);
   return (
     <header className="hx-top">
       <div className="hx-top-inner">
@@ -27,14 +24,6 @@ export default function Header({ me }: { me: Me }) {
             Prompt Hackathon
           </Link>
         </div>
-        <nav className="hx-nav" aria-label="Hackathon">
-          <Link href={BASE} aria-current={!onFeed ? "page" : undefined}>
-            Play
-          </Link>
-          <Link href={`${BASE}/feed`} aria-current={onFeed ? "page" : undefined}>
-            Builds
-          </Link>
-        </nav>
         <div className="hx-top-right">
           {me.loading ? null : me.signedIn ? (
             <>
