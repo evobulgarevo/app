@@ -110,7 +110,8 @@ export default function DocsPage() {
               {g.list.map((d) => {
                 const ini = d.initiative_id ? iniById.get(d.initiative_id) : undefined;
                 const k = kindOf(d);
-                const name = (k ? d.title.replace(k.prefix, "") : d.title) || "Untitled";
+                const raw = (k ? d.title.replace(k.prefix, "") : d.title) || "Untitled";
+                const name = raw.charAt(0).toUpperCase() + raw.slice(1);
                 return (
                   <li key={d.id}>
                     <button
