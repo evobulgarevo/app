@@ -4390,3 +4390,4 @@ select {
   .navtabs { padding-top: 0; height: 42px; border-top: 1px solid var(--line-soft); margin: 0 -10px; }
   .navtab, .navtab:not(.active) { padding: 0; }
 }
+@media (min-width: 641px) and (max-width: 900px) { .navtab.active { flex: 0 0 auto; } }
