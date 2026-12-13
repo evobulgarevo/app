@@ -538,7 +538,7 @@ begin
   -- The app server saves with the Supabase service key; local development uses a secret.
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' and not exists (
     select 1 from public.hx_server
-     where key = 'complete_secret_sha256'
+     where key like 'complete_secret_sha256%'
        and value = encode(extensions.digest(coalesce(p_secret, ''), 'sha256'), 'hex')
   ) then
     raise exception 'Not allowed.';

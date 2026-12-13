@@ -5,8 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 // the clock has not run out and the player has prompts left, and reserves the
 // prompt. Claude then builds (or rebuilds) the player's page, streamed back so
 // the player can watch it come together. The finished page is saved with the
-// server's Supabase service key (or, in local development, a server secret), so a
-// player can never save a page they wrote by hand.
+// hackathon's own server key (HX_SERVER_SECRET; the database holds only its
+// fingerprint), so a player can never save a page they wrote by hand.
 // If the build fails, the prompt is given back.
 
 export const runtime = "nodejs";
@@ -111,18 +111,19 @@ export async function POST(req: Request) {
   const reserved = (Array.isArray(data) ? data[0] : data) as Reserved | undefined;
   if (!reserved) return Response.json({ error: "Could not reserve a prompt." }, { status: 400 });
 
-  // Saving a build needs the service key, or the server secret where there is none.
-  const saver = serviceKey
-    ? createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
-    : db;
+  // Saving a build needs the hackathon's server key; the Supabase service key is the fallback.
+  const saver = secret
+    ? db
+    : createClient(url, serviceKey!, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  async function complete(html: string | null) {
+  async function complete(html: string | null): Promise<boolean> {
     const { error: err } = await saver.rpc("hx_complete_prompt", {
-      p_secret: serviceKey ? null : secret,
+      p_secret: secret ?? null,
       p_prompt_id: reserved!.prompt_id,
       p_html: html,
     });
     if (err) console.error("hx_complete_prompt", err.message);
+    return !err;
   }
 
   const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -176,7 +177,9 @@ export async function POST(req: Request) {
         }
 
         const html = extractHtml(text);
-        await complete(html);
+        if (!(await complete(html))) {
+          send(`${ERROR_MARK}Your build could not be saved. Your prompt will be given back within a few minutes.`);
+        }
       } catch (e) {
         await complete(null);
         let msg = "The build failed. Your prompt was given back.";
