@@ -525,8 +525,26 @@ function Live(props: {
               ))}
             </ol>
           )}
+          <div className="hx-composer-head">
+            <label htmlFor="hx-prompt-input" className="hx-composer-label">
+              <span className="hx-composer-mark" aria-hidden>
+                ›
+              </span>
+              {used === 0 ? "Your first prompt" : "Your next prompt"}
+            </label>
+            <span className="hx-composer-count">
+              {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
+              <span className="dots" aria-hidden>
+                {Array.from({ length: h.prompt_limit }, (_, i) => (
+                  <i key={i} className={i < used ? "used" : ""} />
+                ))}
+              </span>
+            </span>
+          </div>
           <div className="hx-composer-box">
             <textarea
+              id="hx-prompt-input"
+              autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={
@@ -537,7 +555,7 @@ function Live(props: {
                     : "What should change in your build?"
               }
               maxLength={4000}
-              rows={2}
+              rows={3}
               disabled={building || left <= 0 || timeUp}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
@@ -553,13 +571,6 @@ function Live(props: {
             </button>
           </div>
           <div className="hx-composer-foot">
-            <span>{left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}</span>
-            <span className="dots" aria-hidden>
-              {Array.from({ length: h.prompt_limit }, (_, i) => (
-                <i key={i} className={i < used ? "used" : ""} />
-              ))}
-            </span>
-            <span className="grow" />
             {err ? (
               <span className="hx-err">{err}</span>
             ) : left <= 0 && !building ? (

@@ -452,10 +452,10 @@
 .hx-app .hx-banner-actions { display: inline-flex; align-items: center; gap: 10px; }
 
 /* ---------- the game screen: task bar, big preview, docked composer ---------- */
-.hx-app .hx-game { display: grid; gap: 20px; padding: 4px 0 28px; }
-.hx-app .hx-game-bar { position: relative; display: flex; align-items: center; gap: 40px; padding: 24px 28px 28px; background: var(--panel); border: 1px solid var(--line-strong); }
+.hx-app .hx-game { display: grid; gap: 16px; padding: 4px 0 24px; }
+.hx-app .hx-game-bar { position: relative; display: flex; align-items: center; gap: 40px; padding: 18px 24px 22px; background: var(--panel); border: 1px solid var(--line-strong); }
 .hx-app .hx-game-task { flex: 1; min-width: 0; display: grid; gap: 12px; justify-items: start; }
-.hx-app .hx-game-challenge { max-width: 760px; font-size: 20px; font-weight: 500; line-height: 1.4; letter-spacing: -0.02em; }
+.hx-app .hx-game-challenge { max-width: 760px; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: -0.02em; }
 .hx-app .hx-game-stats { display: flex; align-items: stretch; flex: none; }
 .hx-app .hx-stat { display: grid; align-content: center; gap: 10px; padding: 0 30px; border-left: 1px solid var(--line); }
 .hx-app .hx-stat:last-child { padding-right: 0; }
@@ -480,22 +480,31 @@
 .hx-app .hx-win-tabs button:hover { color: var(--fg); }
 .hx-app .hx-win-tabs button[aria-pressed="true"] { position: relative; background: #fff; border-color: #fff; color: #000; font-weight: 700; }
 .hx-app .hx-stage-window .hx-window-body .hx-preview,
-.hx-app .hx-stage-window .hx-window-body .hx-stream { height: calc(100vh - 510px); min-height: 380px; border: 0; }
+.hx-app .hx-stage-window .hx-window-body .hx-stream { height: calc(100vh - 470px); min-height: 360px; border: 0; }
 
 .hx-app .hx-composer {
-  position: sticky; bottom: 18px; z-index: 20; display: grid; gap: 14px; padding: 16px 16px 14px 20px;
-  background: rgba(11, 11, 13, 0.94); border: 1px solid var(--line-strong);
+  position: sticky; bottom: 18px; z-index: 20; display: grid; gap: 12px; padding: 16px 18px 14px;
+  background: rgba(14, 14, 18, 0.97); border: 1.5px solid rgba(157, 140, 255, 0.55);
+  outline: 4px solid rgba(157, 140, 255, 0.08);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9);
   transition: border-color var(--fast);
 }
-.hx-app .hx-composer:focus-within { border-color: rgba(255, 255, 255, 0.45); }
-.hx-app .hx-composer-box { display: flex; align-items: center; gap: 18px; }
-.hx-app .hx-composer textarea { flex: 1; min-height: 56px; height: 56px; padding: 8px 0; resize: none; border: 0; background: transparent; font-size: 16px; }
-.hx-app .hx-composer textarea:focus { background: transparent; }
-.hx-app .hx-composer .btn-big { flex: none; min-width: 150px; margin-right: 5px; }
+.hx-app .hx-composer:focus-within { border-color: var(--accent); outline-color: rgba(157, 140, 255, 0.16); }
+.hx-app .hx-composer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hx-app .hx-composer-label { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg); }
+.hx-app .hx-composer-mark { display: grid; place-items: center; width: 22px; height: 22px; background: var(--accent); color: #000; font-size: 16px; line-height: 1; }
+.hx-app .hx-composer-count { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.hx-app .hx-composer-box { display: flex; align-items: flex-end; gap: 16px; }
+.hx-app .hx-composer textarea {
+  flex: 1; min-height: 92px; height: 92px; padding: 14px 16px; resize: vertical;
+  background: #050506; border: 1px solid var(--line-strong); font-size: 16.5px; line-height: 1.5;
+}
+.hx-app .hx-composer textarea:focus { background: #050506; border-color: rgba(255, 255, 255, 0.4); }
+.hx-app .hx-composer textarea::placeholder { color: #7d828c; }
+.hx-app .hx-composer .btn-big { flex: none; min-width: 150px; margin: 0 5px 5px 0; }
 .hx-app .hx-composer-foot {
-  display: flex; align-items: center; gap: 14px; padding-top: 12px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: flex-end; gap: 14px;
   font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
 }
 .hx-app .hx-composer-foot .hx-err { margin: 0; font-family: var(--sans); font-size: 13px; letter-spacing: 0; text-transform: none; }
@@ -719,4 +728,27 @@
   .hx-app .hx-mode-meta { display: none; }
   .hx-app .hx-lesson-nav { grid-template-columns: 1fr; }
   .hx-app .hx-search { width: 100%; }
+}
+
+/* Play: three compact mode cards */
+.hx-app .hx-hub-play { gap: 14px; }
+.hx-app .hx-modes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hx-app .hx-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hx-app .hx-mode-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 20px 22px;
+  background: var(--panel); border: 1px solid var(--line); transition: border-color var(--fast);
+}
+.hx-app .hx-mode-card:hover { border-color: var(--line-strong); }
+.hx-app .hx-mode-card .hx-mode-icon { width: 36px; height: 36px; font-size: 12px; box-shadow: 2px 2px 0 #444; margin-bottom: 6px; }
+.hx-app .hx-mode-card strong { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.hx-app .hx-mode-card .muted { font-size: 13.5px; line-height: 1.45; flex: 1; }
+.hx-app .hx-mode-card .btn { margin-top: 10px; }
+.hx-app .hx-hub-play > .hx-custom-panel { max-width: none; padding: 24px 24px 26px; animation: hx-rise 0.3s var(--ease) both; }
+.hx-app .hx-hub-head { padding: 44px 0 24px; }
+.hx-app .hx-hub-side { padding-top: 44px; }
+.hx-app .hx-hub-section { margin-top: 44px; }
+@media (max-width: 760px) {
+  .hx-app .hx-modes { grid-template-columns: 1fr; }
+  .hx-app .hx-composer-box { flex-direction: column; align-items: stretch; }
+  .hx-app .hx-composer textarea { min-height: 80px; height: 80px; }
 }
