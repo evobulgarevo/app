@@ -3,10 +3,40 @@
 /** The BOFFO_ mark: three stacked parallelograms, the front one violet. */
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (
-    <svg className="hx-logo-mark" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <path d="M15 8.5 L29 3 L29 17 L15 22.5 Z" fill="#fff" fillOpacity="0.04" stroke="#fff" strokeOpacity="0.38" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M9 12 L23 6.5 L23 20.5 L9 26 Z" fill="#fff" fillOpacity="0.07" stroke="#fff" strokeOpacity="0.7" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M3 15.5 L17 10 L17 24 L3 29.5 Z" fill="#9d8cff" fillOpacity="0.22" stroke="#b3a6ff" strokeWidth="1.5" strokeLinejoin="round" />
+    <svg
+      className="hx-logo-mark"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden
+    >
+      <path
+        d="M15 8.5 L29 3 L29 17 L15 22.5 Z"
+        fill="#fff"
+        fillOpacity="0.04"
+        stroke="#fff"
+        strokeOpacity="0.38"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9 12 L23 6.5 L23 20.5 L9 26 Z"
+        fill="#fff"
+        fillOpacity="0.07"
+        stroke="#fff"
+        strokeOpacity="0.7"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M3 15.5 L17 10 L17 24 L3 29.5 Z"
+        fill="#9d8cff"
+        fillOpacity="0.22"
+        stroke="#b3a6ff"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -16,92 +46,489 @@ export function HeroShapes({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 420 360" fill="none" aria-hidden>
       <g className="hx-plane hx-plane-3">
-        <path d="M200 70 L380 0 L380 190 L200 260 Z" fill="#fff" fillOpacity="0.015" stroke="#fff" strokeOpacity="0.14" />
+        <path
+          d="M200 70 L380 0 L380 190 L200 260 Z"
+          fill="#fff"
+          fillOpacity="0.015"
+          stroke="#fff"
+          strokeOpacity="0.14"
+        />
       </g>
       <g className="hx-plane hx-plane-2">
-        <path d="M120 115 L300 45 L300 235 L120 305 Z" fill="#fff" fillOpacity="0.03" stroke="#fff" strokeOpacity="0.32" />
+        <path
+          d="M120 115 L300 45 L300 235 L120 305 Z"
+          fill="#fff"
+          fillOpacity="0.03"
+          stroke="#fff"
+          strokeOpacity="0.32"
+        />
         {/* a few "prompt" lines on the middle plane */}
         <path d="M145 160 L255 117" stroke="#fff" strokeOpacity="0.22" />
         <path d="M145 180 L235 145" stroke="#fff" strokeOpacity="0.16" />
         <path d="M145 200 L265 153" stroke="#fff" strokeOpacity="0.1" />
       </g>
       <g className="hx-plane hx-plane-1">
-        <path d="M40 160 L220 90 L220 280 L40 350 Z" fill="#9d8cff" fillOpacity="0.12" stroke="#b3a6ff" strokeOpacity="0.9" />
-        <text x="62" y="330" fill="#b3a6ff" fontFamily="var(--hx-pixel), monospace" fontSize="64" transform="skewY(-21.25)">
+        <path
+          d="M40 160 L220 90 L220 280 L40 350 Z"
+          fill="#9d8cff"
+          fillOpacity="0.12"
+          stroke="#b3a6ff"
+          strokeOpacity="0.9"
+        />
+        <text
+          x="62"
+          y="330"
+          fill="#b3a6ff"
+          fontFamily="var(--hx-pixel), monospace"
+          fontSize="64"
+          transform="skewY(-21.25)"
+        >
           3:00
         </text>
       </g>
       {/* hairline guides */}
       <path d="M0 330 L420 166" stroke="#fff" strokeOpacity="0.06" />
       <path d="M10 20 L30 20 M20 10 L20 30" stroke="#fff" strokeOpacity="0.3" />
-      <path d="M395 320 L415 320 M405 310 L405 330" stroke="#fff" strokeOpacity="0.3" />
+      <path
+        d="M395 320 L415 320 M405 310 L405 330"
+        stroke="#fff"
+        strokeOpacity="0.3"
+      />
     </svg>
   );
 }
 
-/** Glass shapes that say what each game mode is: one plane, two facing planes, a group. */
-export function ModeArt({ mode }: { mode: "solo" | "versus" | "room" }) {
-  const id = `hx-glass-${mode}`;
-  const defs = (
-    <defs>
-      <linearGradient id={`${id}-v`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#b3a6ff" stopOpacity="0.42" />
-        <stop offset="1" stopColor="#9d8cff" stopOpacity="0.06" />
-      </linearGradient>
-      <linearGradient id={`${id}-w`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
-        <stop offset="1" stopColor="#fff" stopOpacity="0.02" />
-      </linearGradient>
-    </defs>
-  );
-  const v = { fill: `url(#${id}-v)`, stroke: "#b3a6ff", strokeOpacity: 0.9, strokeWidth: 1.2, strokeLinejoin: "round" as const };
-  const w = { fill: `url(#${id}-w)`, stroke: "#fff", strokeOpacity: 0.5, strokeWidth: 1.2, strokeLinejoin: "round" as const };
-
+/**
+ * Animated glass pictures of each game mode, in the boffo.ai way: small live UI
+ * on slanted glass. Solo: a prompt types and the page builds. 1v1: two builds
+ * race against one clock. Room: players join along drawing lines.
+ */
+export function ModeArt({
+  mode,
+  live,
+}: {
+  mode: "solo" | "versus" | "room";
+  live?: boolean;
+}) {
+  const g = `hx-g-${mode}${live ? "-l" : ""}`;
   return (
-    <svg className={`hx-mode-art is-${mode}`} viewBox="0 0 240 140" fill="none" aria-hidden>
-      {defs}
-      {/* floor grid */}
-      <path d="M20 122 L220 122" stroke="#fff" strokeOpacity="0.08" />
-      <path d="M50 132 L190 132" stroke="#fff" strokeOpacity="0.05" />
+    <svg
+      className={`hx-mode-art is-${mode}${live ? " is-live" : ""}`}
+      viewBox="0 0 240 150"
+      fill="none"
+      aria-hidden
+    >
+      <defs>
+        <linearGradient id={`${g}-glass`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.14" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id={`${g}-violet`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#b3a6ff" stopOpacity="0.38" />
+          <stop offset="1" stopColor="#9d8cff" stopOpacity="0.05" />
+        </linearGradient>
+        <radialGradient id={`${g}-glow`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#9d8cff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#9d8cff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse
+        className="a-glow"
+        cx="120"
+        cy="80"
+        rx="96"
+        ry="54"
+        fill={`url(#${g}-glow)`}
+      />
+
       {mode === "solo" && (
-        <g className="hx-art-float">
-          <path d="M98 44 L150 24 L150 92 L98 112 Z" {...w} strokeOpacity={0.22} transform="translate(14 -6)" />
-          <path d="M88 48 L140 28 L140 96 L88 116 Z" {...v} />
-          <path d="M98 62 L128 50 M98 72 L122 63 M98 82 L130 70" stroke="#fff" strokeOpacity="0.55" strokeLinecap="round" />
-          <path d="M132 76 L132 88" stroke="#fff" strokeWidth="2" className="hx-art-caret" />
+        <g transform="translate(120 76) skewY(-9) translate(-120 -76)">
+          {/* back plane */}
+          <rect
+            x="74"
+            y="14"
+            width="112"
+            height="104"
+            rx="3"
+            fill={`url(#${g}-glass)`}
+            stroke="#fff"
+            strokeOpacity="0.16"
+          />
+          {/* the build window */}
+          <g className="a-float">
+            <rect
+              x="56"
+              y="24"
+              width="112"
+              height="104"
+              rx="3"
+              fill={`url(#${g}-violet)`}
+              stroke="#b3a6ff"
+              strokeOpacity="0.85"
+            />
+            <path d="M56 36 H168" stroke="#b3a6ff" strokeOpacity="0.4" />
+            <circle cx="63" cy="30" r="1.6" fill="#fff" fillOpacity="0.5" />
+            <circle cx="69" cy="30" r="1.6" fill="#fff" fillOpacity="0.35" />
+            <circle cx="75" cy="30" r="1.6" fill="#fff" fillOpacity="0.2" />
+            {/* the page that gets built */}
+            <rect
+              className="a-build a-b1"
+              x="64"
+              y="43"
+              width="96"
+              height="22"
+              rx="2"
+              fill="#fff"
+              fillOpacity="0.16"
+            />
+            <rect
+              className="a-build a-b2"
+              x="64"
+              y="70"
+              width="29"
+              height="18"
+              rx="2"
+              fill="#fff"
+              fillOpacity="0.12"
+            />
+            <rect
+              className="a-build a-b3"
+              x="97.5"
+              y="70"
+              width="29"
+              height="18"
+              rx="2"
+              fill="#fff"
+              fillOpacity="0.12"
+            />
+            <rect
+              className="a-build a-b4"
+              x="131"
+              y="70"
+              width="29"
+              height="18"
+              rx="2"
+              fill="#fff"
+              fillOpacity="0.12"
+            />
+            {/* the prompt being typed */}
+            <rect
+              x="64"
+              y="96"
+              width="96"
+              height="24"
+              rx="2"
+              fill="#08090a"
+              fillOpacity="0.6"
+              stroke="#fff"
+              strokeOpacity="0.22"
+            />
+            <rect
+              className="a-type a-t1"
+              x="70"
+              y="102"
+              width="62"
+              height="3"
+              rx="1.5"
+              fill="#fff"
+              fillOpacity="0.75"
+            />
+            <rect
+              className="a-type a-t2"
+              x="70"
+              y="110"
+              width="44"
+              height="3"
+              rx="1.5"
+              fill="#fff"
+              fillOpacity="0.5"
+            />
+            <rect
+              className="a-caret"
+              x="117"
+              y="108.5"
+              width="1.6"
+              height="6"
+              fill="#b3a6ff"
+            />
+            <rect
+              className="a-send"
+              x="146"
+              y="103"
+              width="9"
+              height="10"
+              rx="1.5"
+              fill="#b3a6ff"
+            />
+          </g>
         </g>
       )}
+
       {mode === "versus" && (
         <>
-          <g className="hx-art-float">
-            <path d="M44 50 L92 32 L92 96 L44 114 Z" {...w} />
-            <path d="M54 64 L80 54 M54 74 L76 66" stroke="#fff" strokeOpacity="0.45" strokeLinecap="round" />
+          {/* one shared clock */}
+          <g className="a-clock">
+            <circle
+              cx="120"
+              cy="22"
+              r="11"
+              stroke="#fff"
+              strokeOpacity="0.15"
+              strokeWidth="2"
+            />
+            <circle
+              className="a-sweep"
+              cx="120"
+              cy="22"
+              r="11"
+              stroke="#b3a6ff"
+              strokeWidth="2"
+              strokeLinecap="round"
+              pathLength="100"
+              transform="rotate(-90 120 22)"
+            />
           </g>
-          <g className="hx-art-float is-late">
-            <path d="M148 32 L196 50 L196 114 L148 96 Z" {...v} />
-            <path d="M160 54 L184 63 M160 64 L180 72" stroke="#fff" strokeOpacity="0.55" strokeLinecap="round" />
+          <g transform="translate(64 84) skewY(9) translate(-64 -84)">
+            <g className="a-float">
+              <rect
+                x="22"
+                y="44"
+                width="84"
+                height="80"
+                rx="3"
+                fill={`url(#${g}-glass)`}
+                stroke="#fff"
+                strokeOpacity="0.5"
+              />
+              <path d="M22 54 H106" stroke="#fff" strokeOpacity="0.2" />
+              <rect
+                className="a-build a-b1"
+                x="29"
+                y="60"
+                width="70"
+                height="16"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.14"
+              />
+              <rect
+                className="a-build a-b3"
+                x="29"
+                y="80"
+                width="33"
+                height="14"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                className="a-build a-b4"
+                x="66"
+                y="80"
+                width="33"
+                height="14"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                x="29"
+                y="108"
+                width="70"
+                height="4"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                className="a-race a-r1"
+                x="29"
+                y="108"
+                width="70"
+                height="4"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.8"
+              />
+            </g>
           </g>
-          <path d="M112 56 L128 72 L112 88" stroke="#fff" strokeOpacity="0.2" />
-          <text x="120" y="77" textAnchor="middle" fill="#fff" fillOpacity="0.85" fontFamily="var(--hx-mono), monospace" fontSize="13" fontWeight="700" letterSpacing="1">
-            VS
-          </text>
+          <g transform="translate(176 84) skewY(-9) translate(-176 -84)">
+            <g className="a-float is-late">
+              <rect
+                x="134"
+                y="44"
+                width="84"
+                height="80"
+                rx="3"
+                fill={`url(#${g}-violet)`}
+                stroke="#b3a6ff"
+                strokeOpacity="0.85"
+              />
+              <path d="M134 54 H218" stroke="#b3a6ff" strokeOpacity="0.35" />
+              <rect
+                className="a-build a-b2"
+                x="141"
+                y="60"
+                width="70"
+                height="16"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.16"
+              />
+              <rect
+                className="a-build a-b3"
+                x="141"
+                y="80"
+                width="70"
+                height="14"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                x="141"
+                y="108"
+                width="70"
+                height="4"
+                rx="2"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                className="a-race a-r2"
+                x="141"
+                y="108"
+                width="70"
+                height="4"
+                rx="2"
+                fill="#b3a6ff"
+              />
+            </g>
+          </g>
+          <g className="a-vs">
+            <rect
+              x="106"
+              y="72"
+              width="28"
+              height="20"
+              rx="3"
+              fill="#08090a"
+              stroke="#fff"
+              strokeOpacity="0.35"
+            />
+            <text
+              x="120"
+              y="86"
+              textAnchor="middle"
+              fill="#fff"
+              fontFamily="var(--hx-mono), monospace"
+              fontSize="10"
+              fontWeight="700"
+              letterSpacing="1"
+            >
+              VS
+            </text>
+          </g>
         </>
       )}
+
       {mode === "room" && (
         <>
-          <path d="M120 70 L62 46 M120 70 L178 46 M120 70 L62 104 M120 70 L178 104" stroke="#fff" strokeOpacity="0.14" strokeDasharray="3 4" />
-          <g className="hx-art-float">
-            <path d="M100 56 L140 42 L140 92 L100 106 Z" {...v} />
+          {/* lines drawing out to each seat */}
+          {[
+            [42, 34],
+            [198, 34],
+            [30, 100],
+            [210, 100],
+            [120, 136],
+          ].map(([x, y], i) => (
+            <path
+              key={i}
+              className={`a-wire a-w${i + 1}`}
+              d={`M120 78 L${x} ${y}`}
+              stroke="#b3a6ff"
+              strokeOpacity="0.45"
+              pathLength="100"
+            />
+          ))}
+          <g transform="translate(120 78) skewY(-9) translate(-120 -78)">
+            <g className="a-float">
+              <rect
+                x="90"
+                y="52"
+                width="60"
+                height="52"
+                rx="3"
+                fill={`url(#${g}-violet)`}
+                stroke="#b3a6ff"
+                strokeOpacity="0.9"
+              />
+              <path d="M90 60 H150" stroke="#b3a6ff" strokeOpacity="0.35" />
+              <rect
+                className="a-build a-b1"
+                x="96"
+                y="66"
+                width="48"
+                height="10"
+                rx="1.5"
+                fill="#fff"
+                fillOpacity="0.16"
+              />
+              <rect
+                className="a-build a-b3"
+                x="96"
+                y="80"
+                width="22"
+                height="16"
+                rx="1.5"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+              <rect
+                className="a-build a-b4"
+                x="122"
+                y="80"
+                width="22"
+                height="16"
+                rx="1.5"
+                fill="#fff"
+                fillOpacity="0.1"
+              />
+            </g>
           </g>
-          <g className="hx-art-float is-late">
-            <path d="M42 34 L70 24 L70 58 L42 68 Z" {...w} />
-            <path d="M162 34 L190 24 L190 58 L162 68 Z" {...w} />
-          </g>
-          <g className="hx-art-float">
-            <path d="M42 92 L70 82 L70 116 L42 126 Z" {...w} strokeOpacity={0.35} />
-            <path d="M162 92 L190 82 L190 116 L162 126 Z" {...w} strokeOpacity={0.35} />
-          </g>
-          <path d="M206 14 L206 26 M200 20 L212 20" stroke="#b3a6ff" strokeOpacity="0.8" />
+          {[
+            [42, 34, "A"],
+            [198, 34, "K"],
+            [30, 100, "M"],
+            [210, 100, "J"],
+            [120, 136, "+"],
+          ].map(([x, y, l], i) => (
+            <g key={i} className={`a-seat a-s${i + 1}`}>
+              <rect
+                x={Number(x) - 11}
+                y={Number(y) - 11}
+                width="22"
+                height="22"
+                rx="4"
+                fill="#0f1012"
+                stroke={l === "+" ? "#b3a6ff" : "#fff"}
+                strokeOpacity={l === "+" ? 0.9 : 0.4}
+                strokeDasharray={l === "+" ? "3 3" : undefined}
+              />
+              <text
+                x={x}
+                y={Number(y) + 4}
+                textAnchor="middle"
+                fill={l === "+" ? "#b3a6ff" : "#fff"}
+                fillOpacity="0.85"
+                fontFamily="var(--hx-mono), monospace"
+                fontSize="10"
+                fontWeight="700"
+              >
+                {l}
+              </text>
+            </g>
+          ))}
         </>
       )}
     </svg>

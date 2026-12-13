@@ -495,33 +495,6 @@ function Live(props: {
         </div>
       </div>
 
-      <section className="hx-stage">
-        {isPlayer ? (
-          <Window
-            className="hx-stage-window"
-            url="your-build.html"
-            status={
-              <>
-                <span className={`hx-live-dot ${building ? "is-building" : latest ? "" : "is-idle"}`}>
-                  {building ? `Building · ${streamed.length.toLocaleString()} chars` : latest ? "Live" : "Empty"}
-                </span>
-                {tabs}
-              </>
-            }
-          >
-            {building && view === "preview" ? (
-              <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
-            ) : view === "code" ? (
-              <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
-            ) : (
-              <Preview html={latest} title="Your build" />
-            )}
-          </Window>
-        ) : (
-          <div className="hx-preview empty muted">Builds appear here when the clock stops.</div>
-        )}
-      </section>
-
       {isPlayer ? (
         <div className="hx-composer">
           {mine.length > 0 && (
@@ -592,6 +565,33 @@ function Live(props: {
       ) : (
         <p className="muted hx-watch">You are watching. Builds stay hidden until the clock stops, then the players vote.</p>
       )}
+
+      <section className="hx-stage">
+        {isPlayer ? (
+          <Window
+            className="hx-stage-window"
+            url="your-build.html"
+            status={
+              <>
+                <span className={`hx-live-dot ${building ? "is-building" : latest ? "" : "is-idle"}`}>
+                  {building ? `Building · ${streamed.length.toLocaleString()} chars` : latest ? "Live" : "Empty"}
+                </span>
+                {tabs}
+              </>
+            }
+          >
+            {building && view === "preview" ? (
+              <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
+            ) : view === "code" ? (
+              <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
+            ) : (
+              <Preview html={latest} title="Your build" />
+            )}
+          </Window>
+        ) : (
+          <div className="hx-preview empty muted">Builds appear here when the clock stops.</div>
+        )}
+      </section>
     </div>
   );
 }

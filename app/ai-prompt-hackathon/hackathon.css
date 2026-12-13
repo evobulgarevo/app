@@ -222,10 +222,6 @@
 }
 .hx-app .hx-feed { padding-top: 0; }
 .hx-app .hx-pagehead .hx-banner { max-width: 640px; }
-.hx-app .hx-play { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 32px; }
-.hx-app .hx-play .signin { display: contents; }
-.hx-app .hx-play .btn[aria-expanded="true"] { border-color: #fff; color: var(--fg); }
-.hx-app .hx-play-meta { display: inline-flex; align-items: center; gap: 12px; margin-left: 12px; }
 .hx-app .hx-pagehead .hx-custom-panel { margin-top: 24px; max-width: 760px; }
 .hx-app .hx-pagehead .hx-err { margin-top: 16px; }
 .hx-app .hx-toolbar-title { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
@@ -1020,3 +1016,103 @@
   .hx-app .hx-layout-switch span { display: none; }
 }
 .hx-app .hx-card-side { align-content: start; }
+
+/* ======================================================================
+   Round 3: tighter corners, Launcher only, live mode art, prompt above
+   the preview, a quieter dialog.
+   ====================================================================== */
+.hx-app { --r-lg: 8px; --r-md: 6px; --r-sm: 4px; }
+.hx-app .hx-pill-seg, .hx-app .hx-pill-seg button, .hx-app .hx-eyebrow, .hx-app .hx-chip { border-radius: var(--r-sm); }
+.hx-app .hx-pill-seg button { border-radius: 3px; }
+.hx-app .hx-seg button, .hx-app .hx-tabs button { border-radius: 3px; }
+.hx-app .hx-kbd { border-radius: 4px; }
+
+/* launcher, now the only Play layout */
+.hx-app .hx-play-page .hx-hub-head { padding: 80px 0 48px; }
+.hx-app .hx-launcher { grid-template-columns: 320px 1fr; max-width: 1040px; }
+.hx-app .hx-launch-tabs { padding: 10px; gap: 2px; }
+.hx-app .hx-launch-tabs button { padding: 12px 12px; gap: 14px; border-radius: var(--r-md); }
+.hx-app .hx-launch-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.05); border-color: var(--line-strong); box-shadow: inset 2px 0 0 var(--accent); }
+.hx-app .hx-launch-mini { width: 72px; height: 48px; border-radius: var(--r-sm); overflow: hidden; }
+.hx-app .hx-launch-mini .hx-mode-art { width: 72px; }
+.hx-app .hx-launch-stage { padding: 36px 48px 44px; gap: 12px; }
+.hx-app .hx-launch-art {
+  max-width: 440px; height: 250px; border-radius: var(--r-md); border: 1px solid var(--line);
+  background:
+    radial-gradient(60% 70% at 50% 55%, rgba(157, 140, 255, 0.14), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 20px 20px;
+}
+.hx-app .hx-launch-art .hx-mode-art { width: 92%; max-width: 380px; }
+.hx-app .hx-launch-go .signin { display: contents; }
+.hx-app .hx-play-page .hx-bento-info { max-width: 1040px; margin: 24px auto 0; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+/* live mode art: each piece is complete when still; the loop rebuilds it */
+.hx-app .hx-mode-art * { transform-box: fill-box; }
+.hx-app .hx-mode-art .a-float { animation: hx-float 6s ease-in-out infinite; }
+.hx-app .hx-mode-art .a-float.is-late { animation-delay: -3s; }
+.hx-app .hx-mode-art .a-glow { animation: hx-glow 6s ease-in-out infinite; }
+.hx-app .hx-mode-art .a-type { transform-origin: left center; animation: hx-type 6s steps(14, end) infinite; }
+.hx-app .hx-mode-art .a-t2 { animation-name: hx-type2; }
+.hx-app .hx-mode-art .a-caret { animation: hx-caret 6s linear infinite; }
+.hx-app .hx-mode-art .a-send { transform-origin: center; animation: hx-send 6s ease infinite; }
+.hx-app .hx-mode-art .a-build { animation: hx-build 6s var(--ease) infinite; }
+.hx-app .hx-mode-art .a-b2 { animation-delay: 0.15s; }
+.hx-app .hx-mode-art .a-b3 { animation-delay: 0.3s; }
+.hx-app .hx-mode-art .a-b4 { animation-delay: 0.45s; }
+.hx-app .hx-mode-art.is-versus .a-build { animation-name: hx-build-race; }
+.hx-app .hx-mode-art .a-race { transform-origin: left center; animation: hx-race 6s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+.hx-app .hx-mode-art .a-r2 { animation-name: hx-race2; }
+.hx-app .hx-mode-art .a-sweep { stroke-dasharray: 100; animation: hx-sweep 6s linear infinite; }
+.hx-app .hx-mode-art .a-vs { transform-origin: center; animation: hx-vs 1.5s ease-in-out infinite; }
+.hx-app .hx-mode-art .a-wire { stroke-dasharray: 100; animation: hx-wire 7s var(--ease) infinite; }
+.hx-app .hx-mode-art .a-seat { transform-origin: center; animation: hx-seat 7s var(--ease) infinite; }
+.hx-app .hx-mode-art.is-room .a-build { animation: hx-build-room 7s var(--ease) infinite; }
+.hx-app .hx-mode-art .a-w2, .hx-app .hx-mode-art .a-s2 { animation-delay: 0.35s; }
+.hx-app .hx-mode-art .a-w3, .hx-app .hx-mode-art .a-s3 { animation-delay: 0.7s; }
+.hx-app .hx-mode-art .a-w4, .hx-app .hx-mode-art .a-s4 { animation-delay: 1.05s; }
+.hx-app .hx-mode-art .a-w5, .hx-app .hx-mode-art .a-s5 { animation-delay: 1.4s; }
+
+@keyframes hx-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes hx-type { 0% { transform: scaleX(0); } 22%, 94% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes hx-type2 { 0%, 22% { transform: scaleX(0); } 36%, 94% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes hx-caret { 0%, 36% { opacity: 1; } 37%, 100% { opacity: 0; } }
+@keyframes hx-send { 0%, 38% { transform: scale(1); opacity: 0.6; } 42% { transform: scale(1.35); opacity: 1; } 48%, 100% { transform: scale(1); opacity: 0.6; } }
+@keyframes hx-build { 0%, 44% { opacity: 0; transform: translateY(5px); } 54%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes hx-build-race { 0%, 10% { opacity: 0; transform: translateY(4px); } 30%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes hx-race { 0% { transform: scaleX(0); } 82%, 94% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes hx-race2 { 0% { transform: scaleX(0); } 70%, 94% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes hx-sweep { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes hx-vs { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes hx-wire { 0% { stroke-dashoffset: 100; } 18%, 88% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+@keyframes hx-seat { 0%, 12% { opacity: 0; transform: scale(0.5); } 22%, 88% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.8); } }
+@keyframes hx-build-room { 0%, 40% { opacity: 0; } 55%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
+/* the small icons in the mode list stay still until hovered or picked */
+.hx-app .hx-launch-tabs button:not(:hover):not([aria-selected="true"]) .hx-mode-art * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .hx-app .hx-mode-art * { animation: none !important; } }
+
+/* game: the prompt box sits above the preview, in the flow */
+.hx-app .hx-composer { position: relative; bottom: auto; z-index: auto; box-shadow: 0 0 0 3px rgba(157, 140, 255, 0.07); }
+.hx-app .hx-stage-window .hx-window-body .hx-preview,
+.hx-app .hx-stage-window .hx-window-body .hx-stream { height: calc(100vh - 300px); min-height: 440px; }
+
+/* a quiet confirm dialog: Linear-like, square-ish, no art */
+.hx-app .hx-dialog-back { background: rgba(4, 4, 5, 0.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.hx-app .hx-dialog {
+  max-width: 420px; padding: 0; gap: 0; justify-items: stretch;
+  background: #111214; border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 30px 80px -20px rgba(0, 0, 0, 0.85);
+}
+.hx-app .hx-dialog-main { display: grid; gap: 8px; padding: 22px 22px 20px; }
+.hx-app .hx-dialog h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.hx-app .hx-dialog p { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.hx-app .hx-dialog-actions { margin: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 22px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, 0.015); }
+.hx-app .hx-dialog-hint { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+.hx-app .hx-dialog-hint .hx-kbd { height: 20px; min-width: 0; font-size: 10px; }
+.hx-app .btn-danger { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.35); color: #ff8f8f; }
+.hx-app .btn-danger:hover:not(:disabled) { background: rgba(255, 107, 107, 0.2); border-color: rgba(255, 107, 107, 0.6); color: #ffb3b3; }
+@media (max-width: 860px) {
+  .hx-app .hx-play-page .hx-bento-info { grid-template-columns: 1fr; }
+}
+.hx-app { display: flow-root; } /* stop a first child margin from pulling the page down */
