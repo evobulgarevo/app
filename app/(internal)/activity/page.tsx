@@ -109,7 +109,7 @@ export default function HomePage() {
   const loading = !reqs.loaded || !work.loaded;
 
   return (
-    <div className="page">
+    <div className="page home">
       <header className="page-header">
         <h1>Home</h1>
         <p className="subtle">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
@@ -119,15 +119,15 @@ export default function HomePage() {
 
       <div className="stats">
         <Link href="/requests" className={`stat ${waiting.length > 0 ? "stat-attention" : ""}`}>
-          <span className="stat-label">Waiting for review</span>
+          <span className="stat-label">Needs review</span>
           <span className="stat-value">{waiting.length}</span>
-          <span className="stat-note">{waiting.length === 1 ? "request" : "requests"}</span>
+          <span className="stat-note">{waiting.length === 1 ? "new request" : "new requests"}</span>
         </Link>
         <Link href="/sprints" className="stat">
           <span className="stat-label">{first ? laneName(first, 0, first) : "No sprint yet"}</span>
           <span className="stat-value">
             {firstDone}
-            <span className="stat-of">/{firstTasks.length}</span>
+            <span className="stat-of"> of {firstTasks.length} tasks done</span>
           </span>
           <span className="bar">
             <span style={{ width: `${firstPct}%` }} />
@@ -136,8 +136,11 @@ export default function HomePage() {
         </Link>
         <Link href="/sprints" className="stat">
           <span className="stat-label">{second ? laneName(second, 1, first) : "Next sprint"}</span>
-          <span className="stat-value">{secondCount}</span>
-          <span className="stat-note">{second ? `planned · ${sprintRange(second)}` : "Not created yet"}</span>
+          <span className="stat-value">
+            {secondCount}
+            <span className="stat-of"> planned</span>
+          </span>
+          <span className="stat-note">{second ? sprintRange(second) : "Not created yet"}</span>
         </Link>
       </div>
 
@@ -150,9 +153,7 @@ export default function HomePage() {
         <ul className="list">
           {waiting.map((r) => (
             <li key={r.id} className="row">
-              <span className={`badge ${r.origin === "client" ? "badge-client" : "badge-internal"}`}>
-                {r.origin === "client" ? "Client" : "Internal"}
-              </span>
+              <span className={`origin-dot ${r.origin === "client" ? "is-client" : "is-internal"}`} title={r.origin === "client" ? "Client request" : "Internal request"} />
               <Link href={`/requests?id=${r.id}`} className="row-main">
                 <span className="row-title">{r.title}</span>
                 <span className="row-sub">
@@ -194,7 +195,11 @@ export default function HomePage() {
                       {t.title}
                     </button>
                     <span className="task-meta">
-                      {parent && <span className="mini-chip" title={parent.title}>{parent.key}</span>}
+                      {parent && (
+                        <span className={parent.type === "initiative" ? "epic-chip" : "sub-of"} title={parent.title}>
+                          {parent.type === "initiative" ? parent.key : `Subtask of ${parent.key}`}
+                        </span>
+                      )}
                       <span className="task-sprint">{t.sprint_id ? sprintName.get(t.sprint_id) ?? "" : "Backlog"}</span>
                     </span>
                   </div>
@@ -228,13 +233,19 @@ export default function HomePage() {
           {recent.map((r) => (
             <li key={`${r.kind}-${r.id}`}>
               <Link href={r.href} className="row row-link">
+                <span
+                  className={
+                    r.kind === "request" ? `origin-dot ${r.client ? "is-client" : "is-internal"}` : r.label === "Initiative" ? "kind-ini" : `dot status-${statusClass(r.status)}`
+                  }
+                  aria-hidden="true"
+                />
                 <span className="row-main">
                   <span className="row-title">{r.title}</span>
                   <span className="row-sub">
                     <span className={r.kind === "request" ? (r.client ? "text-client" : "text-internal") : ""}>{r.label}</span> · {r.key}
                   </span>
                 </span>
-                <span className={`pill status-${statusClass(r.status)}`}>{r.status}</span>
+                <span className="row-status">{r.status}</span>
                 <span className="row-time">{ago(r.at)}</span>
               </Link>
             </li>

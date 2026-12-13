@@ -8,7 +8,13 @@ import { byKey, useWork } from "@/lib/board";
 import { QuickAdd } from "@/components/ui";
 import BlockEditor from "@/components/BlockEditor";
 
-const LIST_LIMIT = 10;
+// Pages are grouped by the kind their title starts with, e.g. "PRD: Client portal".
+const KINDS = [
+  { id: "prd", title: "PRDs", prefix: /^prd:\s*/i },
+  { id: "spec", title: "Specs", prefix: /^spec:\s*/i },
+  { id: "decision", title: "Decisions", prefix: /^decision:\s*/i },
+  { id: "meeting", title: "Meeting notes", prefix: /^meeting:\s*/i },
+];
 
 function ago(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -29,7 +35,6 @@ export default function DocsPage() {
   const docsApi = useDocs();
   const work = useWork();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const booted = useRef(false);
   const params = useSearchParams();
@@ -78,11 +83,12 @@ export default function DocsPage() {
   const q = query.trim().toLowerCase();
   const filtered = q ? pages.filter((d) => (d.title || "Untitled").toLowerCase().includes(q)) : pages;
   const sel = selectedId;
-  const selIndex = filtered.findIndex((d) => d.id === sel);
-  const shown = showAll || q || filtered.length <= LIST_LIMIT ? [...filtered] : filtered.slice(0, LIST_LIMIT);
-  if (!showAll && !q && selIndex >= LIST_LIMIT) shown.push(filtered[selIndex]);
-  const hidden = filtered.length - shown.length;
   const selected = pages.find((d) => d.id === sel);
+  const kindOf = (d: DocMeta) => KINDS.find((k) => k.prefix.test(d.title)) ?? null;
+  const groups = [
+    ...KINDS.map((k) => ({ id: k.id, title: k.title, list: filtered.filter((d) => kindOf(d)?.id === k.id) })),
+    { id: "other", title: "Other pages", list: filtered.filter((d) => !kindOf(d)) },
+  ].filter((g) => g.list.length > 0);
 
   return (
     <div className="ini">
@@ -91,32 +97,38 @@ export default function DocsPage() {
           <h1>Docs</h1>
         </div>
         <QuickAdd placeholder="New page" label="New page title" onAdd={newPage} />
-        {pages.length > LIST_LIMIT && (
-          <input type="search" className="search slim-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search pages" />
+        {pages.length > 6 && (
+          <input type="search" className="search slim-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search pages" aria-label="Search pages" />
         )}
-        <ul className="slim-list">
-          {shown.map((d) => {
-            const ini = d.initiative_id ? iniById.get(d.initiative_id) : undefined;
-            return (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  className={`slim-item ${sel === d.id ? "active" : ""}`}
-                  title={ini ? `${d.title || "Untitled"} · ${ini.key} ${ini.title}` : d.title || "Untitled"}
-                  onClick={() => select(d.id)}
-                >
-                  <span className="slim-title">{d.title || "Untitled"}</span>
-                </button>
-              </li>
-            );
-          })}
-          {q && filtered.length === 0 && <li className="slim-empty">No pages match.</li>}
-        </ul>
-        {!q && filtered.length > LIST_LIMIT && (
-          <button type="button" className="slim-more" onClick={() => setShowAll(!showAll)}>
-            {showAll ? "Show fewer" : `Show ${hidden} more`}
-          </button>
-        )}
+        {groups.map((g) => (
+          <div key={g.id} className="slim-group">
+            <h2 className="slim-group-title">
+              {g.title}
+              <span>{g.list.length}</span>
+            </h2>
+            <ul className="slim-list">
+              {g.list.map((d) => {
+                const ini = d.initiative_id ? iniById.get(d.initiative_id) : undefined;
+                const k = kindOf(d);
+                const name = (k ? d.title.replace(k.prefix, "") : d.title) || "Untitled";
+                return (
+                  <li key={d.id}>
+                    <button
+                      type="button"
+                      className={`slim-item ${sel === d.id ? "active" : ""}`}
+                      title={ini ? `${d.title || "Untitled"} · ${ini.key} ${ini.title}` : d.title || "Untitled"}
+                      onClick={() => select(d.id)}
+                    >
+                      <span className="slim-title">{name}</span>
+                      {ini && <span className="slim-count">{ini.key}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {q && filtered.length === 0 && <p className="slim-empty">No pages match.</p>}
       </aside>
 
       <section className="ini-main">
@@ -226,7 +238,29 @@ function DocView({ meta, initiatives, onMeta, onRemove }: { meta: DocMeta; initi
 
   return (
     <article className="doc doc-page">
-      <div className="doc-bar">
+      <textarea
+        ref={titleRef}
+        className="doc-page-title"
+        rows={1}
+        value={title}
+        placeholder="Untitled"
+        aria-label="Page title"
+        onChange={(e) => {
+          const t = e.target.value.replace(/\n/g, "");
+          setTitle(t);
+          onMeta({ title: t });
+          queue({ title: t });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            (document.querySelector(".editor .blk-text") as HTMLElement | null)?.focus();
+          }
+        }}
+      />
+
+      <div className="doc-bar doc-meta-row">
+        <span className="field-label">Initiative</span>
         <select
           className={`chip-select ${linked ? "has-value" : ""}`}
           value={doc.initiative_id ?? ""}
@@ -259,27 +293,6 @@ function DocView({ meta, initiatives, onMeta, onRemove }: { meta: DocMeta; initi
               : `Edited ${ago(meta.updated_at)}${doc.editor ? ` by ${doc.editor.name || doc.editor.email}` : ""}`}
         </span>
       </div>
-
-      <textarea
-        ref={titleRef}
-        className="doc-page-title"
-        rows={1}
-        value={title}
-        placeholder="Untitled"
-        aria-label="Page title"
-        onChange={(e) => {
-          const t = e.target.value.replace(/\n/g, "");
-          setTitle(t);
-          onMeta({ title: t });
-          queue({ title: t });
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            (document.querySelector(".editor .blk-text") as HTMLElement | null)?.focus();
-          }
-        }}
-      />
 
       {empty && (
         <div className="templates">

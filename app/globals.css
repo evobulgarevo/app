@@ -4164,3 +4164,23 @@ select {
 .bl-backlog-link:hover { background: var(--hover); }
 .bl-backlog-link .bl-title { font-size: 18px; font-weight: 650; }
 @media (hover: none) { .bk-plan { opacity: 1; } }
+/* ---------- Home: flat stat row, same markers as everywhere ---------- */
+.home .stats { gap: 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.home .stat { background: transparent; border: 0; border-radius: 0; padding: 16px 20px; }
+.home .stat:first-child { padding-left: 8px; }
+.home .stat + .stat { border-left: 1px solid var(--line-soft); }
+.home .stat:hover { background: var(--hover); transform: none; }
+.home .stat-of { font-size: 13px; }
+.home .section { margin-top: 36px; }
+.home .section-head { padding: 0 8px 10px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; }
+.home .section-head h2 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.home .list .row, .home .row-link { border-radius: var(--radius-sm); padding: 9px 8px; border-bottom: 1px solid var(--line-soft); }
+.home .row .origin-dot, .home .row .kind-ini, .home .row .dot { width: 8px; height: 8px; flex-shrink: 0; }
+.home .empty { padding: 14px 8px; }
+.row-status { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.home .task-sprint { font-size: 12px; color: var(--faint); min-width: 74px; text-align: right; }
+
+/* ---------- Docs: title first, then the initiative and edit line ---------- */
+.doc-page .doc-page-title { margin-top: 0; }
+.doc-meta-row { gap: 10px; padding: 0 0 14px; margin-bottom: 18px; border-bottom: 1px solid var(--line-soft); }
+.doc-meta-row .field-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
