@@ -5,10 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
-import HeroDemo from "@/components/hackathon/HeroDemo";
 import { BuildGrid } from "@/components/hackathon/Builds";
 import { Footer, SectionHead } from "@/components/hackathon/Chrome";
-import { HeroShapes } from "@/components/hackathon/Shapes";
 import { supabase } from "@/lib/supabase";
 import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
@@ -196,22 +194,18 @@ export default function Lobby() {
                     ))}
                   </div>
                 </div>
-                <div className="hx-modes">
-                  <button type="button" className="hx-mode" disabled={locked} onClick={practice}>
-                    <span className="hx-mode-kicker">A / Solo</span>
-                    <strong>{busy === "practice" ? "Starting…" : "Practice"}</strong>
-                    <span className="hx-mode-sub">Starts right away. Just you and the clock.</span>
-                    <span className="hx-mode-go" aria-hidden>
+                <div className="hx-keys">
+                  <button type="button" className="hx-key" disabled={locked} onClick={practice}>
+                    <span className="hx-key-label">{busy === "practice" ? "Starting…" : "Practice"}</span>
+                    <span className="hx-key-sub">Solo · starts right away</span>
+                    <span className="hx-key-go" aria-hidden>
                       →
                     </span>
                   </button>
-                  <button type="button" className="hx-mode hx-mode-main" disabled={locked} onClick={versus}>
-                    <span className="hx-mode-kicker">B / 1 vs 1</span>
-                    <strong>{busy === "versus" ? "Finding a player…" : "Play someone"}</strong>
-                    <span className="hx-mode-sub">
-                      {waiting ? "Someone is waiting. You start right away." : "Paired with the next player."}
-                    </span>
-                    <span className="hx-mode-go" aria-hidden>
+                  <button type="button" className="hx-key" disabled={locked} onClick={versus}>
+                    <span className="hx-key-label">{busy === "versus" ? "Finding…" : "Play someone"}</span>
+                    <span className="hx-key-sub">{waiting ? "1 vs 1 · someone is waiting" : "1 vs 1 · next free player"}</span>
+                    <span className="hx-key-go" aria-hidden>
                       →
                     </span>
                   </button>
@@ -241,10 +235,6 @@ export default function Lobby() {
             )}
           </div>
 
-          <div className="hx-hero-visual hx-rise hx-rise-2">
-            <HeroShapes className="hx-hero-planes" />
-            <HeroDemo />
-          </div>
         </section>
 
         {me.signedIn && (
