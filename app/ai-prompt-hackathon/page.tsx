@@ -7,7 +7,6 @@ import Header from "@/components/hackathon/Header";
 import SignIn from "@/components/hackathon/SignIn";
 import { BuildGrid } from "@/components/hackathon/Builds";
 import { Footer } from "@/components/hackathon/Chrome";
-import { CopyButton } from "@/components/hackathon/CopyButton";
 import { useConfirm } from "@/components/hackathon/Confirm";
 import { ModeArt } from "@/components/hackathon/Shapes";
 import { supabase } from "@/lib/supabase";
@@ -15,8 +14,6 @@ import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
 import { CATEGORY_LABEL, type Category } from "@/lib/hackathon/types";
 import { errorText, promptsLabel } from "@/lib/hackathon/format";
-import { LESSONS } from "@/lib/hackathon/academy";
-import { promptOfTheDay, type LibraryPrompt } from "@/lib/hackathon/prompts";
 
 // Play: the hub. Pick a mode on the left, start it on the right.
 const QUICK_SECONDS = 180;
@@ -84,7 +81,6 @@ export default function Play() {
   const [error, setError] = useState("");
   const [prompts, setPrompts] = useState(3);
   const [custom, setCustom] = useState(false);
-  const [pick, setPick] = useState(() => promptOfTheDay());
   const [c, setC] = useState<Custom>({
     prompts: 3,
     minutes: 5,
@@ -93,8 +89,6 @@ export default function Play() {
   });
   const [dialog, ask] = useConfirm();
 
-  // Settle the daily prompt on the client, so it can't differ from the server's.
-  useEffect(() => setPick(promptOfTheDay()), []);
 
   // The game this player is still in, if any: it blocks starting another.
   const loadActive = useCallback(async () => {
@@ -209,7 +203,6 @@ export default function Play() {
 
   if (me.loading) return <main className="hx-page" />;
 
-  const lesson = LESSONS[0];
   const shared = { start, label, disabled, prompts, setPrompts };
   const customPanel =
     custom && !activeId ? (
@@ -254,8 +247,6 @@ export default function Play() {
         <LauncherLayout
           {...shared}
           signedIn={me.signedIn}
-          lesson={lesson}
-          pick={pick}
           custom={customPanel}
           error={error}
           customOpen={custom}
@@ -324,9 +315,6 @@ function PromptsSwitch({
 function Head({ title, line }: { title: React.ReactNode; line: string }) {
   return (
     <header className="hx-hub-head hx-rise">
-      <span className="hx-eyebrow">
-        <i aria-hidden /> Prompt hackathons · 3-minute builds
-      </span>
       <h1 className="hx-grad">{title}</h1>
       <p className="muted">{line}</p>
     </header>
@@ -337,8 +325,6 @@ function Head({ title, line }: { title: React.ReactNode; line: string }) {
 function LauncherLayout(
   props: Shared & {
     signedIn: boolean;
-    lesson: (typeof LESSONS)[number];
-    pick: LibraryPrompt;
     custom: React.ReactNode;
     error: string;
     customOpen: boolean;
@@ -352,7 +338,7 @@ function LauncherLayout(
       <div className="hx-launch-head">
         <Head
           title="Ready when you are."
-          line="Pick a mode and you're in. Every game gets a random challenge and a clock."
+          line="Pick a mode and you're in. A random challenge, a few prompts and a clock."
         />
       </div>
       <div className="hx-surface hx-launcher">
@@ -424,65 +410,11 @@ function LauncherLayout(
         {props.custom && <div className="hx-launch-custom">{props.custom}</div>}
       </div>
       {props.error && <p className="hx-err hx-launch-err">{props.error}</p>}
-      <div className="hx-bento hx-bento-info">
-        <HowItWorks />
-        <LessonCard lesson={props.lesson} />
-        <PromptCard pick={props.pick} />
-      </div>
     </>
   );
 }
 
 /* ---------------------------------------------------------- shared parts */
-function HowItWorks() {
-  return (
-    <div className="hx-surface hx-card-side">
-      <span className="hx-kicker">How it works</span>
-      <ol className="hx-steps-mini">
-        <li>
-          <b>01</b> A random challenge with a twist.
-        </li>
-        <li>
-          <b>02</b> Prompt AI to build it. The clock stops while it builds.
-        </li>
-        <li>
-          <b>03</b> Everyone votes. Builds land in the feed.
-        </li>
-      </ol>
-    </div>
-  );
-}
-
-function LessonCard({ lesson }: { lesson: (typeof LESSONS)[number] }) {
-  return (
-    <Link
-      href={`${BASE}/academy/${lesson.slug}`}
-      className="hx-surface hx-card-side hx-card-link"
-    >
-      <span className="hx-kicker">Academy · lesson 1</span>
-      <strong>{lesson.title}</strong>
-      <span className="muted small">{lesson.summary}</span>
-      <span className="hx-card-cta">Start learning →</span>
-    </Link>
-  );
-}
-
-function PromptCard({ pick }: { pick: LibraryPrompt }) {
-  return (
-    <div className="hx-surface hx-card-side">
-      <span className="hx-kicker">Prompt of the day · {pick.kind}</span>
-      <strong>{pick.title}</strong>
-      <p className="hx-prompt-text">{pick.text}</p>
-      <div className="hx-card-actions">
-        <CopyButton text={pick.text} />
-        <Link href={`${BASE}/prompts`} className="hx-card-cta">
-          Prompt library →
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 function CustomPanel(props: {
   c: Custom;
   setC: React.Dispatch<React.SetStateAction<Custom>>;

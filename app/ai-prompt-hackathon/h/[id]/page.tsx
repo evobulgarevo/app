@@ -395,6 +395,21 @@ function Live(props: {
   const [streamed, setStreamed] = useState("");
   const [err, setErr] = useState("");
   const [view, setView] = useState<"preview" | "code">("preview");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [task, twist] = splitTwist(h.objective ?? "");
+  const starters = used === 0 ? firstStarters(twist) : FOLLOW_UPS;
+  function applyStarter(s: string) {
+    setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${s}` : s));
+    window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      // Select the first [bracket] so it can be typed over.
+      const i = el.value.indexOf("[");
+      const j = el.value.indexOf("]", i);
+      if (i >= 0 && j > i) el.setSelectionRange(i, j + 1);
+    }, 0);
+  }
   // While a build runs the countdown holds still; the server moves the end back afterwards.
   const [frozenAt, setFrozenAt] = useState<number | null>(null);
 
@@ -457,7 +472,13 @@ function Live(props: {
       <header className="hx-arena-head">
         <div className="hx-arena-task">
           <span className="hx-arena-kind">{KIND_LABEL[h.objective_kind ?? ""] ?? "Challenge"}</span>
-          <h1 className="hx-arena-challenge">{h.objective}</h1>
+          <h1 className="hx-arena-challenge">{task}</h1>
+          {twist && (
+            <p className="hx-arena-twist">
+              <span>Twist</span>
+              {twist}
+            </p>
+          )}
           {!solo && (
             <span className="hx-avatars hx-arena-players" aria-label="Players">
               {players.map((p) => (
@@ -488,6 +509,7 @@ function Live(props: {
           </label>
           <textarea
             id="hx-prompt-input"
+            ref={inputRef}
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -538,6 +560,17 @@ function Live(props: {
         </div>
       ) : (
         <p className="muted hx-watch">You are watching. Builds stay hidden until the clock stops, then the players vote.</p>
+      )}
+
+      {isPlayer && left > 0 && !timeUp && (
+        <div className="hx-starters" aria-label="Prompt starters">
+          <span className="hx-starters-label">{used === 0 ? "Start from" : "Quick follow-ups"}</span>
+          {starters.map((s) => (
+            <button key={s.label} type="button" disabled={building} onClick={() => applyStarter(s.text)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
       )}
 
       {isPlayer && mine.length > 0 && (
@@ -773,3 +806,33 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
     </div>
   );
 }
+
+/* ------------------------------------------------------- prompt starters */
+// The challenge text ends with "Twist: …"; show the two parts apart.
+function splitTwist(objective: string): [string, string] {
+  const i = objective.search(/\bTwist:/i);
+  if (i < 0) return [objective, ""];
+  return [objective.slice(0, i).trim(), objective.slice(i).replace(/^Twist:\s*/i, "").trim()];
+}
+
+type Starter = { label: string; text: string };
+
+function firstStarters(twist: string): Starter[] {
+  const tw = twist ? ` Twist: ${twist}` : "";
+  return [
+    {
+      label: "Full first build",
+      text: `Build a [type of page] for [audience]. Sections, in order: [1], [2], [3]. Style: [mood], [colours].${tw} Make the twist the centrepiece.`,
+    },
+    { label: "Dark and sleek", text: `Build it with a near-black background, one bright accent colour, large bold headlines and generous spacing.${tw}` },
+    { label: "Playful and bright", text: `Build it bright and playful: pastel colours, rounded shapes, a friendly font and small hover animations.${tw}` },
+    { label: "Small game", text: `Build it as a small browser game. Controls: [keys or clicks]. Score when [rule], lose when [rule]. Show the score and a Play again button.${tw}` },
+  ];
+}
+
+const FOLLOW_UPS: Starter[] = [
+  { label: "Fix a bug", text: "Something is broken: when I [action], [what happens], but it should [expected]. Fix only this; change nothing else." },
+  { label: "Restyle", text: "Restyle the page: [colours], [font feel], [spacing]. Keep all the content and features the same." },
+  { label: "Stronger twist", text: "Make the twist the most visible part of the page. Keep everything else the same." },
+  { label: "Polish", text: "Finishing touches, keep everything else the same: 1. [change]. 2. [change]. 3. Add one memorable detail." },
+];

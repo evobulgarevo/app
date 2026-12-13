@@ -1228,3 +1228,41 @@
   .hx-app .hx-arena-clock { justify-items: start; }
   .hx-app .hx-prompt-note { display: none; }
 }
+
+/* ======================================================================
+   Round 5: wider build cards, a compact Play head, twist and starters.
+   ====================================================================== */
+/* build cards: wider than tall */
+.hx-app .hx-grid { gap: 32px 24px; }
+.hx-app .hx-thumb { aspect-ratio: 16 / 9; }
+.hx-app .hx-card { gap: 12px; }
+.hx-app .hx-card-body { gap: 10px; }
+.hx-app .hx-card-title { -webkit-line-clamp: 1; font-size: 14.5px; }
+.hx-app .hx-card-ghost { aspect-ratio: 16 / 11; border-radius: var(--r-lg); }
+
+/* Play: a compact, left-aligned head so the launcher sits high */
+.hx-app .hx-play-page .hx-launch-head .hx-hub-head { text-align: left; margin: 0; padding: 44px 0 28px; max-width: none; }
+.hx-app .hx-play-page .hx-launch-head .hx-hub-head h1 { font-size: 32px; letter-spacing: -0.035em; line-height: 1.1; margin: 0 0 8px; }
+.hx-app .hx-play-page .hx-launch-head .hx-hub-head .muted { margin: 0; font-size: 15px; max-width: none; }
+.hx-app .hx-play-page .hx-banner-top { margin: 28px 0 0; }
+.hx-app .hx-play-page .hx-launch-stage { padding: 32px 40px; }
+.hx-app .hx-play-page .hx-launch-art { height: 220px; }
+.hx-app .hx-play-page .hx-hub-section { margin-top: 72px; }
+
+/* arena: the twist on its own line */
+.hx-app .hx-arena-twist { display: flex; align-items: baseline; gap: 12px; max-width: 780px; font-size: 15.5px; line-height: 1.5; color: var(--fg-2); }
+.hx-app .hx-arena-twist span {
+  flex: none; padding: 2px 8px; border: 1px solid rgba(157, 140, 255, 0.35); border-radius: var(--r-sm); background: var(--accent-soft);
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-hover);
+}
+.hx-app .hx-arena-head { padding-top: 28px; }
+
+/* prompt starters under the prompt card */
+.hx-app .hx-starters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.hx-app .hx-starters-label { margin-right: 4px; font-size: 12.5px; color: var(--faint); }
+.hx-app .hx-starters button {
+  padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: rgba(255, 255, 255, 0.02);
+  font-size: 13px; color: var(--fg-2); transition: background var(--fast), border-color var(--fast), color var(--fast);
+}
+.hx-app .hx-starters button:hover:not(:disabled) { background: rgba(157, 140, 255, 0.1); border-color: rgba(157, 140, 255, 0.45); color: var(--fg); }
+.hx-app .hx-history { margin-top: 10px; }
