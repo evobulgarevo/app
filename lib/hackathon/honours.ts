@@ -121,14 +121,6 @@ type Sample = Omit<Leader, "rank" | "user_id"> & {
 
 export const SAMPLE_PLAYERS: Sample[] = [
   {
-    user_id: "sample-mara",
-    votes: 184,
-    builds: 31,
-    wins: 9,
-    interest: 46,
-    sample: true,
-  },
-  {
     user_id: "sample-jun",
     display_name: "Jun Takeda",
     votes: 152,
