@@ -4365,3 +4365,4 @@ select {
   .sp-group-pts { padding-right: 0; margin-left: auto; }
   .sp-body .bl-row .bl-meta { gap: 6px; }
 }
+@media (max-width: 900px) { .ini:has(.rm-main), .rm-main, .ini-side:has(.rm-pool) { min-height: 0; } }
