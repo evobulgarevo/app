@@ -13,8 +13,10 @@ import { ago, count, errorText } from "@/lib/hackathon/format";
 import { KIND_LABEL, type Build, type Comment } from "@/lib/hackathon/types";
 import { useMe } from "@/lib/hackathon/useMe";
 
-// One build's own page, like a video's watch page: the build large, the
-// builder and the actions under it, comments below, demand on the side.
+type Voter = { user_id: string; display_name: string; created_at: string };
+
+// A build's intro page: a preview and the facts first, the full build one
+// click away, then who voted and what people said.
 export default function BuildPage() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
@@ -23,13 +25,23 @@ export default function BuildPage() {
   const [missing, setMissing] = useState(false);
   const [voted, setVoted] = useState(false);
   const [wanted, setWanted] = useState(false);
+  const [voters, setVoters] = useState<Voter[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [more, setMore] = useState<Build[]>([]);
   const [parent, setParent] = useState<Build | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState(false);
+  const [full, setFull] = useState(false);
   const counted = useRef(false);
+
+  const loadVoters = useCallback(async () => {
+    const { data } = await supabase.rpc("hx_build_voters", {
+      p_build: id,
+      p_limit: 60,
+    });
+    setVoters((data ?? []) as Voter[]);
+  }, [id]);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -56,7 +68,7 @@ export default function BuildPage() {
         .eq("hidden", false)
         .neq("id", id)
         .order("likes", { ascending: false })
-        .limit(5),
+        .limit(4),
       build.parent_id
         ? supabase
             .from("hx_builds")
@@ -64,11 +76,12 @@ export default function BuildPage() {
             .eq("id", build.parent_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      loadVoters(),
     ]);
     setComments((cs ?? []) as Comment[]);
     setMore((others ?? []) as Build[]);
     setParent((par as Build | null) ?? null);
-  }, [id]);
+  }, [id, loadVoters]);
 
   useEffect(() => {
     load();
@@ -81,8 +94,8 @@ export default function BuildPage() {
     const key = `hx-viewed-${b.id}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    supabase.rpc("hx_view_build", { p_build: b.id }).then(({ error }) => {
-      if (!error) setB((cur) => (cur ? { ...cur, views: cur.views + 1 } : cur));
+    supabase.rpc("hx_view_build", { p_build: b.id }).then(({ error: err }) => {
+      if (!err) setB((cur) => (cur ? { ...cur, views: cur.views + 1 } : cur));
     });
   }, [b]);
 
@@ -105,6 +118,18 @@ export default function BuildPage() {
     });
   }, [me.signedIn, id]);
 
+  // The full view: Escape closes it, and the page behind does not scroll.
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [full]);
+
   async function vote() {
     if (!b) return;
     setError("");
@@ -118,6 +143,7 @@ export default function BuildPage() {
     };
     setVoted(row.voted);
     setB({ ...b, likes: row.likes });
+    loadVoters();
   }
 
   async function want() {
@@ -176,12 +202,6 @@ export default function BuildPage() {
     else setB({ ...b, hidden });
   }
 
-  function fullscreen() {
-    document
-      .querySelector<HTMLElement>(".hx-player .hx-viewer-frame")
-      ?.requestFullscreen?.();
-  }
-
   if (missing) {
     return (
       <>
@@ -212,54 +232,47 @@ export default function BuildPage() {
   return (
     <>
       <Header me={me} />
-      <main className="hx-page hx-watch-page">
+      <main className="hx-page hx-intro-page">
         {!b ? (
-          <div className="hx-watch-grid" aria-busy>
+          <div className="hx-intro" aria-busy>
             <div className="hx-card-ghost hx-player-ghost" />
           </div>
         ) : (
-          <div className="hx-watch-grid">
-            <div className="hx-watch-main">
-              <div className="hx-player">
-                <div className="hx-window-bar">
-                  <span className="hx-window-dots" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="hx-window-url">
-                    {(b.display_name || "build")
-                      .toLowerCase()
-                      .replace(/\s+/g, "-")}
-                    .boffo.app
-                  </span>
-                  <button
-                    type="button"
-                    className="hx-player-btn"
-                    onClick={fullscreen}
-                  >
-                    Full screen ⤢
-                  </button>
-                </div>
-                <BuildFrame
-                  html={b.html}
-                  title={`${b.display_name}'s build`}
-                  className="hx-viewer-frame"
-                />
-              </div>
+          <>
+            <Link href={`${BASE}/builds`} className="hx-back">
+              ← All builds
+            </Link>
 
-              <div className="hx-watch-meta">
+            <section className="hx-intro">
+              <button
+                type="button"
+                className="hx-intro-preview"
+                onClick={() => setFull(true)}
+                aria-label="View the full build"
+              >
+                <span className="hx-intro-bar" aria-hidden>
+                  <span className="hx-window-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </span>
+                <Thumb html={b.html} title={`${b.display_name}'s build`} />
+                <span className="hx-intro-play" aria-hidden>
+                  <span>⤢</span> View full build
+                </span>
+              </button>
+
+              <div className="hx-intro-info">
                 <span className="hx-watch-kind">
                   {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
                   {tag && <span className="hx-watch-tag">{tag}</span>}
                   {b.hidden && <span className="hx-watch-tag">Hidden</span>}
                 </span>
-                <h1 className="hx-watch-title">
+                <h1 className="hx-intro-title">
                   {b.objective ?? "Untitled build"}
                 </h1>
-              </div>
 
-              <div className="hx-watch-row">
                 <Link
                   href={`${BASE}/u/${b.user_id}`}
                   className="hx-watch-author"
@@ -270,10 +283,53 @@ export default function BuildPage() {
                   <span>
                     <strong>{b.display_name}</strong>
                     <span className="muted small">
-                      {count(b.views)} views · {ago(b.created_at)}
+                      {b.practice
+                        ? "Solo practice"
+                        : `${b.players}-player game`}{" "}
+                      · {ago(b.created_at)}
                     </span>
                   </span>
                 </Link>
+
+                <div className="hx-intro-stats">
+                  <span>
+                    <strong>{count(b.likes)}</strong>
+                    {b.likes === 1 ? "vote" : "votes"}
+                  </span>
+                  <span>
+                    <strong>{count(b.views)}</strong>
+                    views
+                  </span>
+                  <span>
+                    <strong>{count(b.interest)}</strong>
+                    would use
+                  </span>
+                  <span>
+                    <strong>{count(comments.length)}</strong>
+                    {comments.length === 1 ? "comment" : "comments"}
+                  </span>
+                </div>
+
+                <div className="hx-intro-cta">
+                  <button
+                    type="button"
+                    className="btn btn-primary hx-intro-open"
+                    onClick={() => setFull(true)}
+                  >
+                    View full build ⤢
+                  </button>
+                  {mine && (
+                    <button
+                      type="button"
+                      className="btn hx-intro-open"
+                      disabled={busy}
+                      onClick={keepBuilding}
+                    >
+                      {busy ? "Starting…" : "Keep building →"}
+                    </button>
+                  )}
+                </div>
+
                 <div className="hx-watch-actions">
                   <button
                     type="button"
@@ -289,10 +345,7 @@ export default function BuildPage() {
                     aria-pressed={voted}
                     onClick={vote}
                   >
-                    <span aria-hidden>▲</span> {count(b.likes)}{" "}
-                    <span className="hx-pill-label">
-                      {b.likes === 1 ? "vote" : "votes"}
-                    </span>
+                    <span aria-hidden>▲</span> {voted ? "Voted" : "Vote"}
                   </button>
                   <button
                     type="button"
@@ -315,51 +368,120 @@ export default function BuildPage() {
                     <span aria-hidden>↗</span>{" "}
                     {shared ? "Link copied" : "Share"}
                   </button>
-                  {mine && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-small"
-                      disabled={busy}
-                      onClick={keepBuilding}
-                    >
-                      {busy ? "Starting…" : "Keep building →"}
-                    </button>
-                  )}
                 </div>
-              </div>
-              {error && <p className="hx-err">{error}</p>}
-
-              <div className="hx-desc">
-                <div className="hx-desc-stats">
-                  <span>
-                    <strong>{count(b.views)}</strong> views
+                {!me.loading && !me.signedIn && (
+                  <span className="muted small">
+                    Sign in to vote, comment or say you&apos;d use it.
                   </span>
-                  <span>
-                    <strong>{count(b.likes)}</strong> votes
-                  </span>
-                  <span>
-                    <strong>{count(b.interest)}</strong> would use it
-                  </span>
-                  <span>
-                    {b.practice ? "Solo practice" : `${b.players}-player game`}
-                  </span>
-                  <span>
-                    {new Date(b.created_at).toLocaleDateString(undefined, {
-                      dateStyle: "medium",
-                    })}
-                  </span>
-                </div>
+                )}
+                {error && <p className="hx-err">{error}</p>}
                 {parent && (
-                  <p className="small muted">
+                  <span className="small muted">
                     Built on top of{" "}
                     <Link href={`${BASE}/b/${parent.id}`}>
                       an earlier version
                     </Link>
                     .
-                  </p>
+                  </span>
                 )}
+              </div>
+            </section>
+
+            <div className="hx-intro-grid">
+              <div className="hx-intro-main">
+                <Comments
+                  build={b}
+                  comments={comments}
+                  setComments={setComments}
+                  me={me}
+                  onCount={(n) => setB({ ...b, comments: n })}
+                />
+              </div>
+
+              <aside className="hx-intro-side">
+                <section className="hx-side-card">
+                  <div className="hx-side-head">
+                    <span className="hx-kicker">Votes</span>
+                    <strong>{count(b.likes)}</strong>
+                  </div>
+                  {voters.length === 0 ? (
+                    <p className="small muted">
+                      No votes yet.{" "}
+                      {mine ? "Share the link to get some." : "Be the first."}
+                    </p>
+                  ) : (
+                    <ul className="hx-voters">
+                      {voters.map((v) => (
+                        <li key={v.user_id}>
+                          <Link
+                            href={`${BASE}/u/${v.user_id}`}
+                            className="hx-voter"
+                          >
+                            <span className="hx-avatar">
+                              {v.display_name.slice(0, 1).toUpperCase()}
+                            </span>
+                            <span className="grow">{v.display_name}</span>
+                            {v.user_id === me.id && (
+                              <span className="hx-you">You</span>
+                            )}
+                            <span className="muted small">
+                              {ago(v.created_at)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="hx-demand">
+                  <span className="hx-kicker">Demand check</span>
+                  <div className="hx-demand-big">
+                    <strong>{count(b.interest)}</strong>
+                    <span>
+                      {b.interest === 1
+                        ? "person would use this"
+                        : "people would use this"}
+                    </span>
+                  </div>
+                  <div className="hx-demand-bar" aria-hidden>
+                    <i
+                      style={{
+                        width: `${Math.max(rate, b.interest ? 4 : 0)}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="small muted">
+                    {b.views > 0
+                      ? `${rate}% of ${count(b.views)} visitors said yes.`
+                      : "No visitors yet."}{" "}
+                    {mine
+                      ? "Share the link: every “I'd use this” is a signal that people want it."
+                      : "Would you use this if it were real?"}
+                  </p>
+                  {mine ? (
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      onClick={share}
+                    >
+                      {shared ? "Link copied ✓" : "Copy share link"}
+                    </button>
+                  ) : me.signedIn ? (
+                    <button
+                      type="button"
+                      className={`btn btn-small ${wanted ? "" : "btn-primary"}`}
+                      onClick={want}
+                    >
+                      {wanted ? "✓ You'd use this" : "I'd use this"}
+                    </button>
+                  ) : (
+                    <SignIn small label="Sign in to say yes" />
+                  )}
+                </section>
+
                 {b.prompts.length > 0 && (
-                  <>
+                  <section className="hx-side-card">
                     <span className="hx-kicker">
                       How it was built ·{" "}
                       {b.prompts.length === 1
@@ -374,102 +496,83 @@ export default function BuildPage() {
                         </li>
                       ))}
                     </ol>
-                  </>
+                  </section>
                 )}
-                {mine && (
-                  <div className="hx-desc-owner">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small"
-                      onClick={() => setHidden(!b.hidden)}
-                    >
-                      {b.hidden ? "Show in the feed" : "Hide from the feed"}
-                    </button>
-                  </div>
-                )}
-              </div>
 
-              <Comments
-                build={b}
-                comments={comments}
-                setComments={setComments}
-                me={me}
-                onCount={(n) => setB({ ...b, comments: n })}
-              />
+                {more.length > 0 && (
+                  <section className="hx-more-from">
+                    <span className="hx-kicker">
+                      More from {b.display_name}
+                    </span>
+                    {more.map((m) => (
+                      <Link
+                        key={m.id}
+                        href={`${BASE}/b/${m.id}`}
+                        className="hx-mini-card"
+                      >
+                        <Thumb html={m.html} title={m.objective ?? "Build"} />
+                        <span className="hx-mini-text">
+                          <span className="hx-mini-title">
+                            {m.objective ?? "Untitled build"}
+                          </span>
+                          <span className="muted small">
+                            ▲ {m.likes} · {count(m.views)} views
+                          </span>
+                        </span>
+                      </Link>
+                    ))}
+                  </section>
+                )}
+
+                {mine && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small hx-hide-btn"
+                    onClick={() => setHidden(!b.hidden)}
+                  >
+                    {b.hidden ? "Show in the feed" : "Hide from the feed"}
+                  </button>
+                )}
+              </aside>
             </div>
 
-            <aside className="hx-watch-side">
-              <section className="hx-demand">
-                <span className="hx-kicker">Demand check</span>
-                <div className="hx-demand-big">
-                  <strong>{count(b.interest)}</strong>
-                  <span>
-                    {b.interest === 1
-                      ? "person would use this"
-                      : "people would use this"}
-                  </span>
-                </div>
-                <div className="hx-demand-bar" aria-hidden>
-                  <i
-                    style={{ width: `${Math.max(rate, b.interest ? 4 : 0)}%` }}
-                  />
-                </div>
-                <p className="small muted">
-                  {b.views > 0
-                    ? `${rate}% of ${count(b.views)} visitors said yes.`
-                    : "No visitors yet."}{" "}
-                  {mine
-                    ? "Share the link: every “I'd use this” is a signal that people want it."
-                    : "Would you use this if it were real? Tell the builder."}
-                </p>
-                {mine ? (
+            {full && (
+              <div
+                className="hx-full"
+                role="dialog"
+                aria-modal
+                aria-label="Full build"
+              >
+                <div className="hx-full-bar">
+                  <div className="grow">
+                    <strong>{b.objective ?? "Untitled build"}</strong>
+                    <span className="muted small">by {b.display_name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`hx-pill-btn ${voted ? "on" : ""}`}
+                    disabled={mine || !me.signedIn}
+                    onClick={vote}
+                    aria-pressed={voted}
+                  >
+                    <span aria-hidden>▲</span> {count(b.likes)}
+                  </button>
                   <button
                     type="button"
                     className="btn btn-small"
-                    onClick={share}
+                    onClick={() => setFull(false)}
                   >
-                    {shared ? "Link copied ✓" : "Copy share link"}
+                    Close ✕
                   </button>
-                ) : me.signedIn ? (
-                  <button
-                    type="button"
-                    className={`btn btn-small ${wanted ? "" : "btn-primary"}`}
-                    onClick={want}
-                  >
-                    {wanted ? "✓ You'd use this" : "I'd use this"}
-                  </button>
-                ) : (
-                  <SignIn small label="Sign in to say yes" />
-                )}
-              </section>
-
-              {more.length > 0 && (
-                <section className="hx-more-from">
-                  <span className="hx-kicker">More from {b.display_name}</span>
-                  {more.map((m) => (
-                    <Link
-                      key={m.id}
-                      href={`${BASE}/b/${m.id}`}
-                      className="hx-mini-card"
-                    >
-                      <Thumb html={m.html} title={m.objective ?? "Build"} />
-                      <span className="hx-mini-text">
-                        <span className="hx-mini-title">
-                          {m.objective ?? "Untitled build"}
-                        </span>
-                        <span className="muted small">
-                          ▲ {m.likes} · {count(m.views)} views
-                        </span>
-                      </span>
-                    </Link>
-                  ))}
-                  <Link href={`${BASE}/u/${b.user_id}`} className="hx-card-cta">
-                    See all of {b.display_name}&apos;s builds →
-                  </Link>
-                </section>
-              )}
-            </aside>
-          </div>
+                </div>
+                <BuildFrame
+                  html={b.html}
+                  title={`${b.display_name}'s build`}
+                  className="hx-full-frame"
+                />
+              </div>
+            )}
+          </>
         )}
         <Footer />
       </main>
