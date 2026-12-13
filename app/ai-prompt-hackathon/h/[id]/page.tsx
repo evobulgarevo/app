@@ -1,0 +1,663 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Header from "@/components/hackathon/Header";
+import SignIn from "@/components/hackathon/SignIn";
+import { supabase } from "@/lib/supabase";
+import { accessToken, useMe } from "@/lib/hackathon/useMe";
+import { useNow } from "@/lib/hackathon/useNow";
+import { BASE } from "@/lib/hackathon/base";
+import { CATEGORY_LABEL, KIND_LABEL, type Hackathon, type Player, type Prompt } from "@/lib/hackathon/types";
+import { clock, errorText, minutesLabel, paceName, promptsLabel } from "@/lib/hackathon/format";
+
+const ERROR_MARK = "[[HX_ERROR]]";
+
+export default function Room() {
+  const { id } = useParams<{ id: string }>();
+  const me = useMe();
+  const router = useRouter();
+
+  const [h, setH] = useState<Hackathon | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [myVote, setMyVote] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [{ data: hs }, { data: ps }] = await Promise.all([
+      supabase.from("hx_hackathons").select("*").eq("id", id).maybeSingle(),
+      supabase.from("hx_players").select("*").eq("hackathon_id", id).order("joined_at"),
+    ]);
+    if (!hs) {
+      setMissing(true);
+      return;
+    }
+    setH(hs as Hackathon);
+    setPlayers((ps ?? []) as Player[]);
+    // Row-level security returns only my prompts while building, everyone's after.
+    const { data: pr } = await supabase
+      .from("hx_prompts")
+      .select("*")
+      .eq("hackathon_id", id)
+      .order("n");
+    setPrompts((pr ?? []) as Prompt[]);
+    const { data: v } = await supabase.from("hx_votes").select("voter_id,target_id").eq("hackathon_id", id);
+    const mine = (v ?? []).find((x: { voter_id: string }) => x.voter_id === me.id) as
+      | { target_id: string }
+      | undefined;
+    setMyVote(mine?.target_id ?? null);
+  }, [id, me.id]);
+
+  const timer = useRef<number | null>(null);
+  useEffect(() => {
+    if (!me.signedIn) return;
+    load();
+    const refresh = () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(load, 200);
+    };
+    const ch = supabase
+      .channel(`hx-room-${id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hx_hackathons", filter: `id=eq.${id}` }, refresh)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "hx_players", filter: `hackathon_id=eq.${id}` },
+        refresh,
+      )
+      .subscribe();
+    const poll = window.setInterval(load, 10000);
+    return () => {
+      supabase.removeChannel(ch);
+      window.clearInterval(poll);
+    };
+  }, [me.signedIn, id, load]);
+
+  const now = useNow(!!h && (h.status === "live" || h.status === "voting"));
+
+  // When a deadline passes, nudge the database to move the game on.
+  const deadline = h?.status === "live" ? h.ends_at : h?.status === "voting" ? h.voting_ends_at : null;
+  const overdue = !!deadline && now >= new Date(deadline).getTime();
+  useEffect(() => {
+    if (!overdue || !h) return;
+    let stop = false;
+    const tick = async () => {
+      if (stop) return;
+      await supabase.rpc("hx_advance", { p_id: h.id });
+      load();
+    };
+    tick();
+    const t = window.setInterval(tick, 4000);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+    };
+  }, [overdue, h, load]);
+
+  const isPlayer = players.some((p) => p.user_id === me.id);
+
+  async function act(fn: () => PromiseLike<{ error: unknown }>, after?: () => void) {
+    setBusy(true);
+    setError("");
+    const { error: err } = await fn();
+    setBusy(false);
+    if (err) setError(errorText(err));
+    else {
+      after?.();
+      load();
+    }
+  }
+
+  if (me.loading) return <main className="hx-page" />;
+  if (!me.signedIn) {
+    return (
+      <main className="hx-page">
+        <Header me={me} />
+        <section className="hx-hero">
+          <h1>You have been invited to a hackathon.</h1>
+          <p>Sign in to take a seat.</p>
+          <SignIn label="Sign in with Google to join" />
+        </section>
+      </main>
+    );
+  }
+  if (missing) {
+    return (
+      <main className="hx-page">
+        <Header me={me} />
+        <section className="hx-hero">
+          <h1>That hackathon does not exist.</h1>
+          <Link className="btn" href={BASE}>
+            Back to the lobby
+          </Link>
+        </section>
+      </main>
+    );
+  }
+  if (!h) return <main className="hx-page"><Header me={me} /></main>;
+
+  return (
+    <main className="hx-page">
+      <Header me={me} />
+      <div className="hx-room-meta">
+        <Link href={BASE} className="muted">
+          ← Lobby
+        </Link>
+        <span className="hx-chip">{paceName(h.prompt_limit)}</span>
+        <span className="hx-chip">{promptsLabel(h.prompt_limit)}</span>
+        <span className="hx-chip">{minutesLabel(h.time_limit_seconds)}</span>
+        <span className="hx-chip">{h.max_players} players</span>
+        <span className="muted small">room {h.code}</span>
+      </div>
+      {error && <p className="hx-err hx-error">{error}</p>}
+
+      {h.status === "waiting" && (
+        <Waiting
+          h={h}
+          players={players}
+          meId={me.id}
+          isPlayer={isPlayer}
+          busy={busy}
+          onJoin={() => act(() => supabase.rpc("hx_join", { p_id: h.id }))}
+          onLeave={() => act(() => supabase.rpc("hx_leave", { p_id: h.id }), () => router.push(BASE))}
+        />
+      )}
+
+      {h.status === "cancelled" && (
+        <section className="hx-hero">
+          <h1>This room closed before it started.</h1>
+          <Link className="btn btn-primary" href={BASE}>
+            Find another
+          </Link>
+        </section>
+      )}
+
+      {h.status === "live" && (
+        <Live
+          h={h}
+          players={players}
+          prompts={prompts}
+          meId={me.id}
+          isPlayer={isPlayer}
+          now={now}
+          reload={load}
+        />
+      )}
+
+      {h.status === "voting" && (
+        <Voting
+          h={h}
+          players={players}
+          prompts={prompts}
+          meId={me.id}
+          isPlayer={isPlayer}
+          myVote={myVote}
+          now={now}
+          busy={busy}
+          onVote={(target) => act(() => supabase.rpc("hx_vote", { p_id: h.id, p_target: target }))}
+        />
+      )}
+
+      {h.status === "finished" && <Results h={h} players={players} prompts={prompts} meId={me.id} />}
+    </main>
+  );
+}
+
+/* ---------------------------------------------------------------- waiting */
+
+function Waiting(props: {
+  h: Hackathon;
+  players: Player[];
+  meId: string;
+  isPlayer: boolean;
+  busy: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+}) {
+  const { h, players, meId, isPlayer, busy } = props;
+  const [copied, setCopied] = useState(false);
+  const left = h.max_players - players.length;
+
+  function copy() {
+    navigator.clipboard?.writeText(`${window.location.origin}${BASE}/h/${h.id}`).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
+  return (
+    <section className="hx-waiting">
+      <div className="hx-waiting-head">
+        <div className="pulse" aria-hidden />
+        <h1>
+          Waiting for {left} more {left === 1 ? "player" : "players"}
+        </h1>
+        <p className="muted">
+          The objective stays secret until the room is full. Then everyone gets the same random{" "}
+          {h.category === "any" ? "challenge" : CATEGORY_LABEL[h.category].toLowerCase() + " challenge"}, and the{" "}
+          {minutesLabel(h.time_limit_seconds)} clock starts.
+        </p>
+      </div>
+
+      <ul className="hx-seats">
+        {Array.from({ length: h.max_players }, (_, i) => {
+          const p = players[i];
+          return (
+            <li key={i} className={p ? "taken" : ""}>
+              {p ? (
+                <>
+                  <span className="hx-avatar">{p.display_name.slice(0, 1).toUpperCase()}</span>
+                  <span>
+                    {p.display_name}
+                    {p.user_id === meId && <span className="muted"> (you)</span>}
+                    {p.user_id === h.creator_id && <span className="muted"> · host</span>}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">Open seat</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hx-actions">
+        <button type="button" className="btn" onClick={copy}>
+          {copied ? "Link copied" : "Copy invite link"}
+        </button>
+        {isPlayer ? (
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={props.onLeave}>
+            Leave room
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary" disabled={busy || left <= 0} onClick={props.onJoin}>
+            Take a seat
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- live */
+
+function Objective({ h }: { h: Hackathon }) {
+  return (
+    <div className="hx-objective">
+      <span className="hx-chip hx-chip-accent">{KIND_LABEL[h.objective_kind ?? ""] ?? "Objective"}</span>
+      <p>{h.objective}</p>
+    </div>
+  );
+}
+
+function Timer({ until, now, label }: { until: string | null; now: number; label: string }) {
+  const ms = until ? new Date(until).getTime() - now : 0;
+  return (
+    <div className={`hx-timer ${ms < 30000 ? "low" : ""}`}>
+      <span className="muted small">{label}</span>
+      <strong>{clock(ms)}</strong>
+    </div>
+  );
+}
+
+function Preview({ html, title }: { html: string | null; title: string }) {
+  if (!html) return <div className="hx-preview empty muted">Nothing built yet.</div>;
+  // No allow-same-origin: the page can run scripts but cannot touch BOFFO_ or the player's sign-in.
+  return <iframe className="hx-preview" title={title} sandbox="allow-scripts" srcDoc={html} />;
+}
+
+function Live(props: {
+  h: Hackathon;
+  players: Player[];
+  prompts: Prompt[];
+  meId: string;
+  isPlayer: boolean;
+  now: number;
+  reload: () => void;
+}) {
+  const { h, players, prompts, meId, isPlayer, now, reload } = props;
+  const mine = prompts.filter((p) => p.user_id === meId);
+  const me = players.find((p) => p.user_id === meId);
+  const used = me?.prompts_used ?? 0;
+  const left = h.prompt_limit - used;
+  const latest = [...mine].reverse().find((p) => p.status === "done")?.output_html ?? null;
+  const timeUp = !!h.ends_at && now >= new Date(h.ends_at).getTime();
+
+  const [text, setText] = useState("");
+  const [building, setBuilding] = useState(false);
+  const [streamed, setStreamed] = useState("");
+  const [err, setErr] = useState("");
+  const [view, setView] = useState<"preview" | "code">("preview");
+
+  async function submit() {
+    if (!text.trim() || building) return;
+    setBuilding(true);
+    setErr("");
+    setStreamed("");
+    try {
+      const res = await fetch(`${BASE}/api/prompt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}` },
+        body: JSON.stringify({ hackathonId: h.id, prompt: text }),
+      });
+      if (!res.ok || !res.body) {
+        const j = await res.json().catch(() => ({ error: "The build failed." }));
+        throw new Error(j.error ?? "The build failed.");
+      }
+      setText("");
+      reload();
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let all = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        all += dec.decode(value, { stream: true });
+        setStreamed(all);
+      }
+      const at = all.indexOf(ERROR_MARK);
+      if (at >= 0) setErr(all.slice(at + ERROR_MARK.length).trim());
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBuilding(false);
+      setStreamed("");
+      reload();
+    }
+  }
+
+  return (
+    <div className="hx-live">
+      <div className="hx-live-top">
+        <Objective h={h} />
+        <Timer until={h.ends_at} now={now} label={timeUp ? "Time is up" : "Time left"} />
+      </div>
+
+      <div className="hx-live-grid">
+        <section className="hx-work">
+          {isPlayer ? (
+            <>
+              <div className="hx-prompt-box">
+                <div className="hx-prompt-head">
+                  <strong>
+                    {left > 0 ? `Prompt ${used + 1} of ${h.prompt_limit}` : "All prompts used"}
+                  </strong>
+                  <span className="dots" aria-label={`${left} prompts left`}>
+                    {Array.from({ length: h.prompt_limit }, (_, i) => (
+                      <i key={i} className={i < used ? "used" : ""} />
+                    ))}
+                  </span>
+                </div>
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={
+                    used === 0
+                      ? "Describe what to build. Be specific: this prompt has to count."
+                      : "Describe what to change in your current build."
+                  }
+                  maxLength={4000}
+                  rows={5}
+                  disabled={building || left <= 0 || timeUp}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+                  }}
+                />
+                <div className="hx-prompt-foot">
+                  <span className="muted small">
+                    {left > 0 ? `${left} left · Ctrl+Enter to build` : "Wait for the clock or the others to finish."}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={building || !text.trim() || left <= 0 || timeUp}
+                    onClick={submit}
+                  >
+                    {building ? "Building…" : "Build"}
+                  </button>
+                </div>
+                {err && <p className="hx-err">{err}</p>}
+              </div>
+
+              <div className="hx-tabs">
+                <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
+                  Preview
+                </button>
+                <button type="button" aria-pressed={view === "code"} onClick={() => setView("code")}>
+                  Code
+                </button>
+                {building && <span className="muted small">Building… {streamed.length.toLocaleString()} characters</span>}
+              </div>
+              {building && view === "preview" ? (
+                <pre className="hx-stream">{streamed.slice(-3000) || "Starting the build…"}</pre>
+              ) : view === "code" ? (
+                <pre className="hx-stream">{building ? streamed : latest ?? "Nothing built yet."}</pre>
+              ) : (
+                <Preview html={latest} title="Your build" />
+              )}
+
+              {mine.length > 0 && (
+                <ol className="hx-history">
+                  {mine.map((p) => (
+                    <li key={p.id}>
+                      <span className="hx-chip">#{p.n}</span>
+                      <span>{p.prompt}</span>
+                      <span className="muted small">{p.status === "building" ? "building" : "built"}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          ) : (
+            <div className="hx-spectate">
+              <h2>You are watching</h2>
+              <p className="muted">
+                Builds stay hidden until the clock stops, so nobody can copy. Come back for the vote.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <aside className="hx-players">
+          <h3>Players</h3>
+          <ul>
+            {players.map((p) => (
+              <li key={p.user_id}>
+                <span className="hx-avatar">{p.display_name.slice(0, 1).toUpperCase()}</span>
+                <span className="grow">
+                  {p.display_name}
+                  {p.user_id === meId && <span className="muted"> (you)</span>}
+                </span>
+                <span className="dots small-dots">
+                  {Array.from({ length: h.prompt_limit }, (_, i) => (
+                    <i key={i} className={i < p.prompts_used ? "used" : ""} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Ends when the clock runs out, or early once everyone has used every prompt.
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- voting */
+
+function finalBuild(prompts: Prompt[], userId: string): string | null {
+  const done = prompts.filter((p) => p.user_id === userId && p.status === "done");
+  return done.length ? done[done.length - 1].output_html : null;
+}
+
+function Entry(props: {
+  h: Hackathon;
+  player: Player;
+  prompts: Prompt[];
+  meId: string;
+  footer?: React.ReactNode;
+  badge?: React.ReactNode;
+}) {
+  const { player, prompts, meId } = props;
+  const [open, setOpen] = useState(false);
+  const html = finalBuild(prompts, player.user_id);
+  const theirs = prompts.filter((p) => p.user_id === player.user_id && p.status === "done");
+  return (
+    <article className="hx-entry">
+      <header>
+        <span className="hx-avatar">{player.display_name.slice(0, 1).toUpperCase()}</span>
+        <strong className="grow">
+          {player.display_name}
+          {player.user_id === meId && <span className="muted"> (you)</span>}
+        </strong>
+        {props.badge}
+      </header>
+      <div className="hx-entry-frame">
+        <Preview html={html} title={`${player.display_name}'s build`} />
+        {html && (
+          <button type="button" className="btn btn-small hx-expand" onClick={() => setOpen(true)}>
+            Full screen
+          </button>
+        )}
+      </div>
+      {theirs.length > 0 && (
+        <details className="hx-prompts">
+          <summary>
+            {theirs.length === 1 ? "The prompt" : `The ${theirs.length} prompts`}
+          </summary>
+          <ol>
+            {theirs.map((p) => (
+              <li key={p.id}>{p.prompt}</li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {props.footer}
+      {open && html && (
+        <div className="hx-modal" role="dialog" aria-label={`${player.display_name}'s build`}>
+          <div className="hx-modal-bar">
+            <strong>{player.display_name}</strong>
+            <button type="button" className="btn btn-small" onClick={() => setOpen(false)}>
+              Close
+            </button>
+          </div>
+          <Preview html={html} title={`${player.display_name}'s build, full screen`} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Voting(props: {
+  h: Hackathon;
+  players: Player[];
+  prompts: Prompt[];
+  meId: string;
+  isPlayer: boolean;
+  myVote: string | null;
+  now: number;
+  busy: boolean;
+  onVote: (target: string) => void;
+}) {
+  const { h, players, prompts, meId, isPlayer, myVote, now, busy, onVote } = props;
+  const entries = players.filter((p) => p.last_output_at);
+  return (
+    <div className="hx-live">
+      <div className="hx-live-top">
+        <Objective h={h} />
+        <Timer until={h.voting_ends_at} now={now} label="Voting closes in" />
+      </div>
+      <p className="hx-lede">
+        {isPlayer
+          ? myVote
+            ? `You voted for ${players.find((p) => p.user_id === myVote)?.display_name}. You can change it until voting closes.`
+            : "Pencils down. Try each build, then vote for the best one. You cannot vote for your own."
+          : "Players are voting now."}
+      </p>
+      <div className="hx-entries">
+        {entries.map((p) => (
+          <Entry
+            key={p.user_id}
+            h={h}
+            player={p}
+            prompts={prompts}
+            meId={meId}
+            badge={myVote === p.user_id ? <span className="hx-chip hx-chip-accent">Your vote</span> : undefined}
+            footer={
+              isPlayer && p.user_id !== meId ? (
+                <button
+                  type="button"
+                  className={`btn ${myVote === p.user_id ? "" : "btn-primary"}`}
+                  disabled={busy || myVote === p.user_id}
+                  onClick={() => onVote(p.user_id)}
+                >
+                  {myVote === p.user_id ? "Voted" : `Vote for ${p.display_name}`}
+                </button>
+              ) : undefined
+            }
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- results */
+
+function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[]; prompts: Prompt[]; meId: string }) {
+  const ranked = useMemo(
+    () =>
+      [...players].sort((a, b) => (a.place ?? 999) - (b.place ?? 999) || b.votes - a.votes),
+    [players],
+  );
+  const winners = ranked.filter((p) => p.place === 1);
+  const medal = (place: number | null) => (place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : "");
+
+  return (
+    <div className="hx-live">
+      <div className="hx-winner">
+        <span className="muted small">Final results</span>
+        <h1>
+          {winners.length === 0
+            ? "Nobody finished a build"
+            : winners.length === 1
+              ? `${winners[0].display_name} wins!`
+              : `${winners.map((w) => w.display_name).join(" and ")} tie for first!`}
+        </h1>
+        <p className="muted">{h.objective}</p>
+        <Link className="btn btn-primary" href={BASE}>
+          Play again
+        </Link>
+      </div>
+
+      <div className="hx-entries">
+        {ranked
+          .filter((p) => p.last_output_at)
+          .map((p) => (
+            <Entry
+              key={p.user_id}
+              h={h}
+              player={p}
+              prompts={prompts}
+              meId={meId}
+              badge={
+                <span className="hx-chip">
+                  {medal(p.place)} #{p.place} · {p.votes} {p.votes === 1 ? "vote" : "votes"}
+                </span>
+              }
+            />
+          ))}
+      </div>
+      {ranked.some((p) => !p.last_output_at) && (
+        <p className="muted small">
+          No build: {ranked.filter((p) => !p.last_output_at).map((p) => p.display_name).join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
