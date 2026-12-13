@@ -149,7 +149,7 @@ export default function Room() {
         <span className="hx-chip">{paceName(h.prompt_limit)}</span>
         <span className="hx-chip">{promptsLabel(h.prompt_limit)}</span>
         <span className="hx-chip">{minutesLabel(h.time_limit_seconds)}</span>
-        <span className="hx-chip">{h.max_players} players</span>
+        <span className="hx-chip">{h.max_players === 1 ? "Solo practice" : `${h.max_players} players`}</span>
         <span className="muted small">room {h.code}</span>
       </div>
       {error && <p className="hx-err hx-error">{error}</p>}
@@ -617,13 +617,18 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
   );
   const winners = ranked.filter((p) => p.place === 1);
   const medal = (place: number | null) => (place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : "");
+  const solo = h.max_players === 1;
 
   return (
     <div className="hx-live">
       <div className="hx-winner">
-        <span className="muted small">Final results</span>
+        <span className="muted small">{solo ? "Solo practice" : "Final results"}</span>
         <h1>
-          {winners.length === 0
+          {solo
+            ? winners.length
+              ? "Practice complete"
+              : "No build this time"
+            : winners.length === 0
             ? "Nobody finished a build"
             : winners.length === 1
               ? `${winners[0].display_name} wins!`
@@ -631,7 +636,7 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
         </h1>
         <p className="muted">{h.objective}</p>
         <Link className="btn btn-primary" href={BASE}>
-          Play again
+          {solo ? "Practice again" : "Play again"}
         </Link>
       </div>
 
@@ -646,9 +651,11 @@ function Results({ h, players, prompts, meId }: { h: Hackathon; players: Player[
               prompts={prompts}
               meId={meId}
               badge={
-                <span className="hx-chip">
-                  {medal(p.place)} #{p.place} · {p.votes} {p.votes === 1 ? "vote" : "votes"}
-                </span>
+                solo ? undefined : (
+                  <span className="hx-chip">
+                    {medal(p.place)} #{p.place} · {p.votes} {p.votes === 1 ? "vote" : "votes"}
+                  </span>
+                )
               }
             />
           ))}

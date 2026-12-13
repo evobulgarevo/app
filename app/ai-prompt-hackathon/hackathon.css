@@ -202,3 +202,7 @@
 .hx-app .hx-how span { color: var(--fg-2); }
 @media (max-width: 900px) { .hx-app .hx-how { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .hx-app .hx-how { grid-template-columns: 1fr; } }
+
+.hx-app .hx-practice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.hx-app .hx-practice-list { margin-top: 14px; }
+@media (max-width: 900px) { .hx-app .hx-practice { grid-template-columns: 1fr 1fr; } }

@@ -618,3 +618,39 @@ grant execute on function public.hx_advance(uuid) to authenticated;
 grant execute on function public.hx_reserve_prompt(uuid, text) to authenticated;
 grant execute on function public.hx_complete_prompt(text, uuid, text) to authenticated, service_role;
 grant execute on function public.hx_vote(uuid, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Solo practice (added 2026-12-13): a 1-player room starts the moment it
+-- is created and finishes without a vote.
+-- ---------------------------------------------------------------------
+alter table public.hx_hackathons drop constraint if exists hx_hackathons_max_players_check;
+alter table public.hx_hackathons add constraint hx_hackathons_max_players_check check (max_players between 1 and 20);
+
+create or replace function public.hx_create(
+  p_prompt_limit int, p_time_limit_seconds int, p_max_players int, p_category text default 'any'
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  new_id uuid;
+begin
+  if uid is null then raise exception 'Sign in first.'; end if;
+  if hx_my_active() is not null then
+    raise exception 'You are already in a hackathon. Finish or leave it first.';
+  end if;
+
+  insert into public.hx_hackathons (creator_id, prompt_limit, time_limit_seconds, max_players, category)
+  values (uid, p_prompt_limit, p_time_limit_seconds, p_max_players, coalesce(p_category, 'any'))
+  returning id into new_id;
+
+  insert into public.hx_players (hackathon_id, user_id, display_name)
+  values (new_id, uid, hx_display_name(uid));
+
+  if p_max_players = 1 then
+    perform hx_start(new_id);
+  end if;
+
+  return new_id;
+end;
+$$;
+revoke all on function public.hx_create(int, int, int, text) from public, anon;
+grant execute on function public.hx_create(int, int, int, text) to authenticated;

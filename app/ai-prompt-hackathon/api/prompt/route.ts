@@ -13,7 +13,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
-const MODEL = "claude-opus-5-5";
+// Haiku keeps each build well under a cent.
+const MODEL = "claude-haiku-5-5";
 const ERROR_MARK = "\n[[HX_ERROR]]";
 
 type Reserved = {
@@ -154,12 +155,10 @@ export async function POST(req: Request) {
           }
         } else {
           const client = new Anthropic();
-          const s = client.beta.messages.stream({
+          const s = client.messages.stream({
             model: MODEL,
             max_tokens: 32000,
-            betas: ["server-side-fallback-2026-07-01"],
-            fallbacks: "default",
-            output_config: { effort: "low" },
+            output_config: { effort: "medium" },
             system: SYSTEM,
             messages: [{ role: "user", content: userMessage(reserved, prompt) }],
           });
