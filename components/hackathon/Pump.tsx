@@ -28,12 +28,12 @@ function burst(n: number, upTo: number): Particle[] {
   return Array.from({ length: n }, () => ({
     id: ++seq,
     e: EMOJI[Math.floor(Math.random() * EMOJI.length)],
-    x: rand(0, Math.max(6, upTo - 4)),
-    y: rand(18, 82),
-    dx: rand(140, 420),
-    dy: rand(-26, 26),
+    x: Math.max(1, upTo - rand(0, 6)),
+    y: 50,
+    dx: rand(60, 280),
+    dy: rand(-46, 46),
     rot: rand(-60, 60),
-    size: rand(16, 28),
+    size: rand(14, 24),
     dur: rand(0.9, 1.6),
     delay: rand(0, 0.18),
   }));
@@ -103,7 +103,7 @@ export default function Pump(props: {
     if (mine) return;
     setError("");
     if (!signedIn) {
-      blow(8, 30);
+      blow(8, 2);
       setNudge(true);
       return;
     }
@@ -138,86 +138,30 @@ export default function Pump(props: {
     }
   }
 
-  const ambient = level === 0 ? 0 : 3 + level;
-
   return (
     <section className={`hx-pump ${max ? "is-max" : ""}`}>
-      <div className="hx-pump-head">
-        <span className="hx-kicker">Pump meter</span>
-        <span className="muted small">
-          <b>{count(total)}</b> {total === 1 ? "pump" : "pumps"} from the crowd
-          {!mine && signedIn && (
-            <>
-              {" "}
-              · yours <b>{n}</b>/{MAX}
-            </>
-          )}
-        </span>
-      </div>
-
       <button
         type="button"
         ref={bar}
-        className="hx-pump-bar"
+        className="hx-pump-btn"
         onClick={pump}
         disabled={mine || loading}
         aria-label={
-          mine
-            ? `Your build has ${total} pumps`
-            : `Pump this build, ${n} of ${MAX}`
+          mine ? `Your build has ${total} pumps` : `Pump it, ${n} of ${MAX}`
         }
       >
-        <span className="hx-pump-ticks" aria-hidden>
-          {Array.from({ length: MAX - 1 }, (_, i) => (
-            <i key={i} style={{ left: `${(i + 1) * 10}%` }} />
-          ))}
+        <span aria-hidden>{max ? "🔥" : "⚡"}</span>
+        {mine ? "Crowd heat" : max ? "Max pump!" : "Pump it"}
+      </button>
+
+      <div className="hx-pump-track" aria-hidden>
+        <span className="hx-pump-line">
+          <span
+            className="hx-pump-fill"
+            style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}
+          />
         </span>
-        <span
-          className="hx-pump-fill"
-          style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }}
-          aria-hidden
-        >
-          <span className="hx-pump-wind">
-            {Array.from({ length: ambient }, (_, i) => (
-              <span
-                key={i}
-                className={i % 3 === 0 ? "hx-pump-streak" : "hx-pump-drift"}
-                style={
-                  {
-                    "--y": `${12 + ((i * 37) % 76)}%`,
-                    "--d": `${1.6 + ((i * 7) % 10) / 8}s`,
-                    "--delay": `${-((i * 0.53) % 2.2)}s`,
-                  } as React.CSSProperties
-                }
-              >
-                {i % 3 === 0 ? "" : EMOJI[(i * 3) % EMOJI.length]}
-              </span>
-            ))}
-          </span>
-        </span>
-        <span className="hx-pump-label">
-          {mine ? (
-            <>
-              <span aria-hidden>🔥</span> Crowd heat
-            </>
-          ) : max ? (
-            <>
-              <span aria-hidden>🔥</span> Max pump!
-            </>
-          ) : n === 0 ? (
-            <>
-              <span aria-hidden>👆</span> Tap to pump it
-            </>
-          ) : (
-            <>
-              <span aria-hidden>⚡</span> Keep pumping
-            </>
-          )}
-        </span>
-        <span className="hx-pump-count" aria-hidden>
-          {mine ? `${count(total)}` : `${n}/${MAX}`}
-        </span>
-        <span className="hx-pump-sparks" aria-hidden>
+        <span className="hx-pump-sparks">
           {parts.map((p) => (
             <span
               key={p.id}
@@ -242,7 +186,20 @@ export default function Pump(props: {
             </span>
           ))}
         </span>
-      </button>
+      </div>
+
+      <span className="hx-pump-count">
+        {mine ? (
+          <>
+            <b>{count(total)}</b> {total === 1 ? "pump" : "pumps"}
+          </>
+        ) : (
+          <>
+            <b>{n}</b>/{MAX}
+            <span className="muted"> · {count(total)} total</span>
+          </>
+        )}
+      </span>
 
       {error && <p className="hx-err">{error}</p>}
       {nudge && !signedIn && (
@@ -250,12 +207,6 @@ export default function Pump(props: {
           <span className="muted small">Sign in to make your pumps count.</span>
           <SignIn small label="Sign in" />
         </div>
-      )}
-      {mine && (
-        <span className="muted small">
-          Visitors can pump your build up to 10 times each. You&apos;ll hear
-          about every max pump.
-        </span>
       )}
     </section>
   );
