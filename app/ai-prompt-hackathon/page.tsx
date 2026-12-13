@@ -204,7 +204,7 @@ export default function Lobby() {
                   </button>
                   <button type="button" className="hx-key" disabled={locked} onClick={versus}>
                     <span className="hx-key-label">{busy === "versus" ? "Finding…" : "Play someone"}</span>
-                    <span className="hx-key-sub">{waiting ? "1 vs 1 · someone is waiting" : "1 vs 1 · next free player"}</span>
+                    <span className="hx-key-sub">{waiting ? "1 vs 1 · player waiting" : "1 vs 1 · next player"}</span>
                     <span className="hx-key-go" aria-hidden>
                       →
                     </span>
@@ -243,12 +243,15 @@ export default function Lobby() {
             <div className="hx-split">
               <div className="hx-panel">
                 <div className="hx-panel-head">
-                  <h3>Open games</h3>
-                  <span className="hx-count">{others.length}</span>
+                  <div>
+                    <span className="hx-panel-kicker">Join</span>
+                    <h3>Open games</h3>
+                  </div>
+                  <span className="hx-count">{others.length} open</span>
                 </div>
                 {others.length === 0 ? (
                   <p className="muted hx-panel-empty">
-                    No open games right now. Start one and share the invite link, or try <em>Play someone</em>.
+                    No open games right now. Set up a custom game and share the link, or press <em>Play someone</em>.
                   </p>
                 ) : (
                   <ul className="hx-rows">
@@ -262,7 +265,7 @@ export default function Lobby() {
                             {CATEGORY_LABEL[r.category]} · {r.players.length}/{r.max_players} players
                           </span>
                         </span>
-                        <button type="button" className="btn btn-small" disabled={locked} onClick={() => join(r.id)}>
+                        <button type="button" className="btn btn-primary btn-small" disabled={locked} onClick={() => join(r.id)}>
                           {busy === `j-${r.id}` ? "Joining…" : "Join"}
                         </button>
                       </li>
@@ -273,17 +276,23 @@ export default function Lobby() {
 
               <div className="hx-panel">
                 <div className="hx-panel-head">
-                  <h3>Custom game</h3>
-                  {!custom && (
-                    <button type="button" className="btn btn-primary btn-small" onClick={() => setCustom(true)}>
-                      Set up
-                    </button>
-                  )}
+                  <div>
+                    <span className="hx-panel-kicker">Create</span>
+                    <h3>Custom game</h3>
+                  </div>
                 </div>
                 {!custom ? (
-                  <p className="muted hx-panel-empty">
-                    Choose the prompts, time limit, number of players and kind of challenge. Then share the link.
-                  </p>
+                  <>
+                    <p className="muted hx-panel-empty">
+                      Pick the prompts, the time limit, the players and the kind of challenge, then share the link.
+                    </p>
+                    <div className="hx-panel-foot">
+                      <button type="button" className="btn btn-primary" onClick={() => setCustom(true)}>
+                        Set up a game
+                      </button>
+                      <span className="muted small">1 to 20 players</span>
+                    </div>
+                  </>
                 ) : (
                   <div className="hx-form">
                     <Field label="Prompts each">
