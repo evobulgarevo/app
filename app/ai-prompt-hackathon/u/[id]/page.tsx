@@ -86,10 +86,7 @@ export default function ProfilePage() {
     setBuilds(list);
     setProfile((prof as Profile | null) ?? null);
     setStats({
-      name:
-        row?.display_name ??
-        list[0]?.display_name ??
-        (me.id === id ? me.name : "Builder"),
+      name: row?.display_name ?? list[0]?.display_name ?? "",
       votes: list.reduce((s, b) => s + b.likes, 0),
       builds: list.length,
       wins: list.filter((b) => b.place === 1 && b.players > 1).length,
@@ -100,12 +97,13 @@ export default function ProfilePage() {
       rank: row?.rank ?? null,
       of: ranked.length,
     });
-  }, [id, me.id, me.name]);
+  }, [id]);
 
   useEffect(() => {
-    if (!me.loading) load();
-  }, [me.loading, load]);
+    load();
+  }, [load]);
 
+  const name = stats ? stats.name || (mine ? me.name : "Builder") : null;
   const tier =
     stats?.rank && stats.rank <= 3 ? (stats.rank as 1 | 2 | 3) : null;
   const honours = stats ? honoursFor(stats) : [];
@@ -120,7 +118,7 @@ export default function ProfilePage() {
     try {
       if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
         await navigator.share({
-          title: `${stats?.name ?? "A builder"} on BOFFO_`,
+          title: `${name ?? "A builder"} on BOFFO_`,
           url,
         });
         return;
@@ -164,7 +162,7 @@ export default function ProfilePage() {
             <span
               className={`hx-avatar hx-avatar-xl ${tier ? `ring-${tier}` : ""}`}
             >
-              {(stats?.name ?? " ").slice(0, 1).toUpperCase()}
+              {(name ?? " ").slice(0, 1).toUpperCase()}
             </span>
             <div className="hx-pf-name">
               <div className="hx-pf-badges">
@@ -179,7 +177,7 @@ export default function ProfilePage() {
                   </span>
                 )}
               </div>
-              <h1>{stats?.name ?? "…"}</h1>
+              <h1>{name ?? "…"}</h1>
               <p className="hx-pf-headline">
                 {profile?.headline ??
                   (mine
@@ -384,7 +382,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {me.loading ? null : (
+        {
           <BuildGrid
             key={`${id}-${sort}`}
             sort={sort}
@@ -427,7 +425,7 @@ export default function ProfilePage() {
               )
             }
           />
-        )}
+        }
 
         {editing && (
           <ProfileEditor

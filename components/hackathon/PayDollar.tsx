@@ -134,9 +134,7 @@ export default function PayDollar(props: {
 
   const count =
     paid === 0
-      ? mine
-        ? "No one has paid yet. Share the link."
-        : "Be the first to back it with $1."
+      ? "Be the first to back it with $1."
       : `${paid} ${paid === 1 ? "person has" : "people have"} paid $1`;
 
   return (
@@ -151,7 +149,13 @@ export default function PayDollar(props: {
               : "Would you pay for this?"}
             <span aria-hidden>→</span>
           </button>
-          <span className="muted small">{count}</span>
+          {variant === "band" ? (
+            <span className="muted small">{count}</span>
+          ) : paid > 0 ? (
+            <span className="hx-paybox-count">
+              <b>{paid}</b> {paid === 1 ? "backer" : "backers"}
+            </span>
+          ) : null}
         </div>
       </div>
 

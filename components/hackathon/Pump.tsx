@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabase";
 import { count, errorText } from "@/lib/hackathon/format";
 
 const MAX = 10;
+const MEGA = 100;
+// Stage 1 fills to 10 (max pump); stage 2 refills the line from 10 to 100 (mega pump).
+const pctOf = (v: number) =>
+  v >= MAX ? ((Math.min(v, MEGA) - MAX) / (MEGA - MAX)) * 100 : (v / MAX) * 100;
 const EMOJI = ["🔥", "⚡", "🚀", "✨", "💥", "💜", "🎉", "😎", "💪", "🤩"];
 const FILL_MS = 520; // how long the line takes to reach its new length
 const CAP = 48; // most particles alive at once
@@ -49,8 +53,10 @@ export default function Pump(props: {
       .then(({ data }) => setN((data?.count as number | undefined) ?? 0));
   }, [buildId, signedIn]);
 
-  const pct = (n / MAX) * 100;
+  const pct = n >= MEGA ? 100 : pctOf(n);
   const max = n >= MAX;
+  const mega = n >= MEGA;
+  const goal = max ? MEGA : MAX;
 
   function particle(
     frames: Keyframe[],
@@ -186,21 +192,21 @@ export default function Pump(props: {
       setNudge(true);
       return;
     }
-    if (n >= MAX) {
-      rise(10, 300);
+    if (n >= MEGA) {
+      rise(12, 300);
       punch(true);
       return;
     }
-    const prev = (n / MAX) * 100;
+    const prev = pctOf(n);
     const next = n + 1;
     setN(next);
     onTotal(total + 1);
-    if (next === MAX) {
+    if (next === MAX || next === MEGA) {
       trail(prev, 100, 8);
-      rise(18, 700);
+      rise(next === MEGA ? 30 : 18, 800);
       punch(true);
     } else {
-      trail(prev, (next / MAX) * 100, 7);
+      trail(prev, pctOf(next), next > MAX ? 4 : 7);
       punch(false);
     }
     pending.current += 1;
@@ -225,17 +231,19 @@ export default function Pump(props: {
   }
 
   return (
-    <section className={`hx-pump ${max ? "is-max" : ""}`}>
+    <section
+      className={`hx-pump ${max ? "is-max" : ""} ${max && !mega ? "is-stage2" : ""} ${mega ? "is-mega" : ""}`}
+    >
       <button
         type="button"
         ref={btn}
         className="hx-pump-btn"
         onClick={pump}
         disabled={loading}
-        aria-label={`Pump it, ${n} of ${MAX}`}
+        aria-label={`Pump it, ${n} of ${goal}`}
       >
-        <span aria-hidden>{max ? "🔥" : "⚡"}</span>
-        {max ? "Max pump!" : "Pump it"}
+        <span aria-hidden>{mega ? "🚀" : max ? "🔥" : "⚡"}</span>
+        {mega ? "Mega pumped!" : max ? "Mega pump" : "Pump it"}
       </button>
 
       <div className="hx-pump-track" aria-hidden>
@@ -249,7 +257,7 @@ export default function Pump(props: {
       </div>
 
       <span className="hx-pump-count">
-        <b>{n}</b>/{MAX}
+        <b>{n}</b>/{goal}
         <span className="muted"> · {count(total)} total</span>
       </span>
 

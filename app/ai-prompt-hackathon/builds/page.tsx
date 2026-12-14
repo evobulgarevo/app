@@ -124,7 +124,8 @@ export default function Builds() {
           </div>
         )}
 
-        {me.loading ? null : view.sort === "mine" && !me.signedIn ? (
+        {me.loading && view.sort === "mine" ? null : view.sort === "mine" &&
+          !me.signedIn ? (
           <div className="hx-empty">
             <p className="muted">Sign in to see your builds.</p>
             <SignIn label="Sign in with Google" />
