@@ -284,6 +284,15 @@ function BuildPage() {
               <span className="hx-watch-kind">
                 {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
                 {upload && <span className="hx-watch-tag">Uploaded</span>}
+                {b.prompts.length > 0 && (
+                  <span className="hx-watch-tag">
+                    {b.prompts.length === 1
+                      ? "One-shot"
+                      : b.prompts.length <= 3
+                        ? `${b.prompts.length} prompts`
+                        : `Multi-prompt · ${b.prompts.length}`}
+                  </span>
+                )}
                 {tag && <span className="hx-watch-tag">{tag}</span>}
                 {event && (
                   <Link
@@ -316,45 +325,6 @@ function BuildPage() {
                 {b.objective ?? "Untitled build"}
               </h1>
               {b.tagline && <p className="hx-intro-tagline">{b.tagline}</p>}
-              <Link
-                prefetch={false}
-                href={`${BASE}/u/${b.user_id}`}
-                className="hx-watch-author"
-              >
-                <span className="hx-avatar">
-                  {b.display_name.slice(0, 1).toUpperCase()}
-                </span>
-                <span>
-                  <strong>{b.display_name}</strong>
-                  <span className="muted small">
-                    {upload
-                      ? "Uploaded"
-                      : b.practice
-                        ? "Solo practice"
-                        : `${b.players}-player game`}{" "}
-                    · {ago(b.created_at)}
-                  </span>
-                </span>
-              </Link>
-            </div>
-
-            <div className="hx-intro-stats">
-              <span>
-                <strong>{count(b.likes)}</strong>
-                {b.likes === 1 ? "vote" : "votes"}
-              </span>
-              <span>
-                <strong>{count(b.views)}</strong>
-                views
-              </span>
-              <span>
-                <strong className="hx-green">{count(b.paid ?? 0)}</strong>
-                paid $1
-              </span>
-              <span>
-                <strong>{count(comments.length)}</strong>
-                {comments.length === 1 ? "comment" : "comments"}
-              </span>
             </div>
 
             <div className="hx-intro-actions">
@@ -425,6 +395,27 @@ function BuildPage() {
               </div>
               {error && <p className="hx-err">{error}</p>}
             </div>
+            <Link
+              prefetch={false}
+              href={`${BASE}/u/${b.user_id}`}
+              className="hx-intro-by"
+            >
+              <span className="hx-avatar">
+                {b.display_name.slice(0, 1).toUpperCase()}
+              </span>
+              <span>
+                <span className="hx-intro-by-label">Built by</span>
+                <strong>{b.display_name}</strong>
+                <span className="hx-intro-by-meta">
+                  {upload
+                    ? "Uploaded"
+                    : b.practice
+                      ? "Solo practice"
+                      : `${b.players}-player game`}{" "}
+                  · {ago(b.created_at)}
+                </span>
+              </span>
+            </Link>
           </div>
 
           {hasHtml ? (
@@ -499,48 +490,22 @@ function BuildPage() {
         <StorySections build={b} mine={mine} onEdit={() => setEditing(true)} />
 
         {b.prompts.length > 0 && (
-          <section className="hx-lp-row">
-            <div className="hx-lp-row-text">
-              <span className="hx-lp-kicker">How it was built</span>
-              <h2>
-                {b.prompts.length}{" "}
-                {b.prompts.length === 1 ? "prompt" : "prompts"} to AI.
-                <span className="dim"> That&apos;s all it took.</span>
-              </h2>
-              <p className="muted">
-                Every prompt {mine ? "you" : b.display_name} wrote, in order.
-                Take the same challenge and see if you can beat it in fewer.
-              </p>
-              {canPlay && !mine && (
+          <PromptStory
+            prompts={b.prompts}
+            who={mine ? "you" : b.display_name}
+            cta={
+              canPlay && !mine ? (
                 <button
                   type="button"
                   className="hx-lp-btn ghost"
                   disabled={busy}
                   onClick={() => startFrom("hx_take_challenge")}
                 >
-                  Take this challenge
+                  Take this challenge <small>→</small>
                 </button>
-              )}
-            </div>
-            <div className="hx-lp-panel">
-              <div className="hx-lp-bar">
-                <span className="hx-window-dots" aria-hidden>
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="hx-lp-url">prompts.log</span>
-              </div>
-              <ol className="hx-lp-prompts">
-                {b.prompts.map((p, i) => (
-                  <li key={i}>
-                    <b>{String(i + 1).padStart(2, "0")}</b>
-                    <span>{p}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </section>
+              ) : null
+            }
+          />
         )}
 
         {!b.hidden && (
@@ -705,6 +670,122 @@ function PeopleCard(props: {
         </ul>
       )}
     </div>
+  );
+}
+
+// "How it was built", laid out by how many prompts it took: a single prompt
+// is a statement, two or three are steps side by side, more is a timeline.
+function PromptStory(props: {
+  prompts: string[];
+  who: string;
+  cta: React.ReactNode;
+}) {
+  const { prompts, who, cta } = props;
+  const n = prompts.length;
+  const [all, setAll] = useState(false);
+
+  if (n === 1) {
+    return (
+      <section className="hx-lp-section hx-ps hx-ps-one">
+        <span className="hx-lp-kicker">How it was built · One-shot</span>
+        <h2>
+          One prompt.
+          <span className="dim"> That&apos;s the whole build.</span>
+        </h2>
+        <blockquote className="hx-ps-quote">
+          <span aria-hidden>“</span>
+          {prompts[0]}
+          <span aria-hidden>”</span>
+        </blockquote>
+        <p className="muted">
+          Written by {who}, sent once. Think you can match it in one?
+        </p>
+        {cta}
+      </section>
+    );
+  }
+
+  if (n <= 3) {
+    return (
+      <section className="hx-lp-section hx-ps hx-ps-few">
+        <div className="hx-lp-head">
+          <span className="hx-lp-kicker">How it was built · {n} prompts</span>
+          <h2>
+            {n === 2 ? "Two" : "Three"} prompts.
+            <span className="dim"> That&apos;s all it took.</span>
+          </h2>
+        </div>
+        <ol className={`hx-ps-steps n${n}`}>
+          {prompts.map((p, i) => (
+            <li key={i}>
+              <span className="hx-ps-step">
+                <b>{String(i + 1).padStart(2, "0")}</b>
+                {i === 0
+                  ? "The idea"
+                  : i === n - 1
+                    ? "The polish"
+                    : "The build"}
+              </span>
+              <p>{p}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="hx-ps-foot">
+          <p className="muted">Every prompt {who} wrote, in order.</p>
+          {cta}
+        </div>
+      </section>
+    );
+  }
+
+  const shown = all ? prompts : prompts.slice(0, 6);
+  return (
+    <section className="hx-lp-row hx-ps hx-ps-many">
+      <div className="hx-lp-row-text hx-ps-sticky">
+        <span className="hx-lp-kicker">How it was built · Multi-prompt</span>
+        <h2>
+          {n} prompts.
+          <span className="dim"> Built step by step.</span>
+        </h2>
+        <p className="muted">
+          Every prompt {who} wrote, in order. Take the same challenge and see if
+          you can beat it in fewer.
+        </p>
+        <div className="hx-ps-meter" aria-hidden>
+          {prompts.map((_, i) => (
+            <i key={i} />
+          ))}
+        </div>
+        {cta}
+      </div>
+      <div className="hx-lp-panel">
+        <div className="hx-lp-bar">
+          <span className="hx-window-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="hx-lp-url">prompts.log · {n} entries</span>
+        </div>
+        <ol className="hx-ps-timeline">
+          {shown.map((p, i) => (
+            <li key={i}>
+              <b>{String(i + 1).padStart(2, "0")}</b>
+              <span>{p}</span>
+            </li>
+          ))}
+        </ol>
+        {n > 6 && (
+          <button
+            type="button"
+            className="hx-ps-more"
+            onClick={() => setAll((v) => !v)}
+          >
+            {all ? "Show fewer" : `Show all ${n} prompts`}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
