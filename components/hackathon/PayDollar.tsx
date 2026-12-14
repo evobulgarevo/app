@@ -7,29 +7,47 @@ import { accessToken } from "@/lib/hackathon/useMe";
 const PK = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
 // The big, slightly slanted green $1.
-export function DollarFigure({ size = "md" }: { size?: "md" | "lg" }) {
+export function DollarFigure({ size = "md" }: { size?: "md" | "lg" | "xl" }) {
   return (
     <span className={`hx-dollar hx-dollar-${size}`} aria-hidden>
-      <span className="hx-dollar-face" data-text="$1">
-        $1
-      </span>
+      <span className="hx-dollar-face">$1</span>
     </span>
   );
 }
 
-// "Would you pay for this?": a real $1 payment through Stripe that tells the
-// builder there is demand. The form opens in a dialog on the page (Stripe's
-// embedded Checkout) or, without a publishable key, on Stripe's own page.
+function cardNumber(v: string) {
+  return v
+    .replace(/\D/g, "")
+    .slice(0, 16)
+    .replace(/(.{4})/g, "$1 ")
+    .trim();
+}
+function expiry(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)} / ${d.slice(2)}` : d;
+}
+
+// "Would you pay for this?": one click opens the payment form. With Stripe's
+// publishable key set, that is Stripe's own embedded form (a real $1). Without
+// it, a preview form shows; nothing typed into it is ever sent anywhere.
 export default function PayDollar(props: {
   buildId: string;
   builder: string;
   paid: number;
   mine: boolean;
+  variant?: "band" | "inline";
 }) {
-  const { buildId, builder, paid, mine } = props;
+  const { buildId, builder, paid, mine, variant = "inline" } = props;
   const [open, setOpen] = useState(false);
-  const [stage, setStage] = useState<"intro" | "form" | "loading">("intro");
-  const [error, setError] = useState("");
+  const [stage, setStage] = useState<"form" | "stripe" | "loading">("form");
+  const [note, setNote] = useState("");
+  const [f, setF] = useState({
+    email: "",
+    card: "",
+    exp: "",
+    cvc: "",
+    name: "",
+  });
   const mount = useRef<HTMLDivElement>(null);
   const checkout = useRef<{ destroy: () => void } | null>(null);
 
@@ -48,13 +66,16 @@ export default function PayDollar(props: {
     checkout.current?.destroy();
     checkout.current = null;
     setOpen(false);
-    setStage("intro");
-    setError("");
+    setStage("form");
+    setNote("");
   }
 
-  async function start() {
-    setError("");
-    setStage("loading");
+  function openForm() {
+    setOpen(true);
+    if (PK) startStripe();
+  }
+
+  async function session(embedded: boolean) {
     const token = await accessToken();
     const res = await fetch(`${BASE}/api/pay`, {
       method: "POST",
@@ -62,76 +83,82 @@ export default function PayDollar(props: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ build_id: buildId, embedded: Boolean(PK) }),
+      body: JSON.stringify({ build_id: buildId, embedded }),
     });
     const out = (await res.json().catch(() => ({}))) as {
       url?: string;
       client_secret?: string;
       error?: string;
     };
-    if (!res.ok) {
-      setStage("intro");
-      return setError(out.error ?? "Could not start the payment.");
+    return { ok: res.ok, ...out };
+  }
+
+  async function startStripe() {
+    setStage("loading");
+    const out = await session(true);
+    if (!out.ok || !out.client_secret) {
+      setStage("form");
+      return;
     }
+    try {
+      const { loadStripe } = await import("@stripe/stripe-js");
+      const stripe = await loadStripe(PK);
+      if (!stripe) throw new Error("Stripe did not load.");
+      const secret = out.client_secret;
+      const ec = await stripe.initEmbeddedCheckout({
+        fetchClientSecret: async () => secret,
+      });
+      setStage("stripe");
+      requestAnimationFrame(() => mount.current && ec.mount(mount.current));
+      checkout.current = ec;
+    } catch {
+      setStage("form");
+    }
+  }
+
+  // The preview form: card details stay in this browser tab, never sent.
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setNote("");
+    setStage("loading");
+    const out = await session(false);
     if (out.url) {
       window.location.href = out.url;
       return;
     }
-    if (out.client_secret && PK) {
-      try {
-        const { loadStripe } = await import("@stripe/stripe-js");
-        const stripe = await loadStripe(PK);
-        if (!stripe) throw new Error("Stripe did not load.");
-        const secret = out.client_secret;
-        const ec = await stripe.initEmbeddedCheckout({
-          fetchClientSecret: async () => secret,
-        });
-        setStage("form");
-        // wait a frame so the mount point is in the DOM
-        requestAnimationFrame(() => {
-          if (mount.current) ec.mount(mount.current);
-        });
-        checkout.current = ec;
-      } catch (e) {
-        setStage("intro");
-        setError(
-          e instanceof Error ? e.message : "Could not open the payment form.",
-        );
-      }
-    }
+    setStage("form");
+    setNote(
+      "Payments aren't switched on yet, so nothing was charged. Card details never leave this page.",
+    );
   }
+
+  const count =
+    paid === 0
+      ? mine
+        ? "No one has paid yet. Share the link."
+        : "Be the first to back it with $1."
+      : `${paid} ${paid === 1 ? "person has" : "people have"} paid $1`;
 
   return (
     <>
-      <div className="hx-paybox">
-        <DollarFigure />
+      <div className={`hx-paybox ${variant === "band" ? "is-band" : ""}`}>
+        <DollarFigure size={variant === "band" ? "xl" : "md"} />
         <div className="hx-paybox-text">
-          {mine ? (
-            <strong>Is there demand?</strong>
-          ) : (
-            <button
-              type="button"
-              className="hx-paybtn"
-              onClick={() => setOpen(true)}
-            >
-              Would you pay for this?
-              <span aria-hidden>→</span>
-            </button>
-          )}
-          <span className="muted small">
-            {paid === 0
-              ? mine
-                ? "Nobody has paid yet. Share the link."
-                : "Be the first to back it with $1."
-              : `${paid} ${paid === 1 ? "person has" : "people have"} paid $1`}
-          </span>
+          {variant === "band" && <h2>Would you pay for this?</h2>}
+          <button type="button" className="hx-paybtn" onClick={openForm}>
+            {variant === "band"
+              ? "Pay $1 to back it"
+              : "Would you pay for this?"}
+            <span aria-hidden>→</span>
+          </button>
+          <span className="muted small">{count}</span>
         </div>
       </div>
 
       {open && (
         <div className="hx-paymodal-back" onClick={close}>
           <div
-            className={`hx-paymodal ${stage === "form" ? "is-form" : ""}`}
+            className={`hx-paymodal ${stage === "stripe" ? "is-form" : ""}`}
             role="dialog"
             aria-modal
             aria-label="Pay $1 for this build"
@@ -145,37 +172,99 @@ export default function PayDollar(props: {
             >
               ✕
             </button>
-            {stage !== "form" ? (
-              <div className="hx-paymodal-intro">
-                <DollarFigure size="lg" />
-                <h2>Would you pay for this?</h2>
-                <p className="muted">
-                  Pay $1 to show {builder} there is real demand for this build.
-                  It&apos;s the clearest signal a builder can get, and it shows
-                  on their build and profile.
-                </p>
-                <ul className="hx-paymodal-points">
-                  <li>A real one-time $1 payment, no subscription</li>
-                  <li>Card details go to Stripe, never to this site</li>
-                </ul>
-                {error && <p className="hx-err">{error}</p>}
+            {stage === "stripe" ? (
+              <div className="hx-paymodal-form" ref={mount} />
+            ) : (
+              <form className="hx-payform" onSubmit={submit}>
+                <div className="hx-payform-head">
+                  <DollarFigure />
+                  <div>
+                    <strong>Back {builder}&apos;s build</strong>
+                    <span className="muted small">
+                      A one-time $1 that shows there&apos;s real demand.
+                    </span>
+                  </div>
+                </div>
+                <div className="hx-payform-total">
+                  <span>Total</span>
+                  <strong>$1.00</strong>
+                </div>
+                <label className="hx-payfield">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={f.email}
+                    onChange={(e) => setF({ ...f, email: e.target.value })}
+                    placeholder="you@example.com"
+                  />
+                </label>
+                <div className="hx-payfield">
+                  <span>Card information</span>
+                  <div className="hx-paycard">
+                    <input
+                      inputMode="numeric"
+                      autoComplete="cc-number"
+                      required
+                      aria-label="Card number"
+                      value={f.card}
+                      onChange={(e) =>
+                        setF({ ...f, card: cardNumber(e.target.value) })
+                      }
+                      placeholder="1234 1234 1234 1234"
+                    />
+                    <div>
+                      <input
+                        inputMode="numeric"
+                        autoComplete="cc-exp"
+                        required
+                        aria-label="Expiry"
+                        value={f.exp}
+                        onChange={(e) =>
+                          setF({ ...f, exp: expiry(e.target.value) })
+                        }
+                        placeholder="MM / YY"
+                      />
+                      <input
+                        inputMode="numeric"
+                        autoComplete="cc-csc"
+                        required
+                        aria-label="CVC"
+                        value={f.cvc}
+                        onChange={(e) =>
+                          setF({
+                            ...f,
+                            cvc: e.target.value.replace(/\D/g, "").slice(0, 4),
+                          })
+                        }
+                        placeholder="CVC"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <label className="hx-payfield">
+                  <span>Name on card</span>
+                  <input
+                    autoComplete="cc-name"
+                    required
+                    value={f.name}
+                    onChange={(e) => setF({ ...f, name: e.target.value })}
+                    placeholder="Full name"
+                  />
+                </label>
+                {note && <p className="hx-paynote">{note}</p>}
                 <button
-                  type="button"
+                  type="submit"
                   className="hx-paybtn hx-paybtn-lg"
                   disabled={stage === "loading"}
-                  onClick={start}
                 >
-                  {stage === "loading"
-                    ? "Opening the payment form…"
-                    : "Continue to pay $1"}
-                  <span aria-hidden>→</span>
+                  {stage === "loading" ? "Working…" : "Pay $1.00"}
                 </button>
                 <span className="hx-paymodal-secure">
-                  🔒 Secure payment by Stripe
+                  🔒 Payments by Stripe · one-time, no subscription
                 </span>
-              </div>
-            ) : (
-              <div className="hx-paymodal-form" ref={mount} />
+              </form>
             )}
           </div>
         </div>

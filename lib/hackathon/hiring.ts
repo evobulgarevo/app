@@ -19,7 +19,16 @@ export type Hiring = {
   code: string;
   open: boolean;
   created_at: string;
+  mode?: "hiring" | "event";
+  title?: string | null;
+  tagline?: string | null;
+  prizes?: Prize[];
+  starts_at?: string | null;
+  ends_at?: string | null;
+  website?: string | null;
+  winners?: string[];
 };
+export type Prize = { place: string; reward: string };
 export type Candidate = {
   hackathon_id: string;
   user_id: string;
@@ -94,4 +103,14 @@ export function mins(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return s ? `${m}m ${s}s` : `${m} min`;
+}
+
+export function eventStatus(
+  e: { open: boolean; starts_at: string | null; ends_at: string | null },
+  now = Date.now(),
+) {
+  if (e.starts_at && now < Date.parse(e.starts_at)) return "upcoming" as const;
+  if (!e.open || (e.ends_at && now > Date.parse(e.ends_at)))
+    return "ended" as const;
+  return "live" as const;
 }

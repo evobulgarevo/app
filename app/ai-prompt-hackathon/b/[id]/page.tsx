@@ -21,6 +21,7 @@ type Person = {
   display_name: string;
   created_at: string;
 };
+type EventRef = { code: string; title: string; company: string };
 
 export default function BuildPageRoute() {
   return (
@@ -30,8 +31,13 @@ export default function BuildPageRoute() {
   );
 }
 
-// A build's landing page: the build and its numbers up top, the pump bar, the
-// builder's story in sections, how it was built, then backers and comments.
+// "Create X. Twist: Y" reads as a two-tone headline, like boffo.ai's hero.
+function splitTitle(s: string): [string, string] {
+  const m = s.match(/^(.*?)(\s*Twist:\s*.*)$/i);
+  return m ? [m[1].trim(), m[2].trim()] : [s, ""];
+}
+
+// A build's landing page, in the boffo.ai design language.
 function BuildPage() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
@@ -43,6 +49,7 @@ function BuildPage() {
   const [payers, setPayers] = useState<Person[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [parent, setParent] = useState<Build | null>(null);
+  const [event, setEvent] = useState<EventRef | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,7 +79,7 @@ function BuildPage() {
     }
     const build = data as Build;
     setB(build);
-    const [{ data: cs }, { data: par }] = await Promise.all([
+    const [{ data: cs }, { data: par }, { data: ev }] = await Promise.all([
       supabase
         .from("hx_build_comments")
         .select("*")
@@ -85,10 +92,14 @@ function BuildPage() {
             .eq("id", build.parent_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      build.hiring_id && !build.hidden
+        ? supabase.rpc("hx_event_of", { p_hiring: build.hiring_id })
+        : Promise.resolve({ data: null }),
       loadPeople(),
     ]);
     setComments((cs ?? []) as Comment[]);
     setParent((par as Build | null) ?? null);
+    setEvent(((ev as EventRef[] | null) ?? [])[0] ?? null);
   }, [id, loadPeople]);
 
   useEffect(() => {
@@ -128,7 +139,7 @@ function BuildPage() {
     router.replace(`${BASE}/b/${id}`, { scroll: false });
   }, [search, b, me.id, router, id]);
 
-  // Count one view per visit to this page in a browser session.
+  // Count one view per visit in a browser session.
   useEffect(() => {
     if (counted.current || !b) return;
     counted.current = true;
@@ -154,17 +165,19 @@ function BuildPage() {
   async function share() {
     if (!b) return;
     const url = `${window.location.origin}${BASE}/b/${b.id}`;
-    const title = b.objective ?? "A build on BOFFO_";
     try {
       if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
-        await navigator.share({ title, url });
+        await navigator.share({
+          title: b.objective ?? "A build on BOFFO_",
+          url,
+        });
         return;
       }
       await navigator.clipboard.writeText(url);
       setShared(true);
       window.setTimeout(() => setShared(false), 2200);
     } catch {
-      /* the visitor closed the share sheet */
+      /* closed the share sheet */
     }
   }
 
@@ -215,375 +228,409 @@ function BuildPage() {
     );
   }
 
-  const mine = !!b && b.user_id === me.id;
-  const tag = b ? badge(b) : "";
-  const upload = b?.source === "upload";
-  const hasHtml = !!b && b.html.trim().length > 0;
-  const live = b?.external_url ?? null;
+  if (!b) {
+    return (
+      <>
+        <Header me={me} />
+        <main className="hx-page hx-lp" aria-busy>
+          <div className="hx-lp-hero">
+            <div
+              className="hx-card-ghost"
+              style={{ height: 180, width: "70%", margin: "0 auto" }}
+            />
+          </div>
+          <div className="hx-card-ghost" style={{ height: 420 }} />
+        </main>
+      </>
+    );
+  }
+
+  const mine = b.user_id === me.id;
+  const tag = badge(b);
+  const upload = b.source === "upload";
+  const hasHtml = b.html.trim().length > 0;
+  const live = b.external_url ?? null;
   const host = live
     ? live.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
     : "";
+  const [lead, twist] = splitTitle(b.objective ?? "Untitled build");
+  const canPlay = !upload && !(b.hiring_id && !event);
+  const stats: [string, string][] = [
+    [count(b.likes), b.likes === 1 ? "Vote" : "Votes"],
+    [count(b.views), "Views"],
+    [count(b.paid ?? 0), "Paid $1"],
+    [count(b.pumps ?? 0), "Pumps"],
+    [String(b.prompts.length), b.prompts.length === 1 ? "Prompt" : "Prompts"],
+    [count(comments.length), comments.length === 1 ? "Comment" : "Comments"],
+  ];
 
   return (
     <>
       <Header me={me} />
-      <main className="hx-page hx-intro-page">
-        {!b ? (
-          <div className="hx-intro" aria-busy>
-            <div className="hx-card-ghost hx-player-ghost" />
+      <main className="hx-page hx-lp">
+        <Link prefetch={false} href={`${BASE}/builds`} className="hx-back">
+          ← All builds
+        </Link>
+
+        {notice && (
+          <div className="hx-notice" role="status">
+            <span aria-hidden>💚</span> {notice}
+            <button
+              type="button"
+              onClick={() => setNotice("")}
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
           </div>
-        ) : (
-          <>
-            <Link prefetch={false} href={`${BASE}/builds`} className="hx-back">
-              ← All builds
-            </Link>
+        )}
 
-            {notice && (
-              <div className="hx-notice" role="status">
-                <span aria-hidden>💚</span> {notice}
-                <button
-                  type="button"
-                  onClick={() => setNotice("")}
-                  aria-label="Dismiss"
-                >
-                  ✕
-                </button>
-              </div>
+        <section className="hx-lp-hero">
+          <span className="hx-lp-kicker">
+            {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
+            {upload && <i>Uploaded</i>}
+            {tag && <i>{tag}</i>}
+            {event && (
+              <Link prefetch={false} href={`${BASE}/e/${event.code}`}>
+                {event.title} · {event.company} ↗
+              </Link>
             )}
-
-            <section className="hx-intro">
-              <div className="hx-intro-info">
-                <div className="hx-intro-head">
-                  <span className="hx-watch-kind">
-                    {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
-                    {upload && <span className="hx-watch-tag">Uploaded</span>}
-                    {tag && <span className="hx-watch-tag">{tag}</span>}
-                    {b.hiring_id && (
-                      <span className="hx-watch-tag">
-                        Hiring challenge · private
-                      </span>
-                    )}
-                    {b.hidden && !b.hiring_id && (
-                      <span className="hx-watch-tag">Hidden</span>
-                    )}
-                    {parent && (
-                      <Link
-                        prefetch={false}
-                        href={`${BASE}/b/${parent.id}`}
-                        className="hx-watch-tag"
-                      >
-                        Remix of earlier ↗
-                      </Link>
-                    )}
-                  </span>
-                  <h1
-                    className="hx-intro-title"
-                    title={b.objective ?? undefined}
-                  >
-                    {b.objective ?? "Untitled build"}
-                  </h1>
-                  {b.tagline && <p className="hx-intro-tagline">{b.tagline}</p>}
-                  <Link
-                    prefetch={false}
-                    href={`${BASE}/u/${b.user_id}`}
-                    className="hx-watch-author"
-                  >
-                    <span className="hx-avatar">
-                      {b.display_name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span>
-                      <strong>{b.display_name}</strong>
-                      <span className="muted small">
-                        {upload
-                          ? "Uploaded"
-                          : b.practice
-                            ? "Solo practice"
-                            : `${b.players}-player game`}{" "}
-                        · {ago(b.created_at)}
-                      </span>
-                    </span>
-                  </Link>
-                </div>
-
-                <div className="hx-intro-stats">
-                  <span>
-                    <strong>{count(b.likes)}</strong>
-                    {b.likes === 1 ? "vote" : "votes"}
-                  </span>
-                  <span>
-                    <strong>{count(b.views)}</strong>
-                    views
-                  </span>
-                  <span>
-                    <strong className="hx-green">{count(b.paid ?? 0)}</strong>
-                    paid $1
-                  </span>
-                  <span>
-                    <strong>{count(comments.length)}</strong>
-                    {comments.length === 1 ? "comment" : "comments"}
-                  </span>
-                </div>
-
-                <div className="hx-intro-actions">
-                  {!b.hidden && (
-                    <PayDollar
-                      buildId={b.id}
-                      builder={b.display_name}
-                      paid={b.paid ?? 0}
-                      mine={mine}
-                    />
-                  )}
-                  <div className="hx-intro-cta">
-                    {hasHtml ? (
-                      <button
-                        type="button"
-                        className="btn btn-primary hx-intro-open"
-                        onClick={() => setFull(true)}
-                      >
-                        View full build ⤢
-                      </button>
-                    ) : (
-                      live && (
-                        <a
-                          className="btn btn-primary hx-intro-open"
-                          href={live}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow ugc"
-                        >
-                          Visit {host} ↗
-                        </a>
-                      )
-                    )}
-                    {hasHtml && live && (
-                      <a
-                        className="btn hx-intro-open"
-                        href={live}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow ugc"
-                      >
-                        Live site ↗
-                      </a>
-                    )}
-                    {!upload && !b.hiring_id && (
-                      <button
-                        type="button"
-                        className="btn hx-intro-open"
-                        disabled={busy}
-                        onClick={() =>
-                          startFrom(mine ? "hx_continue" : "hx_take_challenge")
-                        }
-                      >
-                        {busy
-                          ? "Starting…"
-                          : mine
-                            ? "Keep building →"
-                            : "Take this challenge →"}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn hx-intro-open hx-intro-share"
-                      onClick={share}
-                      title="Copy the link"
-                      aria-label="Share"
-                    >
-                      {shared ? "✓" : "↗"}
-                    </button>
-                  </div>
-                  {error && <p className="hx-err">{error}</p>}
-                </div>
-              </div>
-
-              {hasHtml ? (
-                <button
-                  type="button"
-                  className="hx-intro-preview"
-                  onClick={() => setFull(true)}
-                  aria-label="View the full build"
-                >
-                  <span className="hx-intro-bar" aria-hidden>
-                    <span className="hx-window-dots">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </span>
-                  <Thumb html={b.html} title={`${b.display_name}'s build`} />
-                  <span className="hx-intro-play" aria-hidden>
-                    <span>⤢</span> View full build
-                  </span>
-                </button>
-              ) : (
+            {b.hiring_id && !event && <i>Hiring challenge · private</i>}
+            {b.hidden && !b.hiring_id && <i>Hidden</i>}
+            {parent && (
+              <Link prefetch={false} href={`${BASE}/b/${parent.id}`}>
+                Remix of earlier ↗
+              </Link>
+            )}
+          </span>
+          <h1>
+            <span>{lead}</span>
+            {twist && <span className="dim">{twist}</span>}
+          </h1>
+          <p className="hx-lp-sub">
+            {b.tagline ??
+              (upload
+                ? `Made by ${b.display_name}.`
+                : `Built with AI in ${b.prompts.length} ${b.prompts.length === 1 ? "prompt" : "prompts"} by ${b.display_name}.`)}
+          </p>
+          <div className="hx-lp-actions">
+            {hasHtml ? (
+              <button
+                type="button"
+                className="hx-lp-btn"
+                onClick={() => setFull(true)}
+              >
+                View full build <small>⤢</small>
+              </button>
+            ) : (
+              live && (
                 <a
-                  className="hx-intro-preview hx-intro-link"
-                  href={live ?? "#"}
+                  className="hx-lp-btn"
+                  href={live}
                   target="_blank"
                   rel="noopener noreferrer nofollow ugc"
                 >
-                  <span className="hx-intro-bar" aria-hidden>
-                    <span className="hx-window-dots">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="hx-intro-url">{host}</span>
-                  </span>
-                  <span className="hx-intro-linkbody">
-                    <span className="hx-intro-linkicon" aria-hidden>
-                      ↗
-                    </span>
-                    <strong>{host}</strong>
-                    <span className="muted small">
-                      Opens the live site in a new tab
-                    </span>
-                  </span>
+                  Visit {host} <small>↗</small>
                 </a>
-              )}
-            </section>
-
-            {!b.hiring_id && (
-              <Pump
-                buildId={b.id}
-                total={b.pumps ?? 0}
-                mine={mine}
-                signedIn={me.signedIn}
-                loading={me.loading}
-                onTotal={(n) =>
-                  setB((cur) => (cur ? { ...cur, pumps: n } : cur))
-                }
-              />
+              )
             )}
-
-            <StorySections
-              build={b}
-              mine={mine}
-              onEdit={() => setEditing(true)}
-            />
-
-            {b.prompts.length > 0 && (
-              <section className="hx-story-block">
-                <div className="hx-story-head">
-                  <span className="hx-kicker">How it was built</span>
-                  <h2>
-                    {b.prompts.length}{" "}
-                    {b.prompts.length === 1 ? "prompt" : "prompts"} to AI
-                  </h2>
-                </div>
-                <ol className="hx-prompt-steps">
-                  {b.prompts.map((p, i) => (
-                    <li key={i}>
-                      <b>{i + 1}</b>
-                      <span>{p}</span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
-
-            <section className="hx-story-block">
-              <div className="hx-story-head">
-                <span className="hx-kicker">The crowd</span>
-                <h2>Backers and voters</h2>
-              </div>
-              <div className="hx-crowd">
-                <PeopleCard
-                  title="Paid $1"
-                  green
-                  total={b.paid ?? 0}
-                  people={payers}
-                  me={me.id}
-                  empty={
-                    mine
-                      ? "No backers yet. Share the link."
-                      : "Nobody has paid yet. Be the first."
-                  }
-                />
-                <PeopleCard
-                  title="Voted"
-                  total={b.likes}
-                  people={voters}
-                  me={me.id}
-                  empty="No votes yet. Vote from the Builds feed."
-                />
-              </div>
-            </section>
-
-            <section className="hx-story-block hx-comments-block">
-              <div className="hx-story-head">
-                <span className="hx-kicker">Comments</span>
-                <h2>
-                  {comments.length
-                    ? `${count(comments.length)} ${comments.length === 1 ? "comment" : "comments"}`
-                    : "Say something"}
-                </h2>
-              </div>
-              <Comments
-                build={b}
-                comments={comments}
-                setComments={setComments}
-                me={me}
-                onCount={(n) => setB({ ...b, comments: n })}
-              />
-            </section>
-
-            {mine && !b.hiring_id && (
-              <div className="hx-owner-row">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() => setEditing(true)}
-                >
-                  ✎ Edit the story
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() => setHidden(!b.hidden)}
-                >
-                  {b.hidden ? "Show in the feed" : "Hide from the feed"}
-                </button>
-              </div>
-            )}
-
-            {editing && (
-              <StoryEditor
-                build={b}
-                onClose={() => setEditing(false)}
-                onSaved={(nb) => {
-                  setB(nb);
-                  setEditing(false);
-                }}
-              />
-            )}
-
-            {full && hasHtml && (
-              <div
-                className="hx-full"
-                role="dialog"
-                aria-modal
-                aria-label="Full build"
+            {hasHtml && live && (
+              <a
+                className="hx-lp-btn ghost"
+                href={live}
+                target="_blank"
+                rel="noopener noreferrer nofollow ugc"
               >
-                <div className="hx-full-bar">
-                  <div className="grow">
-                    <strong>{b.objective ?? "Untitled build"}</strong>
-                    <span className="muted small">by {b.display_name}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    onClick={() => setFull(false)}
-                  >
-                    Close ✕
-                  </button>
-                </div>
-                <BuildFrame
-                  html={b.html}
-                  title={`${b.display_name}'s build`}
-                  className="hx-full-frame"
-                />
-              </div>
+                Live site ↗
+              </a>
             )}
-          </>
+            {canPlay && (
+              <button
+                type="button"
+                className="hx-lp-btn ghost"
+                disabled={busy}
+                onClick={() =>
+                  startFrom(mine ? "hx_continue" : "hx_take_challenge")
+                }
+              >
+                {busy
+                  ? "Starting…"
+                  : mine
+                    ? "Keep building"
+                    : "Take this challenge"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="hx-lp-btn ghost icon"
+              onClick={share}
+              title="Copy the link"
+              aria-label="Share"
+            >
+              {shared ? "✓" : "↗"}
+            </button>
+          </div>
+          {error && <p className="hx-err">{error}</p>}
+          <Link
+            prefetch={false}
+            href={`${BASE}/u/${b.user_id}`}
+            className="hx-lp-author"
+          >
+            <span className="hx-avatar">
+              {b.display_name.slice(0, 1).toUpperCase()}
+            </span>
+            <strong>{b.display_name}</strong>
+            <span className="muted">
+              {upload
+                ? "Uploaded"
+                : b.practice
+                  ? "Solo"
+                  : `${b.players}-player game`}{" "}
+              · {ago(b.created_at)}
+            </span>
+          </Link>
+        </section>
+
+        {hasHtml ? (
+          <button
+            type="button"
+            className="hx-lp-window"
+            onClick={() => setFull(true)}
+            aria-label="View the full build"
+          >
+            <span className="hx-lp-bar" aria-hidden>
+              <span className="hx-window-dots">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="hx-lp-url">boffo.ai/b/{b.id.slice(0, 8)}</span>
+              <span className="hx-lp-open">⤢ Open</span>
+            </span>
+            <Thumb html={b.html} title={`${b.display_name}'s build`} />
+          </button>
+        ) : (
+          <a
+            className="hx-lp-window"
+            href={live ?? "#"}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+          >
+            <span className="hx-lp-bar" aria-hidden>
+              <span className="hx-window-dots">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="hx-lp-url">{host}</span>
+            </span>
+            <span className="hx-intro-linkbody">
+              <span className="hx-intro-linkicon" aria-hidden>
+                ↗
+              </span>
+              <strong>{host}</strong>
+              <span className="muted small">
+                Opens the live site in a new tab
+              </span>
+            </span>
+          </a>
+        )}
+
+        {!b.hidden && (
+          <div className="hx-lp-paystrip">
+            <PayDollar
+              buildId={b.id}
+              builder={b.display_name}
+              paid={b.paid ?? 0}
+              mine={mine}
+            />
+          </div>
+        )}
+
+        {!(b.hiring_id && !event) && (
+          <Pump
+            buildId={b.id}
+            total={b.pumps ?? 0}
+            mine={mine}
+            signedIn={me.signedIn}
+            loading={me.loading}
+            onTotal={(n) => setB((cur) => (cur ? { ...cur, pumps: n } : cur))}
+          />
+        )}
+
+        <section className="hx-lp-stats" aria-label="Numbers">
+          {stats.map(([n, label]) => (
+            <div key={label}>
+              <strong className={label === "Paid $1" ? "hx-green" : ""}>
+                {n}
+              </strong>
+              <span>{label}</span>
+            </div>
+          ))}
+        </section>
+
+        <StorySections build={b} mine={mine} onEdit={() => setEditing(true)} />
+
+        {b.prompts.length > 0 && (
+          <section className="hx-lp-row">
+            <div className="hx-lp-row-text">
+              <span className="hx-lp-kicker">How it was built</span>
+              <h2>
+                {b.prompts.length}{" "}
+                {b.prompts.length === 1 ? "prompt" : "prompts"} to AI.
+                <span className="dim"> That&apos;s all it took.</span>
+              </h2>
+              <p className="muted">
+                Every prompt {mine ? "you" : b.display_name} wrote, in order.
+                Take the same challenge and see if you can beat it in fewer.
+              </p>
+              {canPlay && !mine && (
+                <button
+                  type="button"
+                  className="hx-lp-btn ghost"
+                  disabled={busy}
+                  onClick={() => startFrom("hx_take_challenge")}
+                >
+                  Take this challenge
+                </button>
+              )}
+            </div>
+            <div className="hx-lp-panel">
+              <div className="hx-lp-bar">
+                <span className="hx-window-dots" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="hx-lp-url">prompts.log</span>
+              </div>
+              <ol className="hx-lp-prompts">
+                {b.prompts.map((p, i) => (
+                  <li key={i}>
+                    <b>{String(i + 1).padStart(2, "0")}</b>
+                    <span>{p}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        )}
+
+        {!b.hidden && (
+          <section className="hx-lp-payband">
+            <span className="hx-lp-kicker">Back it</span>
+            <PayDollar
+              buildId={b.id}
+              builder={b.display_name}
+              paid={b.paid ?? 0}
+              mine={mine}
+              variant="band"
+            />
+          </section>
+        )}
+
+        <section className="hx-lp-section">
+          <div className="hx-lp-head">
+            <span className="hx-lp-kicker">The crowd</span>
+            <h2>Backers and voters</h2>
+          </div>
+          <div className="hx-crowd">
+            <PeopleCard
+              title="Paid $1"
+              green
+              total={b.paid ?? 0}
+              people={payers}
+              me={me.id}
+              empty={
+                mine
+                  ? "No backers yet. Share the link."
+                  : "Nobody has paid yet. Be the first."
+              }
+            />
+            <PeopleCard
+              title="Voted"
+              total={b.likes}
+              people={voters}
+              me={me.id}
+              empty="No votes yet. Vote from the Builds feed."
+            />
+          </div>
+        </section>
+
+        <section className="hx-lp-section hx-comments-block">
+          <div className="hx-lp-head">
+            <span className="hx-lp-kicker">Comments</span>
+            <h2>
+              {comments.length
+                ? `${count(comments.length)} ${comments.length === 1 ? "comment" : "comments"}`
+                : "Say something"}
+            </h2>
+          </div>
+          <Comments
+            build={b}
+            comments={comments}
+            setComments={setComments}
+            me={me}
+            onCount={(n) => setB({ ...b, comments: n })}
+          />
+        </section>
+
+        {mine && !(b.hiring_id && !event) && (
+          <div className="hx-owner-row">
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => setEditing(true)}
+            >
+              ✎ Edit the story
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => setHidden(!b.hidden)}
+            >
+              {b.hidden ? "Show in the feed" : "Hide from the feed"}
+            </button>
+          </div>
+        )}
+
+        {editing && (
+          <StoryEditor
+            build={b}
+            onClose={() => setEditing(false)}
+            onSaved={(nb) => {
+              setB(nb);
+              setEditing(false);
+            }}
+          />
+        )}
+
+        {full && hasHtml && (
+          <div
+            className="hx-full"
+            role="dialog"
+            aria-modal
+            aria-label="Full build"
+          >
+            <div className="hx-full-bar">
+              <div className="grow">
+                <strong>{b.objective ?? "Untitled build"}</strong>
+                <span className="muted small">by {b.display_name}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => setFull(false)}
+              >
+                Close ✕
+              </button>
+            </div>
+            <BuildFrame
+              html={b.html}
+              title={`${b.display_name}'s build`}
+              className="hx-full-frame"
+            />
+          </div>
         )}
         <Footer />
       </main>

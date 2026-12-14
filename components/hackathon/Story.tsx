@@ -33,7 +33,7 @@ export function StorySections(props: {
     return (
       <section className="hx-story-empty">
         <div>
-          <span className="hx-kicker">Make it a landing page</span>
+          <span className="hx-lp-kicker">Make it a landing page</span>
           <h2>Tell people what you built</h2>
           <p className="muted">
             Add the problem, your solution, who it&apos;s for and its best
@@ -59,7 +59,7 @@ export function StorySections(props: {
       {(s.problem || s.solution || s.audience) && (
         <section className="hx-story-block hx-story-idea">
           <div className="hx-story-head">
-            <span className="hx-kicker">1.0 The idea</span>
+            <span className="hx-lp-kicker">1.0 The idea</span>
             <h2>{build.tagline || "Why this exists"}</h2>
           </div>
           <div className="hx-prd">
@@ -96,7 +96,7 @@ export function StorySections(props: {
       {features.length > 0 && (
         <section className="hx-story-block">
           <div className="hx-story-head">
-            <span className="hx-kicker">2.0 What it does</span>
+            <span className="hx-lp-kicker">2.0 What it does</span>
             <h2>
               {features.length === 1
                 ? "The key feature"
@@ -118,7 +118,7 @@ export function StorySections(props: {
       {s.cta_url && (
         <section className="hx-story-cta">
           <div>
-            <span className="hx-kicker">Try it</span>
+            <span className="hx-lp-kicker">Try it</span>
             <h2>{build.tagline || build.objective || "See it for yourself"}</h2>
           </div>
           <a

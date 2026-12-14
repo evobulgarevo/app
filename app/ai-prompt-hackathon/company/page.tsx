@@ -21,6 +21,7 @@ import {
   type Candidate,
   type Company,
   type Hiring,
+  type Prize,
   type RoleKind,
 } from "@/lib/hackathon/hiring";
 
@@ -205,6 +206,34 @@ function Pitch({
         ))}
       </section>
 
+      <section className="hx-co-partner">
+        <div>
+          <span className="hx-kicker">Partners</span>
+          <h2>Run your hackathon on BOFFO_.</h2>
+          <p className="muted">
+            Organisers, sponsors, schools and communities: host a branded,
+            public AI hackathon with your challenge, prizes and dates. Entrants
+            join with one link, every entry gets its own landing page, the crowd
+            votes, pumps and backs ideas with $1, and you pick the winners.
+          </p>
+        </div>
+        <ul>
+          <li>
+            <b>Event page</b> with your brand, challenge, prizes and a live
+            countdown
+          </li>
+          <li>
+            <b>Public entries</b> ranked by votes, with every prompt shown
+          </li>
+          <li>
+            <b>Judging</b>: score entries as a team and announce up to 3 winners
+          </li>
+          <li>
+            <b>Free trial</b>: one event, up to 25 entrants. Team: unlimited
+          </li>
+        </ul>
+      </section>
+
       <section className="hx-co-plans">
         <div className="hx-plan">
           <span className="hx-kicker">Trial</span>
@@ -246,6 +275,10 @@ function Dashboard({
   const [list, setList] = useState<Hiring[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [creating, setCreating] = useState(false);
+  const search = useSearchParams();
+  const [tab, setTab] = useState<"hiring" | "event">(
+    search.get("tab") === "events" ? "event" : "hiring",
+  );
   const [error, setError] = useState("");
   const [upgrading, setUpgrading] = useState(false);
   const [copied, setCopied] = useState("");
@@ -308,17 +341,22 @@ function Dashboard({
 
   async function copy(h: Hiring) {
     await navigator.clipboard.writeText(
-      `${window.location.origin}${BASE}/hire/${h.code}`,
+      `${window.location.origin}${BASE}/${h.mode === "event" ? "e" : "hire"}/${h.code}`,
     );
     setCopied(h.id);
     window.setTimeout(() => setCopied(""), 2000);
   }
 
+  const shown = list.filter((h) => (h.mode ?? "hiring") === tab);
+  const isEvent = tab === "event";
+
   return (
     <>
       <header className="hx-co-head">
         <div>
-          <span className="hx-kicker">Hiring hackathons</span>
+          <span className="hx-kicker">
+            {isEvent ? "Partner hackathons" : "Hiring hackathons"}
+          </span>
           <h1>
             {company.name}
             <span className={`hx-plan-badge ${company.plan}`}>
@@ -358,10 +396,26 @@ function Dashboard({
             className="btn btn-primary"
             onClick={() => setCreating(true)}
           >
-            + New challenge
+            {isEvent ? "+ New hackathon" : "+ New challenge"}
           </button>
         </div>
       </header>
+      <div className="hx-tabs hx-co-tabs" role="tablist" aria-label="Kind">
+        {(["hiring", "event"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => {
+              setTab(k);
+              setCreating(false);
+            }}
+          >
+            {k === "hiring" ? "Hiring challenges" : "Hackathons you host"}
+          </button>
+        ))}
+      </div>
       {company.plan === "trial" && (
         <p className="muted small hx-co-limit">
           Trial: {TRIAL.challenges} open challenge, up to {TRIAL.candidates}{" "}
@@ -370,7 +424,17 @@ function Dashboard({
       )}
       {error && <p className="hx-err">{error}</p>}
 
-      {creating && (
+      {creating && isEvent && (
+        <NewEvent
+          company={company}
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            load();
+          }}
+        />
+      )}
+      {creating && !isEvent && (
         <NewChallenge
           company={company}
           onClose={() => setCreating(false)}
@@ -382,42 +446,52 @@ function Dashboard({
         />
       )}
 
-      {list.length === 0 && !creating ? (
+      {shown.length === 0 && !creating ? (
         <div className="hx-empty">
-          <h2>Create your first hiring challenge</h2>
+          <h2>
+            {isEvent
+              ? "Host your first hackathon"
+              : "Create your first hiring challenge"}
+          </h2>
           <p className="muted">
-            Pick a role, set the challenge and the clock, then send candidates
-            one link.
+            {isEvent
+              ? "A branded, public hackathon page with your challenge, prizes and dates. Everyone enters with one link, entries are public, and you pick the winners."
+              : "Pick a role, set the challenge and the clock, then send candidates one link."}
           </p>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => setCreating(true)}
           >
-            + New challenge
+            {isEvent ? "+ New hackathon" : "+ New challenge"}
           </button>
         </div>
       ) : (
         <div className="hx-co-list">
-          {list.map((h) => (
+          {shown.map((h) => (
             <article
               key={h.id}
               className={`hx-co-card ${h.open ? "" : "is-closed"}`}
             >
               <div className="hx-co-card-top">
                 <span className="hx-watch-kind">
-                  {ROLE_LABEL[h.role_kind] ?? "Role"}
+                  {h.mode === "event"
+                    ? "Hackathon"
+                    : (ROLE_LABEL[h.role_kind] ?? "Role")}
                   <span className="hx-watch-tag">
                     {h.open ? "Open" : "Closed"}
                   </span>
                 </span>
                 <span className="muted small">{ago(h.created_at)}</span>
               </div>
-              <h3>{h.role_title}</h3>
+              <h3>
+                {h.mode === "event" ? (h.title ?? h.role_title) : h.role_title}
+              </h3>
               <p className="muted">{h.objective}</p>
               <div className="hx-co-meta">
                 <span>
-                  <b>{counts[h.id] ?? 0}</b> candidates
+                  <b>{counts[h.id] ?? 0}</b>{" "}
+                  {h.mode === "event" ? "entrants" : "candidates"}
                 </span>
                 <span>
                   <b>{h.prompt_limit}</b> prompts
@@ -429,7 +503,7 @@ function Dashboard({
               </div>
               <div className="hx-co-link">
                 <code>
-                  {BASE}/hire/{h.code}
+                  {BASE}/{h.mode === "event" ? "e" : "hire"}/{h.code}
                 </code>
                 <button
                   type="button"
@@ -445,8 +519,19 @@ function Dashboard({
                   className="btn btn-primary btn-small"
                   href={`${BASE}/company?c=${company.id}&h=${h.id}`}
                 >
-                  Review candidates →
+                  {h.mode === "event"
+                    ? "Entries & winners →"
+                    : "Review candidates →"}
                 </Link>
+                {h.mode === "event" && (
+                  <Link
+                    prefetch={false}
+                    className="btn btn-small"
+                    href={`${BASE}/e/${h.code}`}
+                  >
+                    Event page ↗
+                  </Link>
+                )}
                 <button
                   type="button"
                   className="btn btn-ghost btn-small"
@@ -640,6 +725,20 @@ function Review({ hiringId, company }: { hiringId: string; company: Company }) {
     else load();
   }
 
+  async function toggleWinner(uid: string) {
+    if (!h) return;
+    const cur = h.winners ?? [];
+    const next = cur.includes(uid)
+      ? cur.filter((x) => x !== uid)
+      : [...cur, uid];
+    const { error: err } = await supabase.rpc("hx_set_event_winners", {
+      p_event: h.id,
+      p_users: next,
+    });
+    if (err) setError(errorText(err));
+    else setH({ ...h, winners: next });
+  }
+
   const sorted = [...(cands ?? [])].sort(
     (a, b) => (b.score ?? 0) - (a.score ?? 0),
   );
@@ -680,6 +779,12 @@ function Review({ hiringId, company }: { hiringId: string; company: Company }) {
         <div className="hx-cand-list">
           {sorted.map((c) => (
             <CandidateRow
+              winner={
+                h?.mode === "event"
+                  ? (h.winners ?? []).includes(c.user_id)
+                  : undefined
+              }
+              onWinner={() => toggleWinner(c.user_id)}
               key={c.hackathon_id}
               c={c}
               open={open === c.hackathon_id}
@@ -700,6 +805,8 @@ function CandidateRow(props: {
   open: boolean;
   onToggle: () => void;
   onRate: (c: Candidate, score: number | null, note: string | null) => void;
+  winner?: boolean;
+  onWinner?: () => void;
 }) {
   const { c, open, onToggle, onRate } = props;
   const [note, setNote] = useState(c.my_note ?? "");
@@ -779,6 +886,15 @@ function CandidateRow(props: {
             ) : (
               <p className="muted small">No prompts yet.</p>
             )}
+            {props.winner !== undefined && (
+              <button
+                type="button"
+                className={`hx-winner-btn ${props.winner ? "on" : ""}`}
+                onClick={props.onWinner}
+              >
+                {props.winner ? "🏆 Winner" : "Mark as winner"}
+              </button>
+            )}
             <span className="hx-kicker">Your score</span>
             <div className="hx-stars" role="radiogroup" aria-label="Score">
               {[1, 2, 3, 4, 5].map((n) => (
@@ -812,5 +928,205 @@ function CandidateRow(props: {
         </div>
       )}
     </article>
+  );
+}
+
+// Host a public hackathon: a branded event page, prizes, dates, one entry link.
+function NewEvent({
+  company,
+  onClose,
+  onCreated,
+}: {
+  company: Company;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [objective, setObjective] = useState("");
+  const [brief, setBrief] = useState("");
+  const [build, setBuild] = useState("app");
+  const [prompts, setPrompts] = useState(5);
+  const [minutes, setMinutes] = useState(15);
+  const [starts, setStarts] = useState("");
+  const [ends, setEnds] = useState("");
+  const [website, setWebsite] = useState("");
+  const [prizes, setPrizes] = useState<Prize[]>([
+    { place: "1st", reward: "" },
+    { place: "2nd", reward: "" },
+    { place: "3rd", reward: "" },
+  ]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const { error: err } = await supabase.rpc("hx_create_event", {
+      p_company: company.id,
+      p_title: title,
+      p_tagline: tagline,
+      p_brief: brief,
+      p_objective: objective,
+      p_build_kind: build,
+      p_prompt_limit: prompts,
+      p_time_limit_seconds: minutes * 60,
+      p_starts: starts ? new Date(starts).toISOString() : null,
+      p_ends: ends ? new Date(ends).toISOString() : null,
+      p_prizes: prizes.filter((p) => p.reward.trim()),
+      p_website: website,
+    });
+    setBusy(false);
+    if (err) return setError(errorText(err));
+    onCreated();
+  }
+
+  return (
+    <form className="hx-co-new" onSubmit={submit}>
+      <div className="hx-sheet-head">
+        <div>
+          <span className="hx-kicker">New hackathon</span>
+          <h2>Host a hackathon on BOFFO_</h2>
+        </div>
+        <button type="button" className="btn btn-small" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <div className="hx-field-row">
+        <label className="hx-field">
+          <span>Name</span>
+          <input
+            required
+            minLength={3}
+            maxLength={80}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Spring AI Build Sprint"
+          />
+        </label>
+        <label className="hx-field">
+          <span>Tagline</span>
+          <input
+            maxLength={160}
+            value={tagline}
+            onChange={(e) => setTagline(e.target.value)}
+            placeholder="Build a climate tool in 15 minutes"
+          />
+        </label>
+      </div>
+      <label className="hx-field">
+        <span>The challenge everyone builds</span>
+        <textarea
+          required
+          rows={3}
+          minLength={10}
+          maxLength={600}
+          value={objective}
+          onChange={(e) => setObjective(e.target.value)}
+          placeholder="Build an app that helps a household cut its energy bill, with a clear before and after."
+        />
+      </label>
+      <label className="hx-field">
+        <span>About the event (optional)</span>
+        <textarea
+          rows={2}
+          maxLength={2000}
+          value={brief}
+          onChange={(e) => setBrief(e.target.value)}
+          placeholder="Who's running it, how entries are judged, anything entrants should know"
+        />
+      </label>
+      <div className="hx-field-row">
+        <label className="hx-field">
+          <span>Opens</span>
+          <input
+            type="datetime-local"
+            value={starts}
+            onChange={(e) => setStarts(e.target.value)}
+          />
+        </label>
+        <label className="hx-field">
+          <span>Closes</span>
+          <input
+            type="datetime-local"
+            value={ends}
+            onChange={(e) => setEnds(e.target.value)}
+          />
+        </label>
+        <label className="hx-field">
+          <span>They build a</span>
+          <select value={build} onChange={(e) => setBuild(e.target.value)}>
+            {Object.entries(KIND_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="hx-field-row">
+        <label className="hx-field">
+          <span>Prompts: {prompts}</span>
+          <input
+            type="range"
+            min={1}
+            max={20}
+            value={prompts}
+            onChange={(e) => setPrompts(Number(e.target.value))}
+          />
+        </label>
+        <label className="hx-field">
+          <span>Time: {minutes} min</span>
+          <input
+            type="range"
+            min={1}
+            max={60}
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <div className="hx-field">
+        <span>Prizes (optional)</span>
+        <div className="hx-feature-edit">
+          {prizes.map((p, i) => (
+            <div key={i} className="hx-prize-edit">
+              <b>{p.place}</b>
+              <input
+                maxLength={120}
+                value={p.reward}
+                onChange={(e) =>
+                  setPrizes(
+                    prizes.map((x, j) =>
+                      j === i ? { ...x, reward: e.target.value } : x,
+                    ),
+                  )
+                }
+                placeholder={
+                  i === 0 ? "$500 and a feature on our blog" : "Prize"
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      <label className="hx-field">
+        <span>Your website (optional)</span>
+        <input
+          inputMode="url"
+          maxLength={300}
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          placeholder="https://"
+        />
+      </label>
+      {error && <p className="hx-err">{error}</p>}
+      <div className="hx-sheet-foot">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? "Creating…" : "Create the hackathon →"}
+        </button>
+      </div>
+    </form>
   );
 }
