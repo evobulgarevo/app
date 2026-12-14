@@ -31,12 +31,6 @@ export default function BuildPageRoute() {
   );
 }
 
-// "Create X. Twist: Y" reads as a two-tone headline, like boffo.ai's hero.
-function splitTitle(s: string): [string, string] {
-  const m = s.match(/^(.*?)(\s*Twist:\s*.*)$/i);
-  return m ? [m[1].trim(), m[2].trim()] : [s, ""];
-}
-
 // A build's landing page, in the boffo.ai design language.
 function BuildPage() {
   const { id } = useParams<{ id: string }>();
@@ -253,7 +247,6 @@ function BuildPage() {
   const host = live
     ? live.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
     : "";
-  const [lead, twist] = splitTitle(b.objective ?? "Untitled build");
   const canPlay = !upload && !(b.hiring_id && !event);
   const stats: [string, string][] = [
     [count(b.likes), b.likes === 1 ? "Vote" : "Votes"],
@@ -267,7 +260,7 @@ function BuildPage() {
   return (
     <>
       <Header me={me} />
-      <main className="hx-page hx-lp">
+      <main className="hx-page hx-lp hx-intro-page">
         <Link prefetch={false} href={`${BASE}/builds`} className="hx-back">
           ← All builds
         </Link>
@@ -285,167 +278,201 @@ function BuildPage() {
           </div>
         )}
 
-        <section className="hx-lp-hero">
-          <span className="hx-lp-kicker">
-            {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
-            {upload && <i>Uploaded</i>}
-            {tag && <i>{tag}</i>}
-            {event && (
-              <Link prefetch={false} href={`${BASE}/e/${event.code}`}>
-                {event.title} · {event.company} ↗
-              </Link>
-            )}
-            {b.hiring_id && !event && <i>Hiring challenge · private</i>}
-            {b.hidden && !b.hiring_id && <i>Hidden</i>}
-            {parent && (
-              <Link prefetch={false} href={`${BASE}/b/${parent.id}`}>
-                Remix of earlier ↗
-              </Link>
-            )}
-          </span>
-          <h1>
-            <span>{lead}</span>
-            {twist && <span className="dim">{twist}</span>}
-          </h1>
-          <p className="hx-lp-sub">
-            {b.tagline ??
-              (upload
-                ? `Made by ${b.display_name}.`
-                : `Built with AI in ${b.prompts.length} ${b.prompts.length === 1 ? "prompt" : "prompts"} by ${b.display_name}.`)}
-          </p>
-          <div className="hx-lp-actions">
-            {hasHtml ? (
-              <button
-                type="button"
-                className="hx-lp-btn"
-                onClick={() => setFull(true)}
+        <section className="hx-intro">
+          <div className="hx-intro-info">
+            <div className="hx-intro-head">
+              <span className="hx-watch-kind">
+                {KIND_LABEL[b.objective_kind ?? ""] ?? "Build"}
+                {upload && <span className="hx-watch-tag">Uploaded</span>}
+                {tag && <span className="hx-watch-tag">{tag}</span>}
+                {event && (
+                  <Link
+                    prefetch={false}
+                    href={`${BASE}/e/${event.code}`}
+                    className="hx-watch-tag"
+                  >
+                    {event.title} ↗
+                  </Link>
+                )}
+                {b.hiring_id && !event && (
+                  <span className="hx-watch-tag">
+                    Hiring challenge · private
+                  </span>
+                )}
+                {b.hidden && !b.hiring_id && (
+                  <span className="hx-watch-tag">Hidden</span>
+                )}
+                {parent && (
+                  <Link
+                    prefetch={false}
+                    href={`${BASE}/b/${parent.id}`}
+                    className="hx-watch-tag"
+                  >
+                    Remix of earlier ↗
+                  </Link>
+                )}
+              </span>
+              <h1 className="hx-intro-title" title={b.objective ?? undefined}>
+                {b.objective ?? "Untitled build"}
+              </h1>
+              {b.tagline && <p className="hx-intro-tagline">{b.tagline}</p>}
+              <Link
+                prefetch={false}
+                href={`${BASE}/u/${b.user_id}`}
+                className="hx-watch-author"
               >
-                View full build <small>⤢</small>
-              </button>
-            ) : (
-              live && (
-                <a
-                  className="hx-lp-btn"
-                  href={live}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow ugc"
+                <span className="hx-avatar">
+                  {b.display_name.slice(0, 1).toUpperCase()}
+                </span>
+                <span>
+                  <strong>{b.display_name}</strong>
+                  <span className="muted small">
+                    {upload
+                      ? "Uploaded"
+                      : b.practice
+                        ? "Solo practice"
+                        : `${b.players}-player game`}{" "}
+                    · {ago(b.created_at)}
+                  </span>
+                </span>
+              </Link>
+            </div>
+
+            <div className="hx-intro-stats">
+              <span>
+                <strong>{count(b.likes)}</strong>
+                {b.likes === 1 ? "vote" : "votes"}
+              </span>
+              <span>
+                <strong>{count(b.views)}</strong>
+                views
+              </span>
+              <span>
+                <strong className="hx-green">{count(b.paid ?? 0)}</strong>
+                paid $1
+              </span>
+              <span>
+                <strong>{count(comments.length)}</strong>
+                {comments.length === 1 ? "comment" : "comments"}
+              </span>
+            </div>
+
+            <div className="hx-intro-actions">
+              {!b.hidden && (
+                <PayDollar
+                  buildId={b.id}
+                  builder={b.display_name}
+                  paid={b.paid ?? 0}
+                  mine={mine}
+                />
+              )}
+              <div className="hx-intro-cta">
+                {hasHtml ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary hx-intro-open"
+                    onClick={() => setFull(true)}
+                  >
+                    View full build ⤢
+                  </button>
+                ) : (
+                  live && (
+                    <a
+                      className="btn btn-primary hx-intro-open"
+                      href={live}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow ugc"
+                    >
+                      Visit {host} ↗
+                    </a>
+                  )
+                )}
+                {hasHtml && live && (
+                  <a
+                    className="btn hx-intro-open"
+                    href={live}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow ugc"
+                  >
+                    Live site ↗
+                  </a>
+                )}
+                {canPlay && (
+                  <button
+                    type="button"
+                    className="btn hx-intro-open"
+                    disabled={busy}
+                    onClick={() =>
+                      startFrom(mine ? "hx_continue" : "hx_take_challenge")
+                    }
+                  >
+                    {busy
+                      ? "Starting…"
+                      : mine
+                        ? "Keep building →"
+                        : "Take this challenge →"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn hx-intro-open hx-intro-share"
+                  onClick={share}
+                  title="Copy the link"
+                  aria-label="Share"
                 >
-                  Visit {host} <small>↗</small>
-                </a>
-              )
-            )}
-            {hasHtml && live && (
-              <a
-                className="hx-lp-btn ghost"
-                href={live}
-                target="_blank"
-                rel="noopener noreferrer nofollow ugc"
-              >
-                Live site ↗
-              </a>
-            )}
-            {canPlay && (
-              <button
-                type="button"
-                className="hx-lp-btn ghost"
-                disabled={busy}
-                onClick={() =>
-                  startFrom(mine ? "hx_continue" : "hx_take_challenge")
-                }
-              >
-                {busy
-                  ? "Starting…"
-                  : mine
-                    ? "Keep building"
-                    : "Take this challenge"}
-              </button>
-            )}
+                  {shared ? "✓" : "↗"}
+                </button>
+              </div>
+              {error && <p className="hx-err">{error}</p>}
+            </div>
+          </div>
+
+          {hasHtml ? (
             <button
               type="button"
-              className="hx-lp-btn ghost icon"
-              onClick={share}
-              title="Copy the link"
-              aria-label="Share"
+              className="hx-intro-preview"
+              onClick={() => setFull(true)}
+              aria-label="View the full build"
             >
-              {shared ? "✓" : "↗"}
+              <span className="hx-intro-bar" aria-hidden>
+                <span className="hx-window-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </span>
+              <Thumb html={b.html} title={`${b.display_name}'s build`} />
+              <span className="hx-intro-play" aria-hidden>
+                <span>⤢</span> View full build
+              </span>
             </button>
-          </div>
-          {error && <p className="hx-err">{error}</p>}
-          <Link
-            prefetch={false}
-            href={`${BASE}/u/${b.user_id}`}
-            className="hx-lp-author"
-          >
-            <span className="hx-avatar">
-              {b.display_name.slice(0, 1).toUpperCase()}
-            </span>
-            <strong>{b.display_name}</strong>
-            <span className="muted">
-              {upload
-                ? "Uploaded"
-                : b.practice
-                  ? "Solo"
-                  : `${b.players}-player game`}{" "}
-              · {ago(b.created_at)}
-            </span>
-          </Link>
+          ) : (
+            <a
+              className="hx-intro-preview hx-intro-link"
+              href={live ?? "#"}
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+            >
+              <span className="hx-intro-bar" aria-hidden>
+                <span className="hx-window-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="hx-intro-url">{host}</span>
+              </span>
+              <span className="hx-intro-linkbody">
+                <span className="hx-intro-linkicon" aria-hidden>
+                  ↗
+                </span>
+                <strong>{host}</strong>
+                <span className="muted small">
+                  Opens the live site in a new tab
+                </span>
+              </span>
+            </a>
+          )}
         </section>
-
-        {hasHtml ? (
-          <button
-            type="button"
-            className="hx-lp-window"
-            onClick={() => setFull(true)}
-            aria-label="View the full build"
-          >
-            <span className="hx-lp-bar" aria-hidden>
-              <span className="hx-window-dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="hx-lp-url">boffo.ai/b/{b.id.slice(0, 8)}</span>
-              <span className="hx-lp-open">⤢ Open</span>
-            </span>
-            <Thumb html={b.html} title={`${b.display_name}'s build`} />
-          </button>
-        ) : (
-          <a
-            className="hx-lp-window"
-            href={live ?? "#"}
-            target="_blank"
-            rel="noopener noreferrer nofollow ugc"
-          >
-            <span className="hx-lp-bar" aria-hidden>
-              <span className="hx-window-dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="hx-lp-url">{host}</span>
-            </span>
-            <span className="hx-intro-linkbody">
-              <span className="hx-intro-linkicon" aria-hidden>
-                ↗
-              </span>
-              <strong>{host}</strong>
-              <span className="muted small">
-                Opens the live site in a new tab
-              </span>
-            </span>
-          </a>
-        )}
-
-        {!b.hidden && (
-          <div className="hx-lp-paystrip">
-            <PayDollar
-              buildId={b.id}
-              builder={b.display_name}
-              paid={b.paid ?? 0}
-              mine={mine}
-            />
-          </div>
-        )}
 
         {!(b.hiring_id && !event) && (
           <Pump
