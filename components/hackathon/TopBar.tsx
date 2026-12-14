@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BASE } from "@/lib/hackathon/base";
@@ -9,55 +8,14 @@ import { ago } from "@/lib/hackathon/format";
 import type { Activity } from "@/lib/hackathon/types";
 import type { Me } from "@/lib/hackathon/useMe";
 import SignIn from "./SignIn";
+import SearchBox from "./SearchBox";
 
 // The bar along the top of every page: search in the middle, activity and
 // the account on the right.
 export default function TopBar({ me }: { me: Me }) {
-  const router = useRouter();
-  const path = usePathname() ?? "";
-  const [q, setQ] = useState("");
-
-  // On the builds page the box shows the current search.
-  useEffect(() => {
-    const read = () =>
-      setQ(new URLSearchParams(window.location.search).get("q") ?? "");
-    if (path.startsWith(`${BASE}/builds`)) read();
-    window.addEventListener("popstate", read);
-    return () => window.removeEventListener("popstate", read);
-  }, [path]);
-
-  function search(e: React.FormEvent) {
-    e.preventDefault();
-    const term = q.trim();
-    const url = term
-      ? `${BASE}/builds?q=${encodeURIComponent(term)}`
-      : `${BASE}/builds`;
-    if (path.startsWith(`${BASE}/builds`)) {
-      window.history.pushState(window.history.state, "", url);
-      window.dispatchEvent(new Event("hx-search"));
-    } else {
-      router.push(url);
-    }
-  }
-
   return (
     <div className="hx-topbar">
-      <form className="hx-topsearch" role="search" onSubmit={search}>
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="m16 16 4.5 4.5" />
-        </svg>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search builds and builders"
-          aria-label="Search builds"
-        />
-        <kbd className="hx-kbd" aria-hidden>
-          /
-        </kbd>
-      </form>
+      <SearchBox />
       <div className="hx-topbar-end">
         {me.loading ? null : me.signedIn ? (
           <>

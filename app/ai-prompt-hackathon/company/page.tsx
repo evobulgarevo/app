@@ -86,7 +86,7 @@ function CompanyPage() {
   return (
     <>
       <Header me={me} />
-      <main className="hx-page hx-company-page">
+      <main className="hx-page hx-lp hx-company-page">
         {notice && (
           <div className="hx-notice" role="status">
             <span aria-hidden>🎉</span> {notice}
@@ -146,118 +146,245 @@ function Pitch({
     onCreated(data as string);
   }
 
+  const start = signedIn ? (
+    <form className="hx-co-create" onSubmit={create}>
+      <input
+        required
+        minLength={2}
+        maxLength={80}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Your company's name"
+        aria-label="Company name"
+      />
+      <button type="submit" className="hx-lp-btn" disabled={busy}>
+        {busy ? "Creating…" : "Start free"} <small>→</small>
+      </button>
+    </form>
+  ) : (
+    <SignIn label="Sign in to start free" />
+  );
+
   return (
     <>
-      <section className="hx-co-hero">
-        <span className="hx-kicker">BOFFO_ for companies</span>
+      <section className="hx-lp-hero hx-co-top">
+        <span className="hx-lp-kicker">
+          BOFFO_ for teams<i>Hiring</i>
+          <i>Hackathons</i>
+        </span>
         <h1>
-          Hire by watching people build.
-          <span>Not by reading CVs.</span>
+          <span>Hire by watching people build.</span>
+          <span className="dim">Not by reading CVs.</span>
         </h1>
-        <p className="muted">
-          Send candidates a timed prompt hackathon for the role. Everyone gets
-          the same challenge, the same prompts and the same clock. You see what
-          they built, every prompt they wrote, and how long it took.
+        <p className="hx-lp-sub">
+          Run timed AI build challenges for candidates, or host branded
+          hackathons for your community. Same brief, same prompts, same clock,
+          and every prompt on the record.
         </p>
-        {signedIn ? (
-          <form className="hx-co-create" onSubmit={create}>
-            <input
-              required
-              minLength={2}
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your company's name"
-              aria-label="Company name"
-            />
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? "Creating…" : "Start free →"}
-            </button>
-          </form>
-        ) : (
-          <SignIn label="Sign in to start free" />
-        )}
+        <div className="hx-co-start">{start}</div>
         {error && <p className="hx-err">{error}</p>}
+        <span className="muted small">
+          Free to start · no card needed · upgrade when you need more
+        </span>
       </section>
 
-      <section className="hx-co-steps">
-        {[
-          [
-            "1.0",
-            "Pick the role",
-            "Product manager, developer, designer or AI builder. Start from a ready-made challenge or write your own.",
-          ],
-          [
-            "2.0",
-            "Send one link",
-            "Candidates sign in and get the same brief, prompts and timer. No setup, nothing to install.",
-          ],
-          [
-            "3.0",
-            "Compare the work",
-            "See each build live, every prompt, time used, then score and note them as a team.",
-          ],
-        ].map(([n, t, d]) => (
-          <article key={n} className="hx-feature">
-            <span className="hx-feature-n">{n}</span>
-            <h3>{t}</h3>
-            <p>{d}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="hx-co-partner">
+      <section className="hx-lp-stats hx-co-proof" aria-label="Why it works">
         <div>
-          <span className="hx-kicker">Partners</span>
-          <h2>Run your hackathon on BOFFO_.</h2>
+          <strong>10 min</strong>
+          <span>Per candidate</span>
+        </div>
+        <div>
+          <strong>1 link</strong>
+          <span>To invite</span>
+        </div>
+        <div>
+          <strong>100%</strong>
+          <span>Of prompts recorded</span>
+        </div>
+        <div>
+          <strong>0</strong>
+          <span>Setup for candidates</span>
+        </div>
+      </section>
+
+      <section className="hx-lp-row">
+        <div className="hx-lp-row-text">
+          <span className="hx-lp-kicker">1.0 Hiring challenges</span>
+          <h2>
+            See how they think.
+            <span className="dim"> Not how they interview.</span>
+          </h2>
           <p className="muted">
-            Organisers, sponsors, schools and communities: host a branded,
-            public AI hackathon with your challenge, prizes and dates. Entrants
-            join with one link, every entry gets its own landing page, the crowd
-            votes, pumps and backs ideas with $1, and you pick the winners.
+            Product managers, developers, designers, AI builders: pick the role,
+            start from a proven challenge, and send one link. Compare live
+            builds, every prompt and the time each took, then score as a team.
           </p>
         </div>
-        <ul>
-          <li>
-            <b>Event page</b> with your brand, challenge, prizes and a live
-            countdown
-          </li>
-          <li>
-            <b>Public entries</b> ranked by votes, with every prompt shown
-          </li>
-          <li>
-            <b>Judging</b>: score entries as a team and announce up to 3 winners
-          </li>
-          <li>
-            <b>Free trial</b>: one event, up to 25 entrants. Team: unlimited
-          </li>
-        </ul>
+        <div className="hx-lp-panel hx-co-mock">
+          <div className="hx-lp-bar">
+            <span className="hx-window-dots" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="hx-lp-url">
+              Senior Product Manager · 6 candidates
+            </span>
+          </div>
+          {[
+            ["A", "Amara K.", "4 prompts", "7m 12s", "4.8"],
+            ["J", "Jonas W.", "5 prompts", "9m 40s", "4.3"],
+            ["L", "Lina P.", "3 prompts", "6m 05s", "4.1"],
+            ["R", "Rafael M.", "5 prompts", "10m 00s", "3.6"],
+          ].map(([a, n, p, t, s]) => (
+            <div key={n} className="hx-co-mock-row">
+              <span className="hx-avatar">{a}</span>
+              <strong>{n}</strong>
+              <span>{p}</span>
+              <span>{t}</span>
+              <b>★ {s}</b>
+            </div>
+          ))}
+        </div>
       </section>
 
-      <section className="hx-co-plans">
-        <div className="hx-plan">
-          <span className="hx-kicker">Trial</span>
-          <strong>Free</strong>
-          <ul>
-            <li>{TRIAL.challenges} open hiring challenge</li>
-            <li>Up to {TRIAL.candidates} candidates per challenge</li>
-            <li>Builds, prompts and timings</li>
-            <li>Scores and notes</li>
-          </ul>
+      <section className="hx-lp-row hx-lp-row-flip">
+        <div className="hx-lp-panel hx-co-mock">
+          <div className="hx-lp-bar">
+            <span className="hx-window-dots" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="hx-lp-url">boffo.ai/e/spring-sprint</span>
+          </div>
+          <div className="hx-co-mock-event">
+            <span className="hx-lp-kicker">
+              Your company presents<i className="hx-ev-status live">● Live</i>
+            </span>
+            <strong>Spring AI Build Sprint</strong>
+            <span className="muted">Build a climate tool in 15 minutes</span>
+            <div className="hx-co-mock-prizes">
+              <span>
+                <b>1st</b> $1,000
+              </span>
+              <span>
+                <b>2nd</b> $500
+              </span>
+              <span>
+                <b>3rd</b> $250
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="hx-plan is-team">
-          <span className="hx-kicker">Team</span>
-          <strong>
-            ${TEAM_PRICE}
-            <small>/month</small>
-          </strong>
-          <ul>
-            <li>Unlimited open challenges</li>
-            <li>Unlimited candidates</li>
-            <li>Everything in Trial</li>
-            <li>Cancel any time</li>
-          </ul>
+        <div className="hx-lp-row-text">
+          <span className="hx-lp-kicker">2.0 Partner hackathons</span>
+          <h2>
+            Host a hackathon.
+            <span className="dim"> We run the rest.</span>
+          </h2>
+          <p className="muted">
+            A branded public event page with your challenge, prizes and dates.
+            Entrants join with one link, every entry becomes a landing page the
+            crowd can vote on, pump and back with $1, and you announce the
+            winners.
+          </p>
         </div>
+      </section>
+
+      <section className="hx-lp-section">
+        <div className="hx-lp-head">
+          <span className="hx-lp-kicker">3.0 How it works</span>
+          <h2>Three steps. No setup.</h2>
+        </div>
+        <div className="hx-feature-grid">
+          {[
+            [
+              "01",
+              "Create",
+              "Pick a role or write a brief. Set the prompt limit and the clock.",
+            ],
+            [
+              "02",
+              "Invite",
+              "Share one link. People sign in and start; nothing to install.",
+            ],
+            [
+              "03",
+              "Decide",
+              "Review builds, prompts and time side by side. Score, note, pick.",
+            ],
+          ].map(([n, t, d]) => (
+            <article key={n} className="hx-feature">
+              <span className="hx-feature-n">{n}</span>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="hx-lp-section" id="pricing">
+        <div className="hx-lp-head">
+          <span className="hx-lp-kicker">Pricing</span>
+          <h2>
+            Start free.
+            <span className="dim"> Upgrade when it works.</span>
+          </h2>
+        </div>
+        <div className="hx-tiers">
+          <div className="hx-tier">
+            <span className="hx-lp-kicker">Trial</span>
+            <strong>
+              $0<small>forever</small>
+            </strong>
+            <p className="muted">Try it on one real role.</p>
+            <ul>
+              <li>{TRIAL.challenges} open hiring challenge</li>
+              <li>Up to {TRIAL.candidates} candidates</li>
+              <li>1 hackathon, up to 25 entrants</li>
+              <li>Builds, prompts and timings</li>
+            </ul>
+          </div>
+          <div className="hx-tier is-featured">
+            <span className="hx-tier-flag">Most popular</span>
+            <span className="hx-lp-kicker">Team</span>
+            <strong>
+              ${TEAM_PRICE}
+              <small>/ month</small>
+            </strong>
+            <p className="muted">For teams hiring and hosting every month.</p>
+            <ul>
+              <li>Unlimited hiring challenges</li>
+              <li>Unlimited candidates</li>
+              <li>Unlimited hackathons and entrants</li>
+              <li>Team scoring, notes and winners</li>
+              <li>Cancel any time</li>
+            </ul>
+          </div>
+          <div className="hx-tier">
+            <span className="hx-lp-kicker">Enterprise</span>
+            <strong>
+              Custom<small>annual</small>
+            </strong>
+            <p className="muted">For hiring at scale and flagship events.</p>
+            <ul>
+              <li>Everything in Team</li>
+              <li>Custom challenges and branding</li>
+              <li>Priority support</li>
+              <li>Invoiced billing</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="hx-lp-payband hx-co-final">
+        <span className="hx-lp-kicker">Get started</span>
+        <h2>
+          Your next hire is one link away.
+          <span className="dim"> Start free today.</span>
+        </h2>
+        <div className="hx-co-start">{start}</div>
       </section>
     </>
   );

@@ -8,7 +8,6 @@ import { BuildGrid, Thumb } from "@/components/hackathon/Builds";
 import { Footer } from "@/components/hackathon/Chrome";
 import { Cup, Trophy } from "@/components/hackathon/Shapes";
 import { HonourRow } from "@/components/hackathon/Honours";
-import { DollarFigure } from "@/components/hackathon/PayDollar";
 import { supabase } from "@/lib/supabase";
 import { BASE } from "@/lib/hackathon/base";
 import { count, errorText } from "@/lib/hackathon/format";
@@ -152,92 +151,116 @@ export default function ProfilePage() {
     ? Math.round((todo.filter((t) => t.done).length / todo.length) * 100)
     : 0;
 
+  const lead = featured[0];
+  const rest = featured.slice(1);
+  const roles = profile?.roles ?? [];
+  const contact =
+    profile?.links?.linkedin ||
+    profile?.links?.website ||
+    profile?.links?.x ||
+    profile?.links?.github ||
+    null;
+  const proof: [string, string, string?][] = [
+    [String(stats?.builds ?? 0), stats?.builds === 1 ? "Build" : "Builds"],
+    [count(stats?.votes ?? 0), "Votes"],
+    [count(stats?.paid ?? 0), "$1 backers", "hx-green"],
+    [count(stats?.pumps ?? 0), "Pumps"],
+    [count(stats?.views ?? 0), "Views"],
+    [
+      stats?.rank ? `#${stats.rank}` : "–",
+      stats?.rank ? `of ${stats.of}` : "Rank",
+    ],
+  ];
+
   return (
     <>
       <Header me={me} />
-      <main className="hx-page hx-profile-page hx-portfolio">
-        <section className={`hx-pf-hero ${tier ? `tier-${tier}` : ""}`}>
-          <div className="hx-pf-glow" aria-hidden />
-          <div className="hx-pf-id">
-            <span
-              className={`hx-avatar hx-avatar-xl ${tier ? `ring-${tier}` : ""}`}
-            >
-              {(name ?? " ").slice(0, 1).toUpperCase()}
+      <main className="hx-page hx-lp hx-pf">
+        <section className={`hx-pf-top ${tier ? `tier-${tier}` : ""}`}>
+          <span className={`hx-pf-avatar ${tier ? `ring-${tier}` : ""}`}>
+            {(name ?? " ").slice(0, 1).toUpperCase()}
+          </span>
+          <span className="hx-lp-kicker">
+            Builder
+            {profile?.location && <i>{profile.location}</i>}
+            {tier && <i>#{tier} on the leaderboard</i>}
+          </span>
+          <h1>
+            <span>{name ?? "…"}</span>
+            <span className="dim">
+              {profile?.headline ??
+                (mine
+                  ? "Add a headline: what do you build?"
+                  : "Builds with AI on BOFFO_.")}
             </span>
-            <div className="hx-pf-name">
-              <div className="hx-pf-badges">
-                {profile?.open_to_work && (
-                  <span className="hx-open-badge">● Open to work</span>
-                )}
-                {tier && (
-                  <span
-                    className={`hx-honour t-${tier === 1 ? "gold" : tier === 2 ? "silver" : "bronze"}`}
-                  >
-                    #{tier} builder
-                  </span>
-                )}
-              </div>
-              <h1>{name ?? "…"}</h1>
-              <p className="hx-pf-headline">
-                {profile?.headline ??
-                  (mine
-                    ? "Add a headline so people know what you do."
-                    : "Builder on BOFFO_")}
-              </p>
-              <div className="hx-pf-meta">
-                {profile?.location && <span>📍 {profile.location}</span>}
-                {links.map((l) => (
-                  <a
-                    key={l.key}
-                    href={profile!.links[l.key]}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                  >
-                    {l.label} ↗
-                  </a>
-                ))}
-              </div>
-              {(profile?.roles ?? []).length > 0 && (
-                <div className="hx-pf-roles">
-                  {profile!.roles.map((r) => (
-                    <span key={r}>{r}</span>
-                  ))}
-                </div>
-              )}
-              <HonourRow list={honours} max={5} />
+          </h1>
+          {profile?.open_to_work && (
+            <span className="hx-open-badge">● Open to work</span>
+          )}
+          {profile?.bio && <p className="hx-lp-sub">{profile.bio}</p>}
+          {roles.length > 0 && (
+            <div className="hx-pf-roles">
+              {roles.map((r) => (
+                <span key={r}>{r}</span>
+              ))}
             </div>
-          </div>
-          <div className="hx-pf-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={shareProfile}
-            >
-              {copied ? "Link copied ✓" : "Share portfolio ↗"}
+          )}
+          <div className="hx-lp-actions">
+            <button type="button" className="hx-lp-btn" onClick={shareProfile}>
+              {copied ? "Link copied ✓" : "Share portfolio"} <small>↗</small>
             </button>
-            {mine && (
+            {mine ? (
               <>
                 <button
                   type="button"
-                  className="btn"
+                  className="hx-lp-btn ghost"
                   onClick={() => setEditing(true)}
                 >
-                  ✎ Edit profile
+                  Edit profile
                 </button>
-                <Link prefetch={false} className="btn" href={`${BASE}/upload`}>
-                  ⇪ Upload a build
+                <Link
+                  prefetch={false}
+                  className="hx-lp-btn ghost"
+                  href={`${BASE}/upload`}
+                >
+                  Upload a build
                 </Link>
               </>
+            ) : (
+              <a className="hx-lp-btn ghost" href="#work">
+                See the work
+              </a>
             )}
           </div>
+          {links.length > 0 && (
+            <div className="hx-pf-links">
+              {links.map((l) => (
+                <a
+                  key={l.key}
+                  href={profile!.links[l.key]}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow ugc"
+                >
+                  {l.label} ↗
+                </a>
+              ))}
+            </div>
+          )}
         </section>
 
-        {profile?.bio && <p className="hx-pf-bio">{profile.bio}</p>}
+        <section className="hx-lp-stats" aria-label="Track record">
+          {proof.map(([n, label, cls]) => (
+            <div key={label}>
+              <strong className={cls ?? ""}>{n}</strong>
+              <span>{label}</span>
+            </div>
+          ))}
+        </section>
 
         {mine && progress < 100 && (
           <section className="hx-pf-todo">
             <div>
-              <span className="hx-kicker">
+              <span className="hx-lp-kicker">
                 Portfolio strength · {progress}%
               </span>
               <span className="hx-pf-meter" aria-hidden>
@@ -265,69 +288,66 @@ export default function ProfilePage() {
           </section>
         )}
 
-        <div className="hx-pf-proof">
-          <div className={`hx-tile ${tier ? `tile-${tier}` : ""}`}>
-            <span className="hx-tile-label">Rank</span>
-            <strong>{stats?.rank ? `#${stats.rank}` : "–"}</strong>
-            <span className="muted small">
-              {stats?.rank ? `of ${stats.of} builders` : "Not ranked yet"}
-            </span>
-          </div>
-          <div className="hx-tile hx-tile-paid">
-            <span className="hx-tile-label">Backers</span>
-            <span className="hx-tile-dollar">
-              <DollarFigure />
-              <strong>× {count(stats?.paid ?? 0)}</strong>
-            </span>
-            <span className="muted small">people paid $1 for their work</span>
-          </div>
-          <div className="hx-tile">
-            <span className="hx-tile-label">Votes</span>
-            <strong>{count(stats?.votes ?? 0)}</strong>
-            <span className="muted small">
-              {count(stats?.pumps ?? 0)} pumps · {count(stats?.views ?? 0)}{" "}
-              views
-            </span>
-          </div>
-          <div className="hx-tile">
-            <span className="hx-tile-label">Builds</span>
-            <strong>{stats?.builds ?? 0}</strong>
-            <span className="muted small">
-              {builds.filter((b) => b.source === "upload").length} uploaded
-            </span>
-          </div>
-          <div className="hx-tile hx-tile-shelf">
-            <span className="hx-tile-label">Trophies</span>
-            <span className="hx-shelf-row">
-              {tier && <Trophy tier={tier} size={44} />}
-              {Array.from({ length: Math.min(stats?.wins ?? 0, 4) }, (_, k) => (
-                <Cup key={k} size={22} />
-              ))}
-              {!tier && !(stats?.wins ?? 0) && (
-                <span className="muted small">Win a game to earn one</span>
-              )}
-            </span>
-            <span className="muted small">
-              {stats?.wins ?? 0} {stats?.wins === 1 ? "game won" : "games won"}
-            </span>
-          </div>
-        </div>
-
-        {featured.length > 0 && (
-          <section className="hx-pf-featured">
-            <div className="hx-story-head">
-              <span className="hx-kicker">
-                {pinned.length ? "Pinned" : "Top work"}
+        {lead && (
+          <section className="hx-lp-row hx-pf-lead">
+            <div className="hx-lp-row-text">
+              <span className="hx-lp-kicker">
+                1.0 {pinned.length ? "Pinned work" : "Best work"}
               </span>
-              <h2>Featured work</h2>
+              <h2>{lead.objective ?? "Untitled build"}</h2>
+              {lead.tagline && <p className="muted">{lead.tagline}</p>}
+              <div className="hx-pf-card-stats">
+                <span>▲ {count(lead.likes)} votes</span>
+                <span className="hx-green">$1 × {count(lead.paid ?? 0)}</span>
+                <span>🔥 {count(lead.pumps ?? 0)}</span>
+              </div>
+              <Link
+                prefetch={false}
+                className="hx-lp-btn ghost"
+                href={`${BASE}/b/${lead.id}`}
+              >
+                Open the build
+              </Link>
             </div>
-            <div className={`hx-pf-feature-grid n-${featured.length}`}>
-              {featured.map((b, i) => (
+            <Link
+              prefetch={false}
+              href={`${BASE}/b/${lead.id}`}
+              className="hx-lp-panel hx-pf-window"
+            >
+              <span className="hx-lp-bar">
+                <span className="hx-window-dots" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="hx-lp-url">
+                  boffo.ai/b/{lead.id.slice(0, 8)}
+                </span>
+              </span>
+              {lead.html ? (
+                <Thumb html={lead.html} title={lead.objective ?? "Build"} />
+              ) : (
+                <span className="hx-pf-card-link">
+                  ↗ {(lead.external_url ?? "").replace(/^https?:\/\//, "")}
+                </span>
+              )}
+            </Link>
+          </section>
+        )}
+
+        {rest.length > 0 && (
+          <section className="hx-lp-section">
+            <div className="hx-lp-head">
+              <span className="hx-lp-kicker">2.0 Also built</span>
+              <h2>More from {name}</h2>
+            </div>
+            <div className="hx-pf-pair">
+              {rest.map((b) => (
                 <Link
                   prefetch={false}
                   key={b.id}
                   href={`${BASE}/b/${b.id}`}
-                  className={`hx-pf-card ${i === 0 ? "is-lead" : ""}`}
+                  className="hx-pf-card"
                 >
                   <span className="hx-pf-card-thumb">
                     {b.html ? (
@@ -346,9 +366,6 @@ export default function ProfilePage() {
                       )}
                     </span>
                     <strong>{b.objective ?? "Untitled build"}</strong>
-                    {b.tagline && (
-                      <span className="muted small">{b.tagline}</span>
-                    )}
                     <span className="hx-pf-card-stats">
                       <span>▲ {count(b.likes)}</span>
                       <span className="hx-green">
@@ -363,26 +380,44 @@ export default function ProfilePage() {
           </section>
         )}
 
-        <div className="hx-chips-bar">
-          <span className="hx-section-label">
-            {mine ? "All your work" : "All work"}
-          </span>
-          <div className="hx-tabs" role="tablist" aria-label="Sort">
-            {(["new", "top"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="tab"
-                aria-selected={sort === s}
-                onClick={() => setSort(s)}
-              >
-                {s === "new" ? "Latest" : "Most voted"}
-              </button>
-            ))}
-          </div>
-        </div>
+        {(honours.length > 0 || tier || (stats?.wins ?? 0) > 0) && (
+          <section className="hx-lp-section">
+            <div className="hx-lp-head">
+              <span className="hx-lp-kicker">
+                {rest.length ? "3.0" : "2.0"} Honours
+              </span>
+              <h2>Earned on BOFFO_</h2>
+            </div>
+            <div className="hx-pf-honours">
+              {tier && <Trophy tier={tier} size={64} />}
+              {Array.from({ length: Math.min(stats?.wins ?? 0, 4) }, (_, k) => (
+                <Cup key={k} size={30} />
+              ))}
+              <HonourRow list={honours} max={8} />
+            </div>
+          </section>
+        )}
 
-        {
+        <section className="hx-lp-section" id="work">
+          <div className="hx-lp-head">
+            <span className="hx-lp-kicker">The portfolio</span>
+            <h2>
+              {mine ? "All your work" : `Everything ${name ?? "they"} built`}
+            </h2>
+            <div className="hx-tabs" role="tablist" aria-label="Sort">
+              {(["new", "top"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="tab"
+                  aria-selected={sort === s}
+                  onClick={() => setSort(s)}
+                >
+                  {s === "new" ? "Latest" : "Most voted"}
+                </button>
+              ))}
+            </div>
+          </div>
           <BuildGrid
             key={`${id}-${sort}`}
             sort={sort}
@@ -425,7 +460,53 @@ export default function ProfilePage() {
               )
             }
           />
-        }
+        </section>
+
+        {!mine && (
+          <section className="hx-lp-payband hx-pf-cta">
+            <span className="hx-lp-kicker">
+              {profile?.open_to_work ? "Open to work" : "Like what you see?"}
+            </span>
+            <h2>
+              {profile?.open_to_work
+                ? `Work with ${name}.`
+                : `Back ${name}'s builds.`}
+              <span className="dim">
+                {" "}
+                {profile?.open_to_work
+                  ? "They ship with AI, fast."
+                  : "Vote, pump, or pay $1."}
+              </span>
+            </h2>
+            <div className="hx-lp-actions">
+              {profile?.open_to_work && contact ? (
+                <a
+                  className="hx-lp-btn"
+                  href={contact}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow ugc"
+                >
+                  Get in touch <small>↗</small>
+                </a>
+              ) : lead ? (
+                <Link
+                  prefetch={false}
+                  className="hx-lp-btn"
+                  href={`${BASE}/b/${lead.id}`}
+                >
+                  See the best build <small>→</small>
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                className="hx-lp-btn ghost"
+                onClick={shareProfile}
+              >
+                {copied ? "Link copied ✓" : "Share"}
+              </button>
+            </div>
+          </section>
+        )}
 
         {editing && (
           <ProfileEditor
