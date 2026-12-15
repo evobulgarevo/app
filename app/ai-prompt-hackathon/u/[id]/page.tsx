@@ -20,6 +20,7 @@ import {
   type Profile,
 } from "@/lib/hackathon/types";
 import { useMe } from "@/lib/hackathon/useMe";
+import Wire from "@/components/hackathon/Wire";
 
 type Stats = {
   name: string;
@@ -177,6 +178,7 @@ export default function ProfilePage() {
       <Header me={me} />
       <main className="hx-page hx-lp hx-pf">
         <section className={`hx-pf-top ${tier ? `tier-${tier}` : ""}`}>
+          <Wire planes={4} hot={tier ? 0 : 3} className="hx-wire-hero" />
           <span className={`hx-pf-avatar ${tier ? `ring-${tier}` : ""}`}>
             {(name ?? " ").slice(0, 1).toUpperCase()}
           </span>

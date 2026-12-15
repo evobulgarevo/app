@@ -10,6 +10,7 @@ import { count } from "@/lib/hackathon/format";
 import { KIND_LABEL } from "@/lib/hackathon/types";
 import { eventStatus, type Prize } from "@/lib/hackathon/hiring";
 import { useMe } from "@/lib/hackathon/useMe";
+import Wire from "@/components/hackathon/Wire";
 
 type Row = {
   code: string;
@@ -40,6 +41,7 @@ export default function EventsPage() {
       <Header me={me} />
       <main className="hx-page hx-lp">
         <section className="hx-lp-hero">
+          <Wire planes={3} className="hx-wire-hero" />
           <span className="hx-lp-kicker">Hackathons</span>
           <h1>
             <span>Hackathons, hosted by partners.</span>

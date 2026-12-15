@@ -14,6 +14,7 @@ import { useMe } from "@/lib/hackathon/useMe";
 import { BASE } from "@/lib/hackathon/base";
 import { CATEGORY_LABEL, type Category } from "@/lib/hackathon/types";
 import { errorText, promptsLabel } from "@/lib/hackathon/format";
+import Wire from "@/components/hackathon/Wire";
 
 // Play: the hub. Pick a mode on the left, start it on the right.
 const QUICK_SECONDS = 180;
@@ -88,7 +89,6 @@ export default function Play() {
     category: "any",
   });
   const [dialog, ask] = useConfirm();
-
 
   // The game this player is still in, if any: it blocks starting another.
   const loadActive = useCallback(async () => {
@@ -315,6 +315,7 @@ function PromptsSwitch({
 function Head({ title, line }: { title: React.ReactNode; line: string }) {
   return (
     <header className="hx-hub-head hx-rise">
+      <Wire planes={4} className="hx-wire-hero" />
       <h1 className="hx-grad">{title}</h1>
       <p className="muted">{line}</p>
     </header>

@@ -20,6 +20,7 @@ import {
 } from "@/lib/hackathon/honours";
 import type { Leader } from "@/lib/hackathon/types";
 import { useMe } from "@/lib/hackathon/useMe";
+import Wire from "@/components/hackathon/Wire";
 
 // Players ranked by the votes their builds received. The top three stand on a podium.
 export default function Leaderboard() {
@@ -59,6 +60,7 @@ export default function Leaderboard() {
       <Header me={me} />
       <main className="hx-page hx-board-page">
         <header className="hx-board-head">
+          <Wire planes={4} hot={0} className="hx-wire-hero" />
           <span className="hx-kicker">Leaderboard · Season 1</span>
           <h1>Hall of builders</h1>
           <p className="muted">

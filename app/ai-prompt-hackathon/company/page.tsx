@@ -24,6 +24,7 @@ import {
   type Prize,
   type RoleKind,
 } from "@/lib/hackathon/hiring";
+import Wire from "@/components/hackathon/Wire";
 
 export default function CompanyRoute() {
   return (
@@ -168,6 +169,7 @@ function Pitch({
   return (
     <>
       <section className="hx-lp-hero hx-co-top">
+        <Wire planes={5} hot={2} className="hx-wire-hero" />
         <span className="hx-lp-kicker">
           BOFFO_ for teams<i>Hiring</i>
           <i>Hackathons</i>

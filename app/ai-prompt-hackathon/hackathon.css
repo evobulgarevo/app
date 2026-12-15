@@ -2770,3 +2770,96 @@
   .hx-app .hx-ps-quote { padding: 32px 24px; }
   .hx-app .hx-ps-foot { flex-direction: column; }
 }
+
+/* ==========================================================================
+   Round 18: the boffo.ai language across the app. Monochrome first, more air,
+   hairline structure, glassy wire planes; colour only as a signal (accent for
+   focus and "now", green for money).
+   ========================================================================== */
+/* Wire planes */
+.hx-app .hx-wire { position: absolute; pointer-events: none; width: 360px; height: 300px; perspective: 850px; z-index: 0; }
+.hx-app .hx-wire-scene { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-38deg); }
+.hx-app .hx-wire-plane {
+  position: absolute; left: 18%; top: 18%; width: 64%; height: 64%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.008) 60%);
+  transform: translateZ(calc(var(--i) * 26px));
+}
+.hx-app .hx-wire-plane.is-hot {
+  border-color: rgba(157, 140, 255, 0.75);
+  background: linear-gradient(160deg, rgba(157, 140, 255, 0.12), rgba(157, 140, 255, 0.03) 60%);
+  box-shadow: 0 0 24px -6px rgba(157, 140, 255, 0.45);
+}
+.hx-app .hx-wire-hero { right: -40px; top: 50%; margin-top: -170px; opacity: 0.9; }
+.hx-app .hx-board-head, .hx-app .hx-hub-head, .hx-app .hx-lp-hero, .hx-app .hx-pf-top { position: relative; isolation: isolate; }
+.hx-app .hx-board-head > :not(.hx-wire), .hx-app .hx-hub-head > :not(.hx-wire), .hx-app .hx-lp-hero > :not(.hx-wire), .hx-app .hx-pf-top > :not(.hx-wire) { position: relative; z-index: 1; }
+.hx-app .hx-pf-top .hx-wire-hero { right: 0; }
+.hx-app .hx-co-top .hx-wire-hero { right: -20px; }
+@media (max-width: 1100px) { .hx-app .hx-wire-hero { opacity: 0.35; right: -160px; } }
+
+/* Type and rhythm: centred two-tone heads, mono kickers, lots of air */
+.hx-app .hx-kicker { font: 500 11px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.hx-app .hx-board-head, .hx-app .hx-hub-head { padding: 72px 0 64px; text-align: center; display: grid; justify-items: center; gap: 18px; }
+.hx-app .hx-board-head h1, .hx-app .hx-hub-head h1 { margin: 0; font-size: clamp(40px, 5vw, 64px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.02; }
+.hx-app .hx-board-head p, .hx-app .hx-hub-head p { max-width: 560px; margin: 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
+.hx-app .hx-hub-section { padding-top: 112px; }
+.hx-app .hx-board-totals { gap: 32px; font: 500 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.hx-app .hx-board-totals strong { color: var(--fg); font: 600 15px var(--sans); letter-spacing: -0.01em; margin-right: 6px; }
+
+/* Buttons: white for the main action, outlined for the rest */
+.hx-app .btn-primary { background: #f4f4f2; color: #050506; border-color: #f4f4f2; box-shadow: none; }
+.hx-app .btn-primary:hover:not(:disabled) { background: #fff; border-color: #fff; color: #050506; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08); }
+.hx-app .btn:not(.btn-primary) { background: transparent; border-color: var(--line-strong); }
+.hx-app .btn:not(.btn-primary):hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.03); }
+
+/* Leaderboard: monochrome podium, hairlines, no gold wash */
+.hx-app .hx-podium { gap: 1px; background: var(--line); border: 1px solid var(--line); align-items: end; }
+.hx-app .hx-podium-spot, .hx-app .hx-podium-spot.p1, .hx-app .hx-podium-spot.p2, .hx-app .hx-podium-spot.p3 {
+  border: 0; border-radius: 0; background: var(--bg); box-shadow: none;
+}
+.hx-app .hx-podium-spot.p1 { background: linear-gradient(180deg, rgba(157, 140, 255, 0.07), transparent 55%), var(--bg); box-shadow: inset 0 1px 0 rgba(157, 140, 255, 0.7); }
+.hx-app .hx-podium-rays { display: none; }
+.hx-app .hx-podium-spot .hx-trophy, .hx-app .hx-trophy, .hx-app .hx-cup, .hx-app .hx-cups { filter: grayscale(1) brightness(1.15) contrast(0.95); animation: none !important; }
+.hx-app .hx-podium-step, .hx-app .hx-podium-spot.p1 .hx-podium-step { color: var(--muted); background: transparent; border-top: 1px solid var(--line); font-family: var(--mono); }
+.hx-app .hx-podium-spot.p1 .hx-podium-step { color: var(--fg); }
+.hx-app .hx-podium-votes strong, .hx-app .hx-podium-spot strong { color: var(--fg); }
+.hx-app .hx-board { border-radius: 0; border-color: var(--line); background: transparent; }
+.hx-app .hx-board-row.top-1, .hx-app .hx-board-row.top-2, .hx-app .hx-board-row.top-3 { background: none; }
+.hx-app .hx-board-row { border-color: var(--line-soft); }
+.hx-app .hx-board-row:hover { background: rgba(255, 255, 255, 0.025); }
+.hx-app .hx-board-th { font: 500 10.5px var(--mono); letter-spacing: 0.14em; color: var(--faint); }
+
+/* Honour badges and tier marks go quiet: shape and label, not colour */
+.hx-app .hx-honour, .hx-app .hx-honours, .hx-app .hx-badge, .hx-app .hx-board-who .hx-honour-row { filter: grayscale(1); opacity: 0.85; }
+.hx-app .hx-pf-avatar.ring-1, .hx-app .hx-pf-avatar.ring-2, .hx-app .hx-pf-avatar.ring-3 { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0 7px rgba(255, 255, 255, 0.04); }
+.hx-app .hx-pf-avatar.ring-1 { box-shadow: 0 0 0 1px rgba(157, 140, 255, 0.8), 0 0 0 7px rgba(157, 140, 255, 0.08); }
+.hx-app .hx-pf-top::before, .hx-app .hx-pf-top.tier-1::before { background: radial-gradient(40% 50% at 50% 15%, rgba(255, 255, 255, 0.05), transparent 70%); }
+.hx-app .hx-profile-cover.tier-1 .hx-profile-cover-art, .hx-app .hx-profile-cover.tier-2 .hx-profile-cover-art, .hx-app .hx-profile-cover.tier-3 .hx-profile-cover-art { background-color: transparent; }
+
+/* Pump: calm line; colour only for the stages */
+.hx-app .hx-pump-fill { background: #e8e8e6; box-shadow: none; animation: none; }
+.hx-app .hx-pump.is-max .hx-pump-fill { background: #f4f4f2; animation: none; box-shadow: 0 0 12px rgba(255, 255, 255, 0.35); }
+.hx-app .hx-pump.is-stage2 .hx-pump-fill { background: linear-gradient(90deg, #8b7cf0, #b3a6ff); box-shadow: 0 0 12px rgba(157, 140, 255, 0.45); }
+.hx-app .hx-pump.is-mega .hx-pump-fill { background: var(--money); box-shadow: 0 0 12px rgba(62, 224, 143, 0.45); }
+.hx-app .hx-pump.is-stage2 .hx-pump-btn, .hx-app .hx-pump.is-mega .hx-pump-btn { border-color: var(--line-strong); color: var(--fg); }
+.hx-app .hx-pump.is-max { box-shadow: none; }
+
+/* Cards and panels: hairlines, no glow */
+.hx-app .hx-card, .hx-app .hx-pf-card, .hx-app .hx-ev-card { box-shadow: none; }
+.hx-app .hx-card:hover, .hx-app .hx-pf-card:hover, .hx-app .hx-ev-card:hover { box-shadow: none; border-color: rgba(255, 255, 255, 0.24); }
+.hx-app .hx-lp .hx-intro-preview { box-shadow: 0 40px 100px -50px rgba(0, 0, 0, 0.9); }
+.hx-app .hx-paybox:not(.is-band):hover { box-shadow: none; }
+.hx-app .hx-ps-quote { background: var(--panel); }
+.hx-app .hx-tier.is-featured { background: #0c0c10; box-shadow: inset 0 1px 0 rgba(157, 140, 255, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.hx-app .hx-ps-meter i { background: rgba(255, 255, 255, 0.55); }
+.hx-app .hx-ps-meter i:last-child { background: var(--accent); }
+.hx-app .hx-podium-spot.p2 .hx-podium-step, .hx-app .hx-podium-spot.p3 .hx-podium-step { color: var(--muted); background: transparent; }
+.hx-app .hx-podium-spot .hx-avatar, .hx-app .hx-board-row .hx-avatar { border-color: var(--line-strong) !important; box-shadow: none !important; color: var(--fg); }
+.hx-app .hx-podium-spot.p1 .hx-avatar { border-color: rgba(157, 140, 255, 0.8) !important; }
+.hx-app .hx-board-rank, .hx-app .hx-standing-rank { color: var(--muted); }
+.hx-app .hx-hub-head .hx-wire-hero { width: 280px; height: 230px; margin-top: -90px; opacity: 0.7; }
+.hx-app .hx-podium { background: transparent; border: 0; gap: 0; }
+.hx-app .hx-podium-spot, .hx-app .hx-podium-spot.p2, .hx-app .hx-podium-spot.p3 { border: 1px solid var(--line); }
+.hx-app .hx-podium-spot.p2 { border-right: 0; }
+.hx-app .hx-podium-spot.p3 { border-left: 0; }
+.hx-app .hx-podium-spot.p1 { border: 1px solid var(--line); border-top-color: rgba(157, 140, 255, 0.7); box-shadow: none; }
