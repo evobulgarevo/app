@@ -2812,30 +2812,6 @@
 .hx-app .btn:not(.btn-primary) { background: transparent; border-color: var(--line-strong); }
 .hx-app .btn:not(.btn-primary):hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.03); }
 
-/* Leaderboard: monochrome podium, hairlines, no gold wash */
-.hx-app .hx-podium { gap: 1px; background: var(--line); border: 1px solid var(--line); align-items: end; }
-.hx-app .hx-podium-spot, .hx-app .hx-podium-spot.p1, .hx-app .hx-podium-spot.p2, .hx-app .hx-podium-spot.p3 {
-  border: 0; border-radius: 0; background: var(--bg); box-shadow: none;
-}
-.hx-app .hx-podium-spot.p1 { background: linear-gradient(180deg, rgba(157, 140, 255, 0.07), transparent 55%), var(--bg); box-shadow: inset 0 1px 0 rgba(157, 140, 255, 0.7); }
-.hx-app .hx-podium-rays { display: none; }
-.hx-app .hx-podium-spot .hx-trophy, .hx-app .hx-trophy, .hx-app .hx-cup, .hx-app .hx-cups { filter: grayscale(1) brightness(1.15) contrast(0.95); animation: none !important; }
-.hx-app .hx-podium-step, .hx-app .hx-podium-spot.p1 .hx-podium-step { color: var(--muted); background: transparent; border-top: 1px solid var(--line); font-family: var(--mono); }
-.hx-app .hx-podium-spot.p1 .hx-podium-step { color: var(--fg); }
-.hx-app .hx-podium-votes strong, .hx-app .hx-podium-spot strong { color: var(--fg); }
-.hx-app .hx-board { border-radius: 0; border-color: var(--line); background: transparent; }
-.hx-app .hx-board-row.top-1, .hx-app .hx-board-row.top-2, .hx-app .hx-board-row.top-3 { background: none; }
-.hx-app .hx-board-row { border-color: var(--line-soft); }
-.hx-app .hx-board-row:hover { background: rgba(255, 255, 255, 0.025); }
-.hx-app .hx-board-th { font: 500 10.5px var(--mono); letter-spacing: 0.14em; color: var(--faint); }
-
-/* Honour badges and tier marks go quiet: shape and label, not colour */
-.hx-app .hx-honour, .hx-app .hx-honours, .hx-app .hx-badge, .hx-app .hx-board-who .hx-honour-row { filter: grayscale(1); opacity: 0.85; }
-.hx-app .hx-pf-avatar.ring-1, .hx-app .hx-pf-avatar.ring-2, .hx-app .hx-pf-avatar.ring-3 { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0 7px rgba(255, 255, 255, 0.04); }
-.hx-app .hx-pf-avatar.ring-1 { box-shadow: 0 0 0 1px rgba(157, 140, 255, 0.8), 0 0 0 7px rgba(157, 140, 255, 0.08); }
-.hx-app .hx-pf-top::before, .hx-app .hx-pf-top.tier-1::before { background: radial-gradient(40% 50% at 50% 15%, rgba(255, 255, 255, 0.05), transparent 70%); }
-.hx-app .hx-profile-cover.tier-1 .hx-profile-cover-art, .hx-app .hx-profile-cover.tier-2 .hx-profile-cover-art, .hx-app .hx-profile-cover.tier-3 .hx-profile-cover-art { background-color: transparent; }
-
 /* Pump: calm line; colour only for the stages */
 .hx-app .hx-pump-fill { background: #e8e8e6; box-shadow: none; animation: none; }
 .hx-app .hx-pump.is-max .hx-pump-fill { background: #f4f4f2; animation: none; box-shadow: 0 0 12px rgba(255, 255, 255, 0.35); }
@@ -2853,13 +2829,50 @@
 .hx-app .hx-tier.is-featured { background: #0c0c10; box-shadow: inset 0 1px 0 rgba(157, 140, 255, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .hx-app .hx-ps-meter i { background: rgba(255, 255, 255, 0.55); }
 .hx-app .hx-ps-meter i:last-child { background: var(--accent); }
-.hx-app .hx-podium-spot.p2 .hx-podium-step, .hx-app .hx-podium-spot.p3 .hx-podium-step { color: var(--muted); background: transparent; }
-.hx-app .hx-podium-spot .hx-avatar, .hx-app .hx-board-row .hx-avatar { border-color: var(--line-strong) !important; box-shadow: none !important; color: var(--fg); }
-.hx-app .hx-podium-spot.p1 .hx-avatar { border-color: rgba(157, 140, 255, 0.8) !important; }
-.hx-app .hx-board-rank, .hx-app .hx-standing-rank { color: var(--muted); }
 .hx-app .hx-hub-head .hx-wire-hero { width: 280px; height: 230px; margin-top: -90px; opacity: 0.7; }
-.hx-app .hx-podium { background: transparent; border: 0; gap: 0; }
-.hx-app .hx-podium-spot, .hx-app .hx-podium-spot.p2, .hx-app .hx-podium-spot.p3 { border: 1px solid var(--line); }
-.hx-app .hx-podium-spot.p2 { border-right: 0; }
-.hx-app .hx-podium-spot.p3 { border-left: 0; }
-.hx-app .hx-podium-spot.p1 { border: 1px solid var(--line); border-top-color: rgba(157, 140, 255, 0.7); box-shadow: none; }
+
+/* ==========================================================================
+   Round 19: the leaderboard keeps its gold, with more shine. Every effect is
+   transform/opacity only, so it stays smooth.
+   ========================================================================== */
+.hx-app .hx-podium-rays { display: block; animation: hx-spin 40s linear infinite !important; opacity: 0.55; will-change: transform; }
+.hx-app .hx-podium-spot.p1 { position: relative; overflow: hidden; border-color: rgba(245, 192, 74, 0.55); box-shadow: 0 -30px 80px -30px rgba(245, 192, 74, 0.55), inset 0 1px 0 rgba(255, 224, 140, 0.6); }
+.hx-app .hx-podium-spot.p1::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 230, 160, 0.12), transparent);
+  transform: skewX(-12deg); animation: hx-gold-sweep 5.5s ease-in-out infinite; will-change: transform;
+}
+@keyframes hx-gold-sweep { 0%, 55% { transform: translateX(0) skewX(-12deg); } 100% { transform: translateX(420%) skewX(-12deg); } }
+.hx-app .hx-podium-spot.p1 .hx-trophy { animation: hx-float 4s ease-in-out infinite; filter: drop-shadow(0 10px 24px rgba(245, 192, 74, 0.45)); }
+.hx-app .hx-podium-spot.p1 .hx-podium-name {
+  background: linear-gradient(90deg, #ffe7a3, #f5c04a 45%, #fff1c9 60%, #f5c04a);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hx-app .hx-podium-spot.p1 .hx-podium-votes strong { color: #ffd76a; }
+.hx-app .hx-podium-spot.p2 { border-color: rgba(201, 207, 218, 0.3); }
+.hx-app .hx-podium-spot.p3 { border-color: rgba(214, 143, 87, 0.3); }
+.hx-app .hx-board-page .hx-wire-plane.is-hot { border-color: rgba(245, 192, 74, 0.8); background: linear-gradient(160deg, rgba(245, 192, 74, 0.14), rgba(245, 192, 74, 0.03) 60%); box-shadow: 0 0 26px -6px rgba(245, 192, 74, 0.55); }
+.hx-app .hx-board-head h1 { background: linear-gradient(180deg, #fff, #c9c9c9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) { .hx-app .hx-podium-spot.p1::after { display: none; } }
+/* Page heads: solid, crisp white (the older gradient text rendered washed out). */
+.hx-app .hx-hub-head h1 { background: none; -webkit-text-fill-color: currentColor; color: var(--fg); }
+.hx-app .hx-hub-head h1 .dim, .hx-app .hx-hub-head h1 span { color: var(--muted); -webkit-text-fill-color: currentColor; }
+
+/* Phones: one sign-in, a search that fits, build header controls that wrap. */
+.hx-app .hx-search { min-width: 0; }
+@media (max-width: 900px) {
+  .hx-app .hx-topbar { gap: 10px; }
+  .hx-app .hx-topbar-end > .signin { display: none; }
+  .hx-app .hx-search { max-width: none; }
+  .hx-app .hx-topsearch .hx-kbd { display: none; }
+  .hx-app .hx-sugg { position: fixed; left: 10px; right: 10px; top: 120px; }
+  .hx-app .hx-lp .hx-intro-cta { grid-template-columns: 1fr 46px; }
+  .hx-app .hx-lp .hx-intro-cta .hx-intro-open:first-child { grid-column: 1 / -1; }
+  .hx-app .hx-paybox:not(.is-band) { flex-wrap: wrap; padding: 12px; gap: 12px; }
+  .hx-app .hx-paybox:not(.is-band) .hx-paybox-text { min-width: 0; }
+  .hx-app .hx-paybox:not(.is-band) .hx-paybtn { min-width: 0; flex: 1 1 180px; font-size: 14px; }
+  .hx-app .hx-paybox:not(.is-band) .hx-dollar-face { font-size: 34px; }
+  .hx-app .hx-intro-by { padding-top: 16px; }
+  .hx-app .hx-podium-spot.p1::after { display: none; }
+  .hx-app .hx-wire-hero { display: none; }
+}
