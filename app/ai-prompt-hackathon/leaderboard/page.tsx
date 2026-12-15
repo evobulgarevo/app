@@ -18,33 +18,98 @@ import {
   withSamples,
   type BoardRow,
 } from "@/lib/hackathon/honours";
-import type { Leader } from "@/lib/hackathon/types";
+import type { Leader, WeekChampion } from "@/lib/hackathon/types";
 import { useMe } from "@/lib/hackathon/useMe";
 import Wire from "@/components/hackathon/Wire";
 
 // Players ranked by the votes their builds received. The top three stand on a podium.
+const WEEK = 7 * 86400000;
+
+/** Monday 00:00 UTC of the week `ago` weeks before this one. */
+function weekStart(ago: number): Date {
+  const now = new Date();
+  const d = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const dow = (new Date(d).getUTCDay() + 6) % 7;
+  return new Date(d - dow * 86400000 - ago * WEEK);
+}
+
+function weekLabel(start: Date): string {
+  const end = new Date(start.getTime() + WEEK - 1);
+  const f = (d: Date, month: boolean) =>
+    d.toLocaleDateString("en-US", {
+      timeZone: "UTC",
+      month: month ? "short" : undefined,
+      day: "numeric",
+    });
+  return `${f(start, true)} – ${f(end, start.getUTCMonth() !== end.getUTCMonth())}`;
+}
+
+function weekNumber(start: Date): number {
+  const jan1 = Date.UTC(start.getUTCFullYear(), 0, 1);
+  return Math.ceil(
+    ((start.getTime() - jan1) / 86400000 + new Date(jan1).getUTCDay() + 1) / 7,
+  );
+}
+
+function timeLeft(ms: number): string {
+  const h = Math.max(0, Math.floor(ms / 3600000));
+  return h >= 24
+    ? `${Math.floor(h / 24)}d ${h % 24}h`
+    : `${h}h ${Math.floor((ms % 3600000) / 60000)}m`;
+}
+
+// "all" for all time, or how many weeks ago (0 = this week).
+type Period = "all" | number;
+
 export default function Leaderboard() {
   const me = useMe();
+  const [period, setPeriod] = useState<Period>(0);
   const [real, setReal] = useState<Leader[] | null>(null);
+  const [champs, setChamps] = useState<WeekChampion[]>([]);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    supabase
-      .rpc("hx_leaderboard", { p_limit: 100 })
-      .then(({ data, error: err }) => {
-        if (err) setError(errorText(err));
-        setReal(
-          ((data ?? []) as Leader[]).map((r) => ({
-            ...r,
-            votes: Number(r.votes),
-            builds: Number(r.builds),
-            wins: Number(r.wins),
-            interest: Number(r.interest),
-            rank: Number(r.rank),
-          })),
-        );
-      });
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    supabase.rpc("hx_weekly_champions", { p_weeks: 12 }).then(({ data }) =>
+      setChamps(
+        ((data ?? []) as WeekChampion[]).map((c) => ({
+          ...c,
+          votes: Number(c.votes),
+          builds: Number(c.builds),
+        })),
+      ),
+    );
+    return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    setReal(null);
+    const q =
+      period === "all"
+        ? supabase.rpc("hx_leaderboard", { p_limit: 100 })
+        : supabase.rpc("hx_leaderboard_week", {
+            p_start: weekStart(period).toISOString(),
+            p_limit: 100,
+          });
+    q.then(({ data, error: err }) => {
+      if (err) setError(errorText(err));
+      setReal(
+        ((data ?? []) as Leader[]).map((r) => ({
+          ...r,
+          votes: Number(r.votes),
+          builds: Number(r.builds),
+          wins: Number(r.wins),
+          interest: Number(r.interest),
+          rank: Number(r.rank),
+        })),
+      );
+    });
+  }, [period]);
+
+  const start = period === "all" ? null : weekStart(period);
+  const live = period === 0;
+  const ends = weekStart(0).getTime() + WEEK;
 
   const rows = useMemo(() => (real ? withSamples(real) : null), [real]);
   const podium = (rows ?? []).slice(0, 3);
@@ -61,12 +126,53 @@ export default function Leaderboard() {
       <main className="hx-page hx-board-page">
         <header className="hx-board-head">
           <Wire planes={4} hot={0} className="hx-wire-hero" />
-          <span className="hx-kicker">Leaderboard · Season 1</span>
-          <h1>Hall of builders</h1>
+          <span className="hx-kicker">
+            {start
+              ? `Leaderboard · Week ${weekNumber(start)} · ${weekLabel(start)}`
+              : "Leaderboard · All time"}
+          </span>
+          <h1>
+            {live
+              ? "This week's race"
+              : start
+                ? "Week champion"
+                : "Hall of builders"}
+          </h1>
           <p className="muted">
-            Ranked by the votes their builds received. Win games, collect votes
-            and earn honours.
+            {live
+              ? "Every week has its own champion. Votes on builds published this week count."
+              : start
+                ? `The final standings for ${weekLabel(start)}.`
+                : "Every vote ever cast, across every week."}
           </p>
+          {live && (
+            <span className="hx-week-clock">
+              <span className="hx-live-dot" aria-hidden /> Champion crowned in{" "}
+              <strong>{timeLeft(ends - now)}</strong>
+            </span>
+          )}
+          <div
+            className="hx-tabs hx-week-tabs"
+            role="tablist"
+            aria-label="Period"
+          >
+            {([0, 1, "all"] as Period[]).map((p) => (
+              <button
+                key={String(p)}
+                type="button"
+                role="tab"
+                aria-selected={period === p}
+                onClick={() => setPeriod(p)}
+              >
+                {p === 0 ? "This week" : p === 1 ? "Last week" : "All time"}
+              </button>
+            ))}
+            {typeof period === "number" && period > 1 && (
+              <button type="button" role="tab" aria-selected>
+                {weekLabel(weekStart(period))}
+              </button>
+            )}
+          </div>
           {rows && (
             <div className="hx-board-totals">
               <span>
@@ -92,6 +198,12 @@ export default function Leaderboard() {
           </div>
         ) : (
           <>
+            {rows.length === 0 && (
+              <p className="hx-week-empty muted">
+                No builds published in this week yet. Finish a game and you
+                could take the crown.
+              </p>
+            )}
             <div className="hx-podium">
               {order.map((r) => {
                 const place = (rows.indexOf(r) + 1) as 1 | 2 | 3;
@@ -114,7 +226,9 @@ export default function Leaderboard() {
                       {count(r.votes)} <span>votes</span>
                     </span>
                     <span className="hx-podium-meta">
-                      <span>{r.builds} builds</span>
+                      <span>
+                        {r.builds} {r.builds === 1 ? "build" : "builds"}
+                      </span>
                       {r.wins > 0 && (
                         <span className="hx-cups">
                           <Cup size={12} /> {r.wins}
@@ -243,6 +357,48 @@ export default function Leaderboard() {
                 );
               })}
             </div>
+
+            {champs.length > 0 && (
+              <section className="hx-champs">
+                <div className="hx-champs-head">
+                  <span className="hx-kicker">Weekly champions</span>
+                  <h2>One crown a week</h2>
+                </div>
+                <div className="hx-champs-row">
+                  {champs.map((c) => {
+                    const s = new Date(c.week_start);
+                    const ago = Math.round(
+                      (weekStart(0).getTime() - s.getTime()) / WEEK,
+                    );
+                    return (
+                      <button
+                        key={c.week_start}
+                        type="button"
+                        className={`hx-champ ${period === ago ? "is-on" : ""}`}
+                        onClick={() => setPeriod(ago)}
+                      >
+                        <span className="hx-champ-week">
+                          Week {weekNumber(s)} · {weekLabel(s)}
+                        </span>
+                        <span className="hx-champ-who">
+                          <span className="hx-avatar ring-1">
+                            {c.display_name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span>
+                            <strong>{c.display_name}</strong>
+                            <small>{count(c.votes)} votes</small>
+                          </span>
+                          <Trophy tier={1} size={30} />
+                        </span>
+                        {c.top_title && (
+                          <span className="hx-champ-build">{c.top_title}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             <section className="hx-guide">
               <span className="hx-kicker">Honours</span>

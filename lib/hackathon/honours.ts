@@ -112,7 +112,7 @@ export function honoursFor(r: Record): Honour[] {
 
 // Sample players so the leaderboard never looks empty. They are not real
 // accounts: their rows are not links. Set SHOW_SAMPLE_PLAYERS to false to drop them.
-export const SHOW_SAMPLE_PLAYERS = true;
+export const SHOW_SAMPLE_PLAYERS = false;
 
 type Sample = Omit<Leader, "rank" | "user_id"> & {
   user_id: string;

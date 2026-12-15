@@ -1,5 +1,6 @@
 export type Status = "waiting" | "live" | "voting" | "finished" | "cancelled";
-export type Category = "any" | "website" | "app" | "mockup" | "game" | "landing";
+export type Category =
+  "any" | "website" | "app" | "mockup" | "game" | "landing";
 
 export type Hackathon = {
   id: string;
@@ -118,6 +119,18 @@ export type Leader = {
   wins: number;
   interest: number;
   rank: number;
+  top_build?: string | null;
+  top_title?: string | null;
+};
+
+export type WeekChampion = {
+  week_start: string;
+  user_id: string;
+  display_name: string;
+  votes: number;
+  builds: number;
+  top_build: string | null;
+  top_title: string | null;
 };
 
 // A builder's own words for their build's landing page.
